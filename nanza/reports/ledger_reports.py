@@ -337,7 +337,7 @@ def build_account_report(db, options):
                     else: cells += [_money(closing) if closing > 0 else ZERO, _money(-closing) if closing < 0 else ZERO]
                 else: cells += [_money(debit[c]), _money(credit[c]), _money(closing)]
             return cells
-        rows = []; totals = []; row_currencies = {}
+        rows = []; totals = []; row_currencies = {}; usd_totals = {}
         chapter_levels = ([1] if chapters else []) + ([2] if sub_chapters else [])
         def balance_split(members):
             cells = []
@@ -350,7 +350,14 @@ def build_account_report(db, options):
             debit = {c: sum((m["debit"][c] for m in members), ZERO) for c in columns}
             credit = {c: sum((m["credit"][c] for m in members), ZERO) for c in columns}
             return opening, debit, credit
+        def record_usd_totals(members):
+            if classic:
+                closing = [member["closing"]["USD"] for member in members]
+                usd_totals[len(rows)] = [_money(sum((max(value, ZERO) for value in closing), ZERO)),
+                                         _money(sum((max(-value, ZERO) for value in closing), ZERO))]
+
         def subtotal_row(prefix, members):
+            record_usd_totals(members)
             opening, debit, credit = sums(members)
             name = CLASS_NAMES.get(prefix, "") if len(prefix) == 1 else ""
             return [f"Total {prefix}", name] + currency_cells(opening, debit, credit, [m["closing"] for m in members]) + budget_cells(members, prefix=prefix)
@@ -370,6 +377,7 @@ def build_account_report(db, options):
                 if next_code is None or next_code[:level] != prefix:
                     members = [m for m in group if _digits(m["code"])[:level] == prefix]
                     rows.append(subtotal_row(prefix, members)); totals.append(len(rows) - 1)
+        record_usd_totals(group)
         grand_opening, grand_debit, grand_credit = sums(group)
         rows.append(["GRAND TOTAL", f"{sum(1 for a in group if not a.get('budget_group'))} account(s)"]
                     + currency_cells(grand_opening, grand_debit, grand_credit, [a["closing"] for a in group]) + (["", "", "", ""] if with_budget else []))
@@ -391,6 +399,7 @@ def build_account_report(db, options):
             if section.get("print_layout") == "account_summary":
                 section["classic_trial"] = {
                     "currencies": [row_currencies.get(i, "") for i in range(len(section["rows"]))],
+                    "usd_totals": [usd_totals.get(i) for i in range(len(section["rows"]))],
                     "company": company.get("company_name") or "-",
                     "address": company.get("company_address") or "",
                     "mof": company.get("company_mof") or "",

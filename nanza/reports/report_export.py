@@ -770,9 +770,10 @@ def _financial_cover(doc, styles, regular, bold_font, meta, sections, pages=None
 def _classic_trial_columns(section):
     header = section["classic_trial"]
     rows = []
-    for currency, row in zip(header["currencies"], section["rows"]):
+    for currency, split_total, row in zip(header["currencies"], header["usd_totals"], section["rows"]):
         code, name, debit, credit, usd, debit_lbp, credit_lbp, lbp = row
-        rows.append([code, currency, name, debit, credit, max(usd, 0), max(-usd, 0),
+        usd_debit, usd_credit = split_total if split_total is not None else (max(usd, 0), max(-usd, 0))
+        rows.append([code, currency, name, debit, credit, usd_debit, usd_credit,
                      debit_lbp, credit_lbp, lbp])
     return {**section, "headers": ["Account No", "Curr", "Description", "Debit", "Credit",
                                   "Balance Dr", "Balance Cr", "Debit", "Credit", "Balance"],
@@ -842,7 +843,9 @@ def _account_print_widths(section, headers, body, available, regular, bold_font)
         for column in range(text_count, count):
             values = [str(row[column]) for row in body]
             number_width = max((stringWidth(v, font, size) for v in values for font in (regular, bold_font)), default=0)
-            header_width = max((stringWidth(word, bold_font, size) for word in str(headers[column]).split()), default=0)
+            label = str(headers[column])
+            words = [label] if section.get("classic_trial") else label.split()
+            header_width = max((stringWidth(word, bold_font, size) for word in words), default=0)
             # ReportLab's paragraph line fitting includes a small tolerance;
             # leave breathing room beyond the two4pt cell paddings.
             widths.append(max(34, number_width + 11, header_width + 11))
