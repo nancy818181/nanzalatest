@@ -91,6 +91,15 @@ class AccountPrintLayoutTest(unittest.TestCase):
             self.assertNotIn("37,037,636.76", text)
             self.assertNotIn("first column repeated", text)
 
+    def test_show_columns_keep_both_currencies_and_split_totals(self):
+        original = self.report(carry_forward=False)["sections"][0]
+        section = report_export.classic_trial_columns(original, currency_labels=True)
+        self.assertEqual(section["headers"], ["Account No", "Curr", "Description", "Debit USD", "Credit USD",
+                         "Balance Dr USD", "Balance Cr USD", "Debit LBP", "Credit LBP", "Balance LBP"])
+        self.assertEqual(section["rows"][0][:2], [self.party["account_number"], "USD"])
+        self.assertEqual(section["rows"][-1][5:7], [Decimal("0.03"), Decimal("0.03")])
+        self.assertEqual(len(original["headers"]), 8)
+
     def test_all_figures_and_closing_totals_remain_in_pdf(self):
         report = self.report(True)
         with self.pdf(report) as pdf:
