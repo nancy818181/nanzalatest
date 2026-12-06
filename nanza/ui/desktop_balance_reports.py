@@ -11,6 +11,10 @@ import logging
 from multi_select import MultiSelect, chosen_values
 
 
+BALANCE_VIEW_WIDTHS = (95, 130, 330, 110, 110, 110, 110, 115, 115, 115)
+TRIAL_VIEW_WIDTHS = (85, 42, 210, 94, 94, 108, 108, 119, 119, 119)
+
+
 def entry_balance_status(rows, debit, credit):
     """Compare posted voucher amounts and the stored equivalents at displayed precision."""
     currency = rows[0]["currency"]
@@ -219,7 +223,7 @@ class BalanceReportsMixin:
             width=max(240,frame.winfo_width()-24)
             if int(info.cget('wraplength'))!=width: info.configure(wraplength=width)
         frame.bind('<Configure>',wrap_info,add='+')
-        viewer = self.report_viewer(frame, [95, 130, 330, 110, 110, 110, 110, 115, 115, 115]); viewer.bind("<Double-1>", lambda event: self.open_report_line(state, viewer, event)); viewer._info = info
+        viewer = self.report_viewer(frame, BALANCE_VIEW_WIDTHS); viewer.bind("<Double-1>", lambda event: self.open_report_line(state, viewer, event)); viewer._info = info
         tk.Label(frame, text="Double-click a line to open the transaction (statement) or the statement of the account (trial balance).", bg=LIGHT, fg=MUTED).pack(anchor="w", padx=12, pady=(0, 4))
         state["notebook"].select(frame)
         self.after_idle(lambda: self._scroll_to_top(self.main_tab_container(frame)))
@@ -483,7 +487,15 @@ class BalanceReportsMixin:
             current = str(frame)
         state["result"], state["viewer"] = result, viewer
         state["tabs"][current] = (result, viewer)
-        self.show_sections(viewer, result["sections"])
+        from report_export import classic_trial_columns
+        sections = result["sections"]
+        classic = sections and all(section.get("classic_trial") for section in sections)
+        widths = TRIAL_VIEW_WIDTHS if classic else BALANCE_VIEW_WIDTHS
+        for index, width in enumerate(widths):
+            viewer.column(f"c{index}", width=width, anchor="e" if classic and index >= 3 else "w")
+        if classic:
+            sections = [classic_trial_columns(section, currency_labels=True) for section in sections]
+        self.show_sections(viewer, sections)
         if getattr(viewer, "_info", None):
             from arabic_ui import active, translate
             access = translate("Read-only") if active() else "Read-only"

@@ -2,6 +2,10 @@
 
 Python desktop accounting, company-scoped data service, and a Flutter mobile companion.
 
+## Version 2.9.149
+
+The Trial Balance Show screen uses the same column order as its print preview, with USD and LBP labels visible on the amount columns and the account drill-down available.
+
 ## Version 2.9.148
 
 The period Trial Balance prints the company and report dates at the top of each page, followed by account number, currency, description, USD debit, credit and split balance, and LBP debit, credit and net balance on the same page. Trial Balance dates must fall within the year being viewed.
