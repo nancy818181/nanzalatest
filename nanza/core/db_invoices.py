@@ -471,13 +471,13 @@ class InvoicesStore(InvoiceReturnsStore, InvoiceAttachmentsStore, InvoiceNumbers
         """Delete drafts; void posted invoices with linked, balanced accounting and stock reversals."""
         import inventory
         invoice_id = int(invoice_id)
-        void_date = iso_date(void_date or datetime.now().date().isoformat())
         with self.connect() as db:
             invoice = db.execute("SELECT * FROM invoices WHERE id=?", (invoice_id,)).fetchone()
             if not invoice: raise KeyError(invoice_id)
             if invoice["status"] in ("deleted", "void"): raise ValueError("Invoice is already deleted or void")
             if invoice["status"] == "cancelled": raise ValueError("Cancelled invoice history cannot be deleted")
             posted = invoice["status"] == "posted"
+            void_date = iso_date(void_date) if void_date else self._default_reversal_date(invoice["invoice_date"])
             if posted:
                 if role != "admin": raise PermissionError("Only an administrator can void a posted invoice")
                 reason = str(reason or "").strip()

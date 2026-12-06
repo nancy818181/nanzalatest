@@ -413,7 +413,7 @@ class PaymentsStore:
                 entry = self._payment_entry(db, payment_id)
                 snapshot = self._payment_snapshot(db, row, entry)
                 if db.execute('SELECT 1 FROM payment_vat_advances WHERE payment_id=?',(payment_id,)).fetchone():
-                    day=display_date(datetime.now().date())
+                    day=display_date(self._default_reversal_date(row["payment_date"]))
                     reversal=self._reverse_payment_entry(db,row,user_id,day)
                     db.execute('UPDATE payments SET reversal_entry_number=? WHERE id=?',(reversal,payment_id))
                 if not db.execute('SELECT 1 FROM payment_vat_advances WHERE payment_id=?',(payment_id,)).fetchone():
@@ -511,7 +511,7 @@ class PaymentsStore:
             item = {**item, "kind": row["kind"], "payment_number": row["payment_number"]}
             self.delete_payment(payment_id, user_id)
             return self.add_payment(item, user_id)
-        reversal_date = display_date(datetime.now().date())
+        reversal_date = display_date(self._default_reversal_date(row["payment_date"]))
         self._assert_period_open(reversal_date)
         item = {**item, "kind": row["kind"]}; item.pop("payment_number", None)  # the corrected document gets a NEW number
         # Exclude the old settlement from the new allocation's capacity check;
@@ -549,6 +549,7 @@ class PaymentsStore:
             with closing(sqlite3.connect(self.path)) as source, closing(sqlite3.connect(stage_path)) as stage:
                 source.backup(stage)
             stage_db=type(self)(stage_path)
+            stage_db.selected_fiscal_year = getattr(self, "selected_fiscal_year", None)
             operation=stage_db._replace_payment_on_stage if kind=="payment" else stage_db._replace_expense_on_stage
             new_id=operation(record_id,item,user_id)
             self.backup("safety")
