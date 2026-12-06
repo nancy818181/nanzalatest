@@ -81,7 +81,8 @@ class NegativeStockTest(_Base):
         try:
             url = f"http://127.0.0.1:{port['p']}"; app_runtime.LOCAL_URL, app_runtime.LOCAL_KEY = url, "k"
             client = ApiClient(url); client.login("admin", "StrongPass123")
-            company = client.companies()[0]; client.select_company_year(company["id"], company["years"][0]["year"])
+            company = client.create_company({"name": "Synthetic Stock 2026", "year": 2026})
+            client.select_company_year(company["id"], 2026)
             sku = client.save_inventory_item({"name": "Panel", "unit": "unit"})["sku"]
             asked = []
             client.confirm_negative_stock = lambda text: asked.append(text) or False
