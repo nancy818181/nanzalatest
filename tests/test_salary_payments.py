@@ -93,7 +93,9 @@ class SalaryPaymentsTest(unittest.TestCase):
                            "permissions": {"payroll": True}}, 1)
         approvals.save_types(self.db, ["journal_vouchers"])
         from company_manager import CompanyManager
-        manager = CompanyManager(self.db.path, prepare=False)
+        from unittest.mock import patch
+        with patch.dict("os.environ", {"SABER_FIRST_COMPANY": "Salary test|2026"}):
+            manager = CompanyManager(self.db.path, prepare=False)
         handler = type("SalaryTestHandler", (ApiHandler,), {"db": self.db, "master_db": self.db, "company_manager": manager})
         http = ThreadingHTTPServer(("127.0.0.1", 0), handler)
         thread = threading.Thread(target=http.serve_forever, daemon=True); thread.start()
