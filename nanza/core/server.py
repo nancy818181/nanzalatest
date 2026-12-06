@@ -65,12 +65,14 @@ def _json_value(value):
 # 2.9.103: every request that only the administrator may make, in one place (checked before the request is handled).
 # A new administrator-only request is added here; a test fails when a request checks "admin" itself without being listed.
 ADMIN_ONLY = {
-    "GET": {"/api/users", "/api/audit-log", "/api/audit-report", "/api/audit-verify", "/api/renumber", "/api/diagnostics"},
+    "GET": {"/api/users", "/api/audit-log", "/api/audit-report", "/api/audit-verify", "/api/renumber", "/api/diagnostics",
+            "/api/journal/admin-drafts"},
     "POST": {"/api/companies", "/api/companies/import", "/api/companies/year", "/api/accounting-setup", "/api/tax-adviser", "/api/vat-ledgers", "/api/vat-ledgers/create",
              "/api/vat-return/reopen", "/api/users", "/api/books-lock", "/api/backups/restore", "/api/settings", "/api/currencies",
              "/api/payroll/delete-period", "/api/payroll/apply-lebanese-rules", "/api/payroll/periods", "/api/payroll/settings",
              "/api/fiscal-years/close", "/api/fiscal-years/delete", "/api/fiscal-years/reopen", "/api/fiscal-years/refresh-opening",
-             "/api/renumber", "/api/accounts/import", "/api/numbering", "/api/onboarding/import"},
+             "/api/renumber", "/api/accounts/import", "/api/numbering", "/api/onboarding/import",
+             "/api/journal/correct-date", "/api/journal/unpost-manual", "/api/journal/repost-manual"},
     "PUT": {"/api/companies/*"},
     "DELETE": {"/api/opening-vouchers/*"},
 }
