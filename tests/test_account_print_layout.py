@@ -74,6 +74,23 @@ class AccountPrintLayoutTest(unittest.TestCase):
                         # No figure/date is broken onto a second line.
                         self.assertIn('15-03-2026', text) if detailed else None
 
+    def test_classic_trial_balance_headers_and_period_figures_share_page(self):
+        self.db.save_settings({"company_address": "Beirut", "company_mof": "123456"}, 1)
+        self.db.save_journal_voucher({"entry_number": "OUTSIDE", "entry_date": "24-02-2026",
+                                      "currency": "USD", "description": "Prior period"},
+                                     [{"account_code": self.party["account_number"], "debit": "600"},
+                                      {"account_code": "531", "credit": "600"}], 1)
+        report = self.report(carry_forward=False, print_date="06-12-2026")
+        with self.pdf(report) as pdf:
+            self.assertEqual(len(pdf), 1)
+            text = pdf[0].get_text()
+            for label in ("SYNTHETIC PRINT ONLY", "Beirut - MOF #123456", "Page", "06-12-2026",
+                          "From 01/03/2026", "To 31/03/2026", "Account No", "Curr", "Description",
+                          "USD", "LBP", "Balance Dr", "Balance Cr", "37,037,036.76", "3,314,814,790,020"):
+                self.assertIn(label, text)
+            self.assertNotIn("37,037,636.76", text)
+            self.assertNotIn("first column repeated", text)
+
     def test_all_figures_and_closing_totals_remain_in_pdf(self):
         report = self.report(True)
         with self.pdf(report) as pdf:
