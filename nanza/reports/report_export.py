@@ -767,9 +767,53 @@ def _financial_cover(doc, styles, regular, bold_font, meta, sections, pages=None
     return story
 
 
+def _classic_trial_columns(section):
+    header = section["classic_trial"]
+    rows = []
+    for currency, row in zip(header["currencies"], section["rows"]):
+        code, name, debit, credit, usd, debit_lbp, credit_lbp, lbp = row
+        rows.append([code, currency, name, debit, credit, max(usd, 0), max(-usd, 0),
+                     debit_lbp, credit_lbp, lbp])
+    return {**section, "headers": ["Account No", "Curr", "Description", "Debit", "Credit",
+                                  "Balance Dr", "Balance Cr", "Debit", "Credit", "Balance"],
+            "rows": rows, "print_text_columns": 3,
+            "print_currency_groups": [{"label": "USD", "start": 3, "count": 4},
+                                      {"label": "LBP", "start": 7, "count": 3}]}
+
+
+def _with_usd_print_balance(section):
+    """Show signed USD alongside split debit/credit balances in printed trial balances."""
+    if section.get("print_layout") != "account_summary":
+        return section
+    from decimal import Decimal
+    headers = list(section["headers"])
+    groups = [dict(group) for group in section.get("print_currency_groups", [])]
+    rows = [list(row) for row in section["rows"]]
+    for group in groups:
+        if group["label"] != "USD":
+            continue
+        end = group["start"] + group["count"]
+        if not (headers[end-2].startswith("Debit Balance") and headers[end-1].startswith("Credit Balance")):
+            continue
+        headers.insert(end, "Balance USD")
+        for row in rows:
+            debit, credit = row[end-2:end]
+            if debit in (None, "") and credit in (None, ""):
+                row.insert(end, "")
+            else:
+                net = Decimal(str(debit or 0)) - Decimal(str(credit or 0))
+                row.insert(end, f"({-net:,.2f})" if net < 0 else f"{net:,.2f}")
+        group["count"] += 1
+        for following in groups:
+            if following["start"] >= end:
+                following["start"] += 1
+    return {**section, "headers": headers, "rows": rows, "print_currency_groups": groups}
+
+
 def export_sections_pdf(path, title, meta, sections):
     """2.9.97: the financial statements are built twice - the first pass finds the page of each part for the contents."""
-    sections = tidy_sections(sections)
+    sections = [_classic_trial_columns(section) if section.get("classic_trial") else _with_usd_print_balance(section)
+                for section in tidy_sections(sections)]
     title, meta, sections = _arabic_sections(title, meta, sections)  # 2.9.119
     if is_financial_pack(title):
         import io
@@ -802,7 +846,11 @@ def _account_print_widths(section, headers, body, available, regular, bold_font)
             # ReportLab's paragraph line fitting includes a small tolerance;
             # leave breathing room beyond the two4pt cell paddings.
             widths.append(max(34, number_width + 11, header_width + 11))
-        if section["print_layout"] == "account_summary":
+        if section.get("classic_trial"):
+            code_width = max((stringWidth(str(row[0]), bold_font, size) for row in body), default=0) + 10
+            minimum = [max(47, code_width), 34, 100]
+            weights = [0, 0, 1]
+        elif section["print_layout"] == "account_summary":
             code_width = max((stringWidth(str(row[0]), bold_font, size) for row in body), default=0) + 8
             minimum = [max(48, code_width), 105]
             weights = [0, 1]
@@ -861,9 +909,10 @@ def _build_sections_pdf(path, title, meta, sections, found_pages, contents_pages
     from reportlab.lib.styles import ParagraphStyle
     financial = is_financial_pack(title)
     compact_accounts = bool(sections) and all(s.get("print_layout") in ("account_summary", "account_detail") for s in sections)
+    classic = sections[0].get("classic_trial") if sections and not arabic_reports() else None
     page = A4 if financial else landscape(A4)
     doc = SimpleDocTemplate(path if hasattr(path, "write") else str(path), pagesize=page,  # 2.9.98: the first pass writes to memory, not to a file named "<_io.BytesIO ...>"
-                             rightMargin=8*mm, leftMargin=8*mm, topMargin=10*mm, bottomMargin=12*mm, title=title)
+                             rightMargin=8*mm, leftMargin=8*mm, topMargin=(31 if classic else 10)*mm, bottomMargin=12*mm, title=title)
     styles = getSampleStyleSheet()
     regular,bold_font=arabic_fonts() if financial else (None,None)
     regular=regular or "Helvetica";bold_font=bold_font or "Helvetica-Bold"
@@ -873,6 +922,8 @@ def _build_sections_pdf(path, title, meta, sections, found_pages, contents_pages
         for style in styles.byName.values(): style.fontName = regular
         for key in ("Title", "Heading1", "Heading2", "Heading3"): styles[key].fontName = bold_font
         styles["Normal"].fontSize=11; styles["Normal"].leading=15
+    elif classic:
+        regular, bold_font = "Times-Roman", "Times-Bold"
     elif compact_accounts:
         styles["Title"].fontSize = 14; styles["Title"].leading = 18; styles["Title"].spaceAfter = 5
         styles["Normal"].fontSize = 8; styles["Normal"].leading = 10
@@ -880,13 +931,18 @@ def _build_sections_pdf(path, title, meta, sections, found_pages, contents_pages
         styles["Heading3"].spaceBefore = 5; styles["Heading3"].spaceAfter = 4
     header_style = ParagraphStyle("header", parent=styles["Normal"], fontName=bold_font,
                                   fontSize=10 if financial else 8, leading=13 if financial else 10,
-                                  textColor=colors.HexColor("#071B2E") if financial else colors.white, alignment=1)
-    cell_style = ParagraphStyle("cell", parent=styles["Normal"], fontSize=10 if financial else 8, leading=13 if financial else 10)
+                                  textColor=colors.HexColor("#071B2E") if financial or classic else colors.white, alignment=1)
+    cell_style = ParagraphStyle("cell", parent=styles["Normal"], fontName=regular, fontSize=10 if financial else 8, leading=13 if financial else 10)
     number_style = ParagraphStyle("cell-number", parent=cell_style, alignment=2)  # amounts line up on the right
     # 2.9.83: totals and headings with the bold font itself (<b> has no effect on the Arabic-capable fonts)
     cell_bold = ParagraphStyle("cell-bold", parent=cell_style, fontName=bold_font); number_bold = ParagraphStyle("cell-number-bold", parent=number_style, fontName=bold_font)
     if financial:
         story = _financial_cover(doc, styles, regular, bold_font, meta, sections, contents_pages)  # 2.9.83: centred front page
+    elif classic:
+        story = []
+        filters = str(meta[3]).partition("Printed:")[0].strip()
+        if filters:
+            story += [pdf_paragraph(filters, styles["Normal"]), Spacer(1, 2*mm)]
     else:
         story = [pdf_paragraph(title, styles["Title"], True)]
         printed = any(str(line).startswith("Printed") for line in meta or [])  # 2.9.132: one date line, not "Printed" and "Generated"
@@ -915,7 +971,7 @@ def _build_sections_pdf(path, title, meta, sections, found_pages, contents_pages
         if financial and sub and heading_text.endswith(sub) and heading_text != sub:  # 2.9.132: the period on a second line
             story.append(pdf_paragraph(heading_text[:-len(sub)].strip(), centred if section.get("center") else styles["Heading3"], True))
             story.append(pdf_paragraph(sub, ParagraphStyle("sub-period", parent=styles["Normal"], alignment=1 if section.get("center") else 0, spaceAfter=6)))
-        else:
+        elif not classic:
             story.append(pdf_paragraph(heading_text, centred if financial and section.get("center") else styles["Heading3"], True))
         if section.get("narrative"):
             start = len(story)
@@ -1047,6 +1103,13 @@ def _build_sections_pdf(path, title, meta, sections, found_pages, contents_pages
                 for left, right in group_spans:
                     style.append(("SPAN", (left, 0), (right, 0)))
                     style.append(("LINEBEFORE", (left, 0), (left, -1), .6, colors.HexColor("#9AAABA")))
+            if classic:
+                style = [(command, *arguments) for command, *arguments in style
+                         if command not in ("BACKGROUND", "ROWBACKGROUNDS", "GRID", "LINEBEFORE")]
+                style += [("BOX", (0, 0), (-1, -1), .55, colors.black),
+                          ("LINEBELOW", (0, header_rows - 1), (-1, header_rows - 1), .55, colors.black)]
+                style += [("LINEBEFORE", (i, header_rows - 1), (i, -1), .45, colors.black)
+                          for i in range(1, len(band))]
             if financial:
                 style=[("BACKGROUND",(0,0),(-1,0),colors.HexColor("#EDF2F6")),
                        ("LINEBELOW",(0,0),(-1,0),.7,colors.HexColor("#071B2E")),
@@ -1085,6 +1148,24 @@ def _build_sections_pdf(path, title, meta, sections, found_pages, contents_pages
             story += [table, Spacer(1, 5*mm)]
 
     def footer(canvas, document):
+        if classic:
+            canvas.saveState()
+            canvas.setFont(bold_font, 11)
+            company = pdf_paragraph(classic["company"], ParagraphStyle("classic-company", fontName=bold_font, fontSize=11, leading=12))
+            _, company_height = company.wrap(doc.width * .70, 30*mm)
+            company.drawOn(canvas, 10*mm, page[1] - 9*mm - company_height)
+            details = " - ".join(part for part in (classic["address"], "MOF #" + classic["mof"] if classic["mof"] else "") if part)
+            if details:
+                info = pdf_paragraph(details, ParagraphStyle("classic-address", fontName=regular, fontSize=9, leading=10))
+                _, height = info.wrap(doc.width * .70, 30*mm)
+                info.drawOn(canvas, 10*mm, page[1] - 10*mm - company_height - height)
+            canvas.drawRightString(page[0] - 10*mm, page[1] - 12*mm, f"Date  {classic['date']}")
+            canvas.drawRightString(page[0] - 10*mm, page[1] - 18*mm, f"Page  {document.page}")
+            canvas.drawCentredString(page[0] / 2, page[1] - 22*mm, "Trial Balance")
+            start, end = (classic[key].replace("-", "/") for key in ("from", "to"))
+            canvas.drawCentredString(page[0] / 2, page[1] - 27*mm, f"From {start}   To {end}")
+            canvas.restoreState()
+            return
         canvas.saveState(); canvas.setFont(regular, 7); canvas.setFillColor(colors.HexColor("#5F6B76"))
         footer_title = title.split(" | ")[0] if has_arabic(title) else title
         if has_arabic(footer_title) and arabic_fonts()[0]:  # 2.9.119: an Arabic title is drawn with the Arabic font
