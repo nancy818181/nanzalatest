@@ -486,6 +486,7 @@ class PurchaseHeaderLayoutTest(unittest.TestCase):
         from decimal import Decimal
         import arabic_ui
         app=self.open('en')
+        year=app.current_fiscal_year
         app.select_main_tab(app.main_tab_pages[app._page_attributes.index('transactions_tab')]);app.update()
         for language in ('en','ar'):
             if app.language.get()!=language:
@@ -495,7 +496,7 @@ class PurchaseHeaderLayoutTest(unittest.TestCase):
             party=app.client.save_party({'name':name,'kind':'customer','currency':'USD'})
             app.load_transactions();form=app.payment_forms['customer_receipt'];app.new_payment(form)
             v=form['vars'];v['party'].set(next(k for k,p in form['party_map'].items() if p['id']==party['id']))
-            v['date'].set('20-03-2026');v['currency'].set('USD');v['amount'].set('111');v['cash_account'].set('531')
+            v['date'].set(f"20-03-{year}");v['currency'].set('USD');v['amount'].set('111');v['cash_account'].set('531')
             v['reference'].set('VAT-UI-'+language);form['taxable_advance'].set(True)
             preview=app.payment_journal_preview(form)
             self.assertEqual(sum(Decimal(str(d)) for _c,d,_cr in preview),Decimal('122'))
@@ -503,7 +504,7 @@ class PurchaseHeaderLayoutTest(unittest.TestCase):
             self.assertFalse([m for m in self.messages if m[0] in ('showerror','showwarning')],self.messages)
             saved=next(p for p in app.client.payments() if p['reference']=='VAT-UI-'+language)
             self.assertTrue(saved['taxable_advance'])
-            invoice=app.client.create_manual_invoice({'invoice_number':'VAT-UI-FINAL-'+language,'invoice_date':'10-04-2026',
+            invoice=app.client.create_manual_invoice({'invoice_number':'VAT-UI-FINAL-'+language,'invoice_date':f"10-04-{year}",
                 'party_name':name,'kind':'sale','currency':'USD'},[{'description':'UI final service','quantity':'1','unit_price':'300','vat_rate':'11'}])
             form['tree'].selection_set(str(saved['id']));app.edit_payment(form);app.update()
             self.assertTrue(form['taxable_advance'].get())
