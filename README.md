@@ -2,6 +2,16 @@
 
 Python desktop accounting, company-scoped data service, and a Flutter mobile companion.
 
+## Version 2.9.148
+
+The period Trial Balance prints the company and report dates at the top of each page, followed by account number, currency, description, USD debit, credit and split balance, and LBP debit, credit and net balance on the same page. Trial Balance dates must fall within the year being viewed.
+
+## Version 2.9.147
+
+The Journal Voucher screen groups voucher actions and line editing separately. Administrators can unpost an eligible general voucher, edit and repost it, or correct its posting date. Unposting removes its lines from posted balances and records the original entry in the audit log. New posting dates must fall in the selected fiscal year.
+
+The Trial Balance defaults to debit, credit and net balance in LBP and USD for the selected dates. Carry-forward balances and opening vouchers are separate options. The print preview uses the selected period and currencies.
+
 ## Version 2.9.143 — account printing and fixed-total invoice editing
 
 Includes the approved FX/VAT and Classic2.9.142 candidate below, plus the1December account-print and invoice-editor fixes. The next unique number distinguishes this delivery from2.9.142 development packages. See `docs/RELEASE_2.9.143.md` for the tested scope; installation/build evidence remains distinct from sole-ledger acceptance.

@@ -189,7 +189,7 @@ def build_account_report(db, options):
     except (TypeError, ValueError): summary_digits = 4
     # The statement's opening balance needs every eligible entry before date_from.
     # _load_lines otherwise applies date_from in SQL and leaves the opening at zero.
-    line_options = {**options, "date_from": None}
+    line_options = {**options, "date_from": None} if carry else options
     lines = _load_lines(db, line_options)
     # When the 1st column is the account currency each currency is reported separately.
     def group_currency(row):
@@ -241,6 +241,7 @@ def build_account_report(db, options):
             if balance_format: cells += [_money(balance) if balance > 0 else ZERO, _money(-balance) if balance < 0 else ZERO]
             else: cells += [_money(debit[c]), _money(credit[c]), _money(balance)]
         return cells
+    classic = not (detailed or carry or balance_format or with_budget or monthly or split or split_projects) and columns == ["USD", "LBP"]
     sections = []
     currencies = sorted({a["currency"] for a in items})
     if with_budget and not currencies and not split and not split_projects:
@@ -336,7 +337,7 @@ def build_account_report(db, options):
                     else: cells += [_money(closing) if closing > 0 else ZERO, _money(-closing) if closing < 0 else ZERO]
                 else: cells += [_money(debit[c]), _money(credit[c]), _money(closing)]
             return cells
-        rows = []; totals = []
+        rows = []; totals = []; row_currencies = {}; usd_totals = {}
         chapter_levels = ([1] if chapters else []) + ([2] if sub_chapters else [])
         def balance_split(members):
             cells = []
@@ -349,7 +350,14 @@ def build_account_report(db, options):
             debit = {c: sum((m["debit"][c] for m in members), ZERO) for c in columns}
             credit = {c: sum((m["credit"][c] for m in members), ZERO) for c in columns}
             return opening, debit, credit
+        def record_usd_totals(members):
+            if classic:
+                closing = [member["closing"]["USD"] for member in members]
+                usd_totals[len(rows)] = [_money(sum((max(value, ZERO) for value in closing), ZERO)),
+                                         _money(sum((max(-value, ZERO) for value in closing), ZERO))]
+
         def subtotal_row(prefix, members):
+            record_usd_totals(members)
             opening, debit, credit = sums(members)
             name = CLASS_NAMES.get(prefix, "") if len(prefix) == 1 else ""
             return [f"Total {prefix}", name] + currency_cells(opening, debit, credit, [m["closing"] for m in members]) + budget_cells(members, prefix=prefix)
@@ -358,6 +366,9 @@ def build_account_report(db, options):
             if monthly:
                 for month, values in sorted(account["months"].items()):
                     rows.append([account["code"], f"{account['name']}  |  {month[5:]}-{month[:4]}"] + currency_cells(None, values["debit"], values["credit"]))
+            if classic:
+                native = {line["account_currency"] for line in account["lines"]}
+                row_currencies[len(rows)] = next(iter(native)) if len(native) == 1 else "Mixed"
             rows.append([account["code"], account["name"]] + currency_cells(account["opening"], account["debit"], account["credit"]) + budget_cells([account]))
             if monthly: totals.append(len(rows) - 1)
             next_code = _digits(group[index + 1]["code"]) if index + 1 < len(group) and not by_description else None
@@ -366,6 +377,7 @@ def build_account_report(db, options):
                 if next_code is None or next_code[:level] != prefix:
                     members = [m for m in group if _digits(m["code"])[:level] == prefix]
                     rows.append(subtotal_row(prefix, members)); totals.append(len(rows) - 1)
+        record_usd_totals(group)
         grand_opening, grand_debit, grand_credit = sums(group)
         rows.append(["GRAND TOTAL", f"{sum(1 for a in group if not a.get('budget_group'))} account(s)"]
                     + currency_cells(grand_opening, grand_debit, grand_credit, [a["closing"] for a in group]) + (["", "", "", ""] if with_budget else []))
@@ -382,6 +394,19 @@ def build_account_report(db, options):
                              for index, c in enumerate(columns)]})
     if not sections: sections = [{"heading": "No movements", "headers": ["Note"], "rows": [["No accounts match these options"]], "total_rows": []}]
     company = db.settings()
+    if classic:
+        for section in sections:
+            if section.get("print_layout") == "account_summary":
+                section["classic_trial"] = {
+                    "currencies": [row_currencies.get(i, "") for i in range(len(section["rows"]))],
+                    "usd_totals": [usd_totals.get(i) for i in range(len(section["rows"]))],
+                    "company": company.get("company_name") or "-",
+                    "address": company.get("company_address") or "",
+                    "mof": company.get("company_mof") or "",
+                    "from": display_date(date_from) if options.get("date_from") else "Beginning",
+                    "to": display_date(date_to) if options.get("date_to") else "Today",
+                    "date": display_date(options["print_date"]) if options.get("print_date") else datetime.now().strftime("%d-%m-%Y"),
+                }
     title = ("Statement of Account" if options.get("statement") else "Detailed Accounts") if detailed else "Trial Balance (Balance des Comptes)"
     column_text = " / ".join("Account currency" if c == "account" else c for c in columns)
     meta = [f"Company: {company.get('company_name') or '-'}",

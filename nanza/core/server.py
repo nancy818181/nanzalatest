@@ -509,6 +509,11 @@ class ApiHandler(BaseHTTPRequestHandler):
                     view_year=int(options["view_year"]); books=self._year_db(view_year)
                     if books is None:
                         return self._json(409,self._year_unavailable(view_year))
+                year = getattr(books, "selected_fiscal_year", None)
+                if year is not None and not (options.get("statement") or options.get("detailed")):
+                    for key, label in (("date_from", "Date From"), ("date_to", "Date To")):
+                        if options.get(key) and books._date_year(options[key]) != year:
+                            raise ValueError(f"{label} must be in fiscal year {year}. Select View Year to report on another year.")
                 with books.connect() as connection:
                     department_id,project_id=books._dimension_ids(connection,{"department":options.get("department"),"project":options.get("project")})
                     # 2.9.62: several departments / projects ticked (codes); the budget needs exactly one
@@ -884,6 +889,13 @@ class ApiHandler(BaseHTTPRequestHandler):
             return self._json(200, {"items": self.db.trial_balance(from_date, to_date,
                 query.get("account",[None])[0],query.get("include_subaccounts",["true"])[0].lower()=="true",
                 query.get("account_from",[None])[0],query.get("account_to",[None])[0],query.get("branch_id",[None])[0],query.get("posting_status",["posted"])[0])})
+        if path == "/api/journal/admin-drafts":
+            if user["role"] != "admin": return self._json(403, {"error":"Administrator permission required"})
+            with self.db.connect() as db:
+                rows = [dict(r) for r in db.execute("""SELECT e.id, e.entry_number number,e.entry_date date,e.currency,e.description,
+                    SUM(CAST(h.debit AS REAL)) debit FROM admin_unposted_vouchers v JOIN journal_entries e ON e.id=v.entry_id
+                    JOIN held_journal_lines h ON h.entry_id=e.id GROUP BY e.id""")]
+            return self._json(200, {"items":rows})
         if path == "/api/journal":
             query = parse_qs(parsed.query)
             return self._json(200, {"items": self.db.journal(
@@ -1553,6 +1565,19 @@ class ApiHandler(BaseHTTPRequestHandler):
             try: result=self.db.set_tax_flag(body.get("source_type"),body.get("source_id"),bool(body.get("not_deductible")))
             except Exception as exc: return self._json(400,{"error":str(exc)})
             _learn("learn_tax_flag", self.db, body.get("source_type"), body.get("source_id"), bool(body.get("not_deductible")))
+            return self._json(200,result)
+        if path == "/api/journal/correct-date":
+            if user["role"] != "admin": return self._json(403, {"error":"Administrator permission required"})
+            try: result = self.db.correct_manual_date(int(body["id"]),user,body["old_date"],body["new_date"])
+            except (ValueError,KeyError,TypeError,sqlite3.Error) as exc: return self._json(400, {"error":str(exc)})
+            return self._json(200,result)
+        if path in ("/api/journal/unpost-manual", "/api/journal/repost-manual"):
+            if user["role"] != "admin": return self._json(403, {"error":"Administrator permission required"})
+            try:
+                entry_id = int(body["id"])
+                result = (self.db.unpost_manual(entry_id,user) if path.endswith("/unpost-manual")
+                          else self.db.repost_manual(entry_id,user,body))
+            except (ValueError,KeyError,TypeError,sqlite3.Error) as exc: return self._json(400, {"error":str(exc)})
             return self._json(200,result)
         if path == "/api/journal-vouchers":
             defer_posting=(self._approval_required("journal_vouchers")

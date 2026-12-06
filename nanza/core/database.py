@@ -122,6 +122,14 @@ class Database(InvoicesStore, JournalStore, DocumentsStore, PaymentsStore, Rates
                 connection = self._open_connection()
             self._transaction.connection = connection
             try:
+                selected = getattr(self, "selected_fiscal_year", None)
+                if selected is not None and not connection.execute("SELECT 1 FROM sqlite_temp_master WHERE name='nanza_year_insert'").fetchone():
+                    year = int(selected)
+                    connection.create_function("nanza_posting_year", 1, self._date_year)
+                    for event, suffix in (("INSERT", "insert"), ("UPDATE OF entry_date", "update")):
+                        connection.execute(f"""CREATE TEMP TRIGGER nanza_year_{suffix} BEFORE {event} ON main.journal_entries
+                            WHEN nanza_posting_year(NEW.entry_date) != {year}
+                            BEGIN SELECT RAISE(ABORT,'Posting date must be in selected fiscal year {year}'); END""")
                 self._watch_journal_lines(connection)
                 yield connection
                 self._refuse_unbalanced_entries(connection)
@@ -646,9 +654,13 @@ class Database(InvoicesStore, JournalStore, DocumentsStore, PaymentsStore, Rates
     def _install_accounting_controls(db):
         """Enforce posted journal immutability and closed-year locks below the API layer."""
         db.executescript("""
+            CREATE TABLE IF NOT EXISTS admin_unposted_vouchers(
+                entry_id INTEGER PRIMARY KEY REFERENCES journal_entries(id), revision TEXT NOT NULL);
             DROP TRIGGER IF EXISTS posted_journal_update;
             CREATE TRIGGER posted_journal_update BEFORE UPDATE ON journal_entries
             WHEN OLD.source_type='journal_voucher' AND OLD.source_id IS NULL AND OLD.posting_status='posted'
+            AND NOT (NEW.posting_status IS 'draft' AND NEW.approval_status IS 'admin_draft'
+                     AND EXISTS(SELECT 1 FROM admin_unposted_vouchers WHERE entry_id=OLD.id))
             BEGIN SELECT RAISE(ABORT,'POSTED JOURNAL ENTRIES ARE IMMUTABLE; create a reversal'); END;
 
             DROP TRIGGER IF EXISTS posted_journal_delete;
@@ -978,6 +990,9 @@ class Database(InvoicesStore, JournalStore, DocumentsStore, PaymentsStore, Rates
 
     def _assert_period_open(self, value):
         year = self._date_year(value)
+        selected = getattr(self, "selected_fiscal_year", None)
+        if selected is not None and year != selected:
+            raise ValueError(f"Posting date must be in the selected fiscal year {selected}.")
         with self.connect() as db:
             row = db.execute("SELECT status FROM fiscal_years WHERE year=?", (year,)).fetchone()
         if row and row["status"] == "closed":

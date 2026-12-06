@@ -23,7 +23,7 @@ ACCOUNT_KEYS = {"account", "vat_account", "supplier_account", "expense_account",
 class EditableSheet:
     """A Treeview that edits like a spreadsheet: double-click / Enter to type, Tab / Enter to move on."""
 
-    def __init__(self, app, parent, columns, editable, on_change, on_select=None, height=10, lookup_column=None, lookup_columns=None, lookup_groups=False, choices_by_column=None, selectmode="browse"):
+    def __init__(self, app, parent, columns, editable, on_change, on_select=None, height=10, lookup_column=None, lookup_columns=None, lookup_groups=False, choices_by_column=None, selectmode="browse", fixed_widths=False):
         self.app = app; self.columns = columns; self.editable = editable; self.on_change = on_change; self.on_select = on_select
         self.lookup_column = lookup_column; self.lookup_columns = tuple(lookup_columns or ([lookup_column] if lookup_column else []))
         self.lookup_groups = lookup_groups; self.rows = {}; self.choices_by_column = choices_by_column or {}
@@ -55,7 +55,11 @@ class EditableSheet:
             if used <= available:
                 if xscroll.winfo_ismapped(): xscroll.grid_remove()
             elif not xscroll.winfo_ismapped(): xscroll.grid(row=1,column=0,sticky="ew")
-        self.tree.bind("<Configure>",fit_columns,add="+")
+        if fixed_widths:
+            for key, _, width, _ in columns:
+                self.tree.column(key, minwidth=width, stretch=key == "account")
+        else:
+            self.tree.bind("<Configure>",fit_columns,add="+")
         self.tree.tag_configure("odd", background="#fbf3e4")
         self.tree.bind("<Double-1>", self._clicked); self.tree.bind("<Return>", lambda _e: self.edit(self.tree.focus(), self.editable[0]))
         self.tree.bind("<<TreeviewSelect>>", lambda _e: self.on_select(self.selected()) if self.on_select else None)
@@ -214,22 +218,28 @@ class BrainsScreensMixin(BalanceReportsMixin):
     def build_manual(self):
         page = self.manual_tab; self.editing_voucher_id = None; self.voucher_rates = {}
         bar = tk.Frame(page, bg=NAVY); bar.pack(fill="x", padx=10, pady=(8, 0))
-        tk.Label(bar, text="General Voucher", bg=NAVY, fg="white", font=("Segoe UI", 11, "bold")).pack(side="left", padx=10, pady=5)
         for text, step in (("|<", "first"), ("<", "previous"), (">", "next"), (">|", "last")):
             tk.Button(bar, text=text, command=lambda s=step: self.navigate_voucher(s), bg="#0A1931", fg="white", activebackground="#142b50",
                     activeforeground="white", border=0, width=3, font=("Segoe UI", 9, "bold")).pack(side="left", padx=2, pady=4)
         tk.Button(bar, text="New", command=self.new_manual_voucher, bg="white", fg=NAVY, border=0, padx=12).pack(side="left", padx=(12, 2), pady=4)
         tk.Button(bar, text="Edit...", command=self.choose_voucher_to_edit, bg="white", fg=NAVY, border=0, padx=12, font=("Segoe UI", 9, "bold")).pack(side="left", padx=2, pady=4)
-        tk.Button(bar, text="Save", command=self.save_manual_invoice, bg=GOLD, fg=NAVY, border=0, padx=14, font=("Segoe UI", 9, "bold")).pack(side="left", padx=2, pady=4)
+        self.voucher_save_button = tk.Button(bar, text="Save", command=self.save_manual_invoice, bg=GOLD, fg=NAVY, border=0, padx=14, font=("Segoe UI", 9, "bold"))
+        self.voucher_save_button.pack(side="left", padx=2, pady=4)
+        self.voucher_revision = None
+        self.unpost_button = None
+        if (self.current_user or {}).get("role") == "admin":
+            self.unpost_button = tk.Button(bar,text="Unpost",command=self.unpost_open_voucher,state="disabled")
+            self.unpost_button.pack(side="left",padx=2,pady=4)
+            self.change_date_button = tk.Button(bar,text="Change date",command=self.correct_voucher_date,state="disabled")
+            self.change_date_button.pack(side="left",padx=2,pady=4)
         tk.Button(bar, text="Automatic DOE", command=self.show_doe_page, bg="white", fg=NAVY, border=0, padx=10).pack(side="left", padx=2, pady=4)
         tk.Button(bar, text="Delete", command=self.delete_current_voucher, bg=RED, fg="white", border=0, padx=12).pack(side="left", padx=2, pady=4)
-        self.action_button(bar,"Add Line",self.add_manual_item).pack(side="left",padx=(14,2),pady=4)
-        self.action_button(bar,"New Account",self.create_voucher_account).pack(side="left",padx=2,pady=4)
-        self.action_button(bar,"Insert Line",self.insert_manual_item).pack(side="left",padx=2,pady=4)
-        tk.Button(bar,text="Delete Line",command=self.remove_manual_item,bg=RED,fg="white",border=0,padx=10).pack(side="left",padx=2,pady=4)
-        self.action_button(bar,"Show Rates",self.toggle_voucher_rates).pack(side="left",padx=(8,2),pady=4)
-        for text, fmt in (("Excel", "xlsx"), ("PDF", "pdf"), ("Print", "print")):
-            tk.Button(bar, text=text, command=lambda f=fmt: self.manual_entry_report(f), bg="white", fg=NAVY, border=0, padx=10).pack(side="right", padx=2, pady=4)
+        exports = tk.Menubutton(bar, text="Print / Export", relief="flat", bg="white", fg=NAVY, indicatoron=True)
+        menu = tk.Menu(exports, tearoff=False)
+        for label, fmt in (("Print", "print"), ("PDF", "pdf"), ("Excel", "xlsx")):
+            menu.add_command(label=label, command=lambda f=fmt: self.manual_entry_report(f))
+        exports.configure(menu=menu)
+        exports.pack(side="left", padx=4, pady=4)
         from desktop_common import flow_toolbar
         flow_toolbar(bar)  # 2.9.95: wraps onto a second line on a laptop screen instead of being cut off
         header = tk.Frame(page, bg=LIGHT); header.pack(fill="x", padx=10, pady=6)
@@ -268,11 +278,19 @@ class BrainsScreensMixin(BalanceReportsMixin):
         branch_box.bind("<Return>", self.focus_voucher_entries)
         self.manual_currency.trace_add("write", lambda *_a: self.update_manual_totals())
         self.manual_date.trace_add("write", lambda *_a: self.voucher_date_changed())
-        columns = [("line", "#", 45, "center"), ("account", "Account No. - Name", 230, "w"), ("description", "Line Detail", 330, "w"), ("line_currency",
+        columns = [("line", "#", 45, "center"), ("account", "Account No. - Name", 270, "w"), ("description", "Line Detail", 210, "w"), ("line_currency",
                 "Currency", 70, "center"), ("side", "D/C", 45, "center"),
-                   ("amount", "Amount (Account Currency)", 165, "e"), ("amount_lbp", "Amount LBP", 145, "e"), ("amount_usd", "Amount USD", 120, "e"),
+                   ("amount", "Amount (line cur.)", 150, "e"), ("amount_lbp", "Amount LBP", 145, "e"), ("amount_usd", "Amount USD", 120, "e"),
                    ("due_date", "Due Date", 95, "center"), ("reference", "Reference", 110, "w"), ("department", "Dep.", 60, "center"), ("project", "Project", 85, "center"),
                    ("rate_lbp", "Rate LBP", 95, "e"), ("rate_usd", "Rate USD", 95, "e")]
+        line_bar = tk.Frame(page, bg=LIGHT)
+        line_bar.pack(fill="x", padx=10)
+        self.action_button(line_bar,"Add Line",self.add_manual_item).pack(side="left",padx=(14,2),pady=4)
+        self.action_button(line_bar,"New Account",self.create_voucher_account).pack(side="left",padx=2,pady=4)
+        self.action_button(line_bar,"Insert Line",self.insert_manual_item).pack(side="left",padx=2,pady=4)
+        tk.Button(line_bar,text="Delete Line",command=self.remove_manual_item,bg=RED,fg="white",border=0,padx=10).pack(side="left",padx=2,pady=4)
+        self.action_button(line_bar,"Show Rates",self.toggle_voucher_rates).pack(side="left",padx=(8,2),pady=4)
+        flow_toolbar(line_bar)
         bottom = tk.Frame(page, bg=LIGHT); bottom.pack(side="bottom", fill="x", padx=10, pady=(2, 6))
         totals = tk.LabelFrame(bottom, text="Totals", bg=LIGHT, padx=10, pady=2); totals.pack(side="right")
         tk.Label(totals, text="", bg=LIGHT).grid(row=0, column=0)
@@ -286,11 +304,17 @@ class BrainsScreensMixin(BalanceReportsMixin):
         # Voucher details come from the editable Line Detail cells; retain the hidden
         # backing widget for opening older vouchers and existing export code.
         self.manual_details=tk.Text(page,height=1)
-        tk.Label(bottom,text="Double-click Line Detail to type · F2 = account list",bg=LIGHT,fg=MUTED).pack(side="left",padx=4)
+        summary = tk.Frame(bottom, bg=LIGHT)
+        summary.pack(side="left", fill="both", expand=True)
+        self.voucher_balance_status = tk.Label(summary, text="", bg=LIGHT, fg=NAVY,
+                                               anchor="w", font=("Segoe UI", 10, "bold"))
+        self.voucher_balance_status.pack(fill="x", padx=6, pady=(6, 2))
+        tk.Label(summary, text="Double-click to edit  |  F2: find account", bg=LIGHT, fg=MUTED,
+                 anchor="w").pack(fill="x", padx=6)
         self.manual_line_info = tk.Label(page, text="", bg="#dfe6ee", fg=NAVY, anchor="w", font=("Segoe UI", 9, "bold"), padx=8)
         self.manual_line_info.pack(side="bottom", fill="x", padx=10)
         self.voucher_sheet = EditableSheet(self, page, columns, ["account", "description", "line_currency", "side", "amount", "due_date", "reference", "department", "project", "rate_lbp", "rate_usd"],
-                                           self.voucher_cell_changed, self.voucher_line_selected, height=6, lookup_column="account")
+                                           self.voucher_cell_changed, self.voucher_line_selected, height=6, lookup_column="account", fixed_widths=True)
         self.voucher_sheet.tree.bind("<Tab>", self.focus_voucher_entries)
         for key in ("rate_lbp","rate_usd"):
             self.voucher_sheet.tree.column(key,width=0,minwidth=0,stretch=False)
@@ -439,7 +463,7 @@ class BrainsScreensMixin(BalanceReportsMixin):
 
     def voucher_line_selected(self, selection):
         _iid, row = selection
-        if not row: self.manual_line_info.config(text=""); return
+        if not row or not row.get("account"): self.manual_line_info.config(text=""); return
         name = row.get("account_name") or (self.account_by_code(row.get("account")) or {}).get("name_en", "")
         self.manual_line_info.config(text=f"{row.get('account') or ''}  {name}      {_fmt(row.get('amount'), 3)} {row.get('line_currency')}      {_fmt(row.get('amount_lbp'), 3)} LBP      {_fmt(row.get('amount_usd'), 3)} USD")
 
@@ -487,6 +511,10 @@ class BrainsScreensMixin(BalanceReportsMixin):
             self.voucher_total_labels[("Balance", key)].config(text="MIXED" if key == "voucher" and mixed else _fmt(balance),
                     fg=NAVY if abs(balance) < 0.005 and not (key == "voucher" and mixed) else RED)
         self.manual_items = self.voucher_lines()
+        gaps = any(abs(pair["D"] - pair["C"]) >= 0.005 for pair in totals.values())
+        status = "Check currency" if mixed else "Out of balance" if gaps else "Balanced"
+        self.voucher_balance_status.config(text=status if self.manual_items else "",
+                                          fg=RED if gaps or mixed else NAVY)
         return totals["voucher"]["D"], totals["voucher"]["C"]
 
     # ---- voucher list, navigation, open, save
@@ -531,6 +559,12 @@ class BrainsScreensMixin(BalanceReportsMixin):
             item = grouped.setdefault(row["entry_id"], {"id": row["entry_id"], "number": row["entry_number"], "date": row["entry_date"], "description": row.get("description") or "",
                                                         "currency": row["currency"], "debit": 0.0})
             item["debit"] += float(row["debit"] or 0)
+        if (self.current_user or {}).get("role") == "admin":
+            try: drafts = self.client.request("GET","/api/journal/admin-drafts")["items"]
+            except RuntimeError: drafts = []  # a separately hosted server may still run the previous release
+            for draft in drafts:
+                draft["description"] = "[Draft] " + (draft["description"] or "")
+                grouped[draft["id"]] = draft
         self.manual_voucher_rows = grouped
         def key(item):
             try: return (datetime.strptime(_date_text(item["date"]), "%d-%m-%Y"), item["number"])
@@ -572,6 +606,11 @@ class BrainsScreensMixin(BalanceReportsMixin):
 
     def new_manual_voucher(self, confirm=True):
         if confirm and self.voucher_lines() and not self.editing_voucher_id and not messagebox.askyesno("Journal Voucher", "Start a new voucher? Lines that are not saved will be cleared."): return
+        self.voucher_revision = None
+        self.voucher_save_button.config(text="Save")
+        if self.unpost_button is not None:
+            self.unpost_button.config(state="disabled")
+            self.change_date_button.config(state="disabled")
         self.editing_voucher_id = None; self.voucher_sheet.clear(); self.manual_details.delete("1.0", "end"); self.manual_find.set("")
         if hasattr(self, "manual_not_deductible"): self.manual_not_deductible.set(False)
         self.manual_type.set(VOUCHER_TYPES[0]); self.manual_currency.set(main_currency(self, 1)); self.manual_date.set(self.fiscal_today())
@@ -599,10 +638,41 @@ class BrainsScreensMixin(BalanceReportsMixin):
             target = order[position]
         self.open_voucher(target)
 
+    def correct_voucher_date(self):
+        from tkinter.simpledialog import askstring
+        number = self.manual_no.get()
+        new_date = askstring("Change posting date", f"{number}  |  Current date: {self.saved_voucher_date}\nNew posting date (DD-MM-YYYY)", parent=self)
+        if not new_date: return
+        if not messagebox.askyesno("Change posting date", f"{number}: change {self.saved_voucher_date} to {new_date}?", parent=self): return
+        try:
+            self.client.request("POST", "/api/journal/correct-date", {"id":self.editing_voucher_id,
+                "old_date":self.saved_voucher_date,"new_date":new_date})
+        except Exception as exc: return messagebox.showerror("Change posting date",str(exc))
+        self.load_manual_vouchers(); self.open_voucher(self.editing_voucher_id)
+        self.load_journal(); self.load_trial()
+
+    def unpost_open_voucher(self):
+        if not self.editing_voucher_id: return
+        if not messagebox.askyesno("Unpost voucher", f"Return {self.manual_no.get()} to draft and remove its amounts from posted balances?"):
+            return
+        try: self.client.request("POST","/api/journal/unpost-manual",{"id":self.editing_voucher_id})
+        except Exception as exc: return messagebox.showerror("Unpost voucher",str(exc))
+        self.load_manual_vouchers()
+        self.open_voucher(self.editing_voucher_id)
+        self.load_journal()
+        self.load_trial()
+
     def open_voucher(self, entry_id):
         try: detail = self.client.journal_voucher(int(entry_id))
         except Exception as exc: return messagebox.showerror("Journal Voucher", str(exc))
         voucher = detail["voucher"]; self.editing_voucher_id = int(voucher["id"])
+        self.voucher_revision = detail.get("revision")
+        self.voucher_save_button.config(text="Post changes" if self.voucher_revision else "Save")
+        if self.unpost_button is not None:
+            eligible = voucher.get("posting_status") == "posted" and voucher.get("voucher_type") == "01" and voucher.get("source_id") is None
+            self.unpost_button.config(state="normal" if eligible else "disabled")
+            self.change_date_button.config(state="normal" if eligible else "disabled")
+            self.saved_voucher_date = voucher["entry_date"]
         if hasattr(self, "manual_not_deductible"): load_tax_flag(self.client, "journal_voucher", voucher["id"], self.manual_not_deductible)
         self.manual_no.set(voucher["entry_number"]); self.manual_date.set(_date_text(voucher["entry_date"])); self.manual_currency.set(voucher["currency"])
         self.manual_type.set(next((t for t in VOUCHER_TYPES if t.startswith(str(voucher.get("voucher_type") or "01"))), VOUCHER_TYPES[0]))
@@ -761,6 +831,13 @@ class BrainsScreensMixin(BalanceReportsMixin):
         load()
 
     def save_manual_invoice(self):
+        try:
+            year = datetime.strptime(self.manual_date.get().strip(), "%d-%m-%Y").year
+        except ValueError:
+            return messagebox.showwarning("Journal Voucher", "Enter a valid date as DD-MM-YYYY")
+        if year != int(self.current_fiscal_year):
+            self.manual_date_box.focus_set()
+            return messagebox.showwarning("Journal Voucher", f"Posting date must be in the selected fiscal year {self.current_fiscal_year}.")
         lines = self.voucher_lines(); debit, credit = self.update_manual_totals()
         if len(lines) < 2: return messagebox.showwarning("Journal Voucher", "Enter at least two lines with an account and an amount")
         if any(self.voucher_value(row) is None for row in lines):
@@ -780,7 +857,12 @@ class BrainsScreensMixin(BalanceReportsMixin):
         payload = [{"account_code": r["account"], "line_currency": r["line_currency"], "side": r["side"], "amount": r["amount"], "rate_lbp": r["rate_lbp"], "rate_usd": r["rate_usd"],
                     "due_date": r.get("due_date") or "", "reference": r.get("reference") or "", "department": r.get("department") or "", "project": r.get("project") or "",
                     "description": (r.get("description") or detail_lines[min(index,len(detail_lines)-1)])[:120]} for index,r in enumerate(lines)]
-        try: saved = self.client.save_journal_voucher(voucher, payload, self.editing_voucher_id)
+        try:
+            if self.voucher_revision:
+                saved = self.client.request("POST","/api/journal/repost-manual",{"id":self.editing_voucher_id,
+                    "revision":self.voucher_revision,"voucher":voucher,"lines":payload})
+            else:
+                saved = self.client.save_journal_voucher(voucher, payload, self.editing_voucher_id)
         except Exception as exc: return messagebox.showerror("Journal Voucher", str(exc))
         if hasattr(self, "manual_not_deductible"): save_tax_flag(self.client, "journal_voucher", saved["voucher"]["id"], self.manual_not_deductible)
         messagebox.showinfo("Journal Voucher", f'Voucher {saved["voucher"]["entry_number"]} saved')

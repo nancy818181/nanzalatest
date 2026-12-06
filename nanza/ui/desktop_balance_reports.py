@@ -11,6 +11,26 @@ import logging
 from multi_select import MultiSelect, chosen_values
 
 
+def entry_balance_status(rows, debit, credit):
+    """Compare posted voucher amounts and the stored equivalents at displayed precision."""
+    currency = rows[0]["currency"]
+    checks = [(currency, debit - credit)]
+    missing = []
+    for field, label in (("amount_lbp", "LBP equivalent"), ("amount_usd", "USD equivalent")):
+        if any(row.get(field) in (None, "") for row in rows):
+            missing.append(label)
+            continue
+        net = sum((-1 if Decimal(str(row["credit"] or 0)) > 0 else 1) *
+                  Decimal(str(row[field])) for row in rows)
+        checks.append((label, net))
+    gaps = [f"{label}: {abs(value):,.2f} ({'debit' if value > 0 else 'credit'} excess)"
+            for label, value in checks if abs(value) >= Decimal("0.005")]
+    status = "NOT BALANCED  |  " + "  |  ".join(gaps) if gaps else "Debit = Credit"
+    if missing:
+        status += "  |  Unverified: " + ", ".join(missing)
+    return status, bool(gaps)
+
+
 class BalanceReportsMixin:
     # ================================================================ Balance des Comptes
     def build_balance_panel(self, page, statement=False):
@@ -19,11 +39,11 @@ class BalanceReportsMixin:
         year = getattr(self, "current_fiscal_year", datetime.now().year)
         v = {"account_from": tk.StringVar(), "account_to": tk.StringVar(), "date_from": tk.StringVar(value=f"01-01-{year}"), "date_to": tk.StringVar(value=f"31-12-{year}"),
              "print_date": tk.StringVar(value=datetime.now().strftime("%d-%m-%Y")), "branch": tk.StringVar(value="All Branches"), "summary_digits": tk.StringVar(value="4"),
-             "posting": tk.StringVar(value="Posted only"), "first_column": tk.StringVar(value="account"), "second_column": tk.StringVar(value=main_currency(self, 2)), "party": tk.StringVar()}
+             "posting": tk.StringVar(value="Posted only"), "first_column": tk.StringVar(value="account" if statement else "USD"), "second_column": tk.StringVar(value=main_currency(self, 2) if statement else "LBP"), "party": tk.StringVar()}
         flags = {name: tk.BooleanVar(value=default) for name, default in (("summary", False), ("by_due_date", False), ("reference", statement), ("with_branch", False),
                  ("detailed", statement), ("include_zero", False), ("order_by_description", False), ("non_zero_only", False), ("chapters", False), ("sub_chapters", False),
-                 ("balance_sheet_only", False), ("profit_loss_only", False), ("tax_basis", False), ("balance_format", False), ("carry_forward", True), ("monthly", False),
-                 ("without_opening", False), ("without_closing", False))}
+                 ("balance_sheet_only", False), ("profit_loss_only", False), ("tax_basis", False), ("balance_format", False), ("carry_forward", statement), ("monthly", False),
+                 ("without_opening", not statement), ("without_closing", False))}
         currencies = {code: tk.BooleanVar(value=True) for code in self.currency_codes}
         box = tk.LabelFrame(page, text="Statement of Account - options" if statement else "Balance des Comptes - options", bg=LIGHT, padx=6, pady=4)
         box.pack(fill="x", padx=10, pady=(8, 4))
@@ -88,14 +108,14 @@ class BalanceReportsMixin:
                           "Order by Description"), ("non_zero_only", "Non-zero Balances only")]),
                   ("Grouping", [("chapters", "Chapters (class)"), ("sub_chapters", "Sub-chapters"), ("balance_sheet_only", "Balance Sheet (1-5)"), ("profit_loss_only", "Profit & Loss (6-7)"),
                                 ("tax_basis", "P&L tax basis (without non-deductible expenses)")]),
-                  ("Format", [("balance_format", "Format Balance (Dr / Cr balance)"), ("carry_forward", "With Carry Forward (opening)"), ("monthly", "Monthly"),
-                              ("without_opening", "Without Opening entries"), ("without_closing", "Without Closing entries")])]
+                  ("Format", [("balance_format", "Format Balance (Dr / Cr balance)"), ("carry_forward", "Include balance before Date From"), ("monthly", "Monthly"),
+                              ("without_opening", "Include opening vouchers"), ("without_closing", "Without Closing entries")])]
         option_frames=[]
         for title, items in groups:
             frame = tk.LabelFrame(options, text=title, bg=LIGHT, padx=4, pady=1)
             option_frames.append(frame)
             for name, label in items:
-                tk.Checkbutton(frame, text=label, variable=flags[name], bg=LIGHT, anchor="w", justify="left", padx=2, pady=0).pack(anchor="w")
+                tk.Checkbutton(frame, text=label, variable=flags[name], onvalue=(name != "without_opening"), offvalue=(name == "without_opening"), bg=LIGHT, anchor="w", justify="left", padx=2, pady=0).pack(anchor="w")
             if title == "Grouping":
                 digits = tk.Frame(frame, bg=LIGHT); digits.pack(anchor="w")
                 tk.Label(digits, text="Summary digits", bg=LIGHT).pack(side="left"); ttk.Combobox(digits, textvariable=v["summary_digits"], values=["1", "2",
@@ -264,6 +284,9 @@ class BalanceReportsMixin:
         tk.Button(buttons, text="Close (Esc)", command=window.destroy, bg=NAVY, fg="white", border=0, padx=14, pady=6).pack(side="right", padx=4)
         debit = sum(Decimal(str(r["debit"] or 0)) for r in rows)
         credit = sum(Decimal(str(r["credit"] or 0)) for r in rows)
+        balance_text, has_gap = entry_balance_status(rows, debit, credit)
+        tk.Label(window, text=balance_text, bg=LIGHT, fg=RED if has_gap else NAVY,
+                 wraplength=460, justify="left", font=("Segoe UI", 9, "bold")).pack(side="bottom", anchor="w", padx=10)
         tk.Label(window, text=f'Total  Debit {debit:,.2f}   Credit {credit:,.2f}  {first["currency"]}',
                  bg=LIGHT, fg=NAVY).pack(side="bottom", anchor="e", padx=10)
         frame = tk.Frame(window)
