@@ -767,7 +767,7 @@ def _financial_cover(doc, styles, regular, bold_font, meta, sections, pages=None
     return story
 
 
-def _classic_trial_columns(section):
+def classic_trial_columns(section, *, currency_labels=False):
     header = section["classic_trial"]
     rows = []
     for currency, split_total, row in zip(header["currencies"], header["usd_totals"], section["rows"]):
@@ -775,11 +775,15 @@ def _classic_trial_columns(section):
         usd_debit, usd_credit = split_total if split_total is not None else (max(usd, 0), max(-usd, 0))
         rows.append([code, currency, name, debit, credit, usd_debit, usd_credit,
                      debit_lbp, credit_lbp, lbp])
-    return {**section, "headers": ["Account No", "Curr", "Description", "Debit", "Credit",
-                                  "Balance Dr", "Balance Cr", "Debit", "Credit", "Balance"],
-            "rows": rows, "print_text_columns": 3,
-            "print_currency_groups": [{"label": "USD", "start": 3, "count": 4},
-                                      {"label": "LBP", "start": 7, "count": 3}]}
+    headers = ["Account No", "Curr", "Description", "Debit", "Credit",
+               "Balance Dr", "Balance Cr", "Debit", "Credit", "Balance"]
+    groups = [{"label": "USD", "start": 3, "count": 4}, {"label": "LBP", "start": 7, "count": 3}]
+    if currency_labels:
+        for group in groups:
+            for index in range(group["start"], group["start"] + group["count"]):
+                headers[index] = f'{headers[index]} {group["label"]}'
+    return {**section, "headers": headers, "rows": rows, "print_text_columns": 3,
+            "print_currency_groups": groups}
 
 
 def _with_usd_print_balance(section):
@@ -813,7 +817,7 @@ def _with_usd_print_balance(section):
 
 def export_sections_pdf(path, title, meta, sections):
     """2.9.97: the financial statements are built twice - the first pass finds the page of each part for the contents."""
-    sections = [_classic_trial_columns(section) if section.get("classic_trial") else _with_usd_print_balance(section)
+    sections = [classic_trial_columns(section) if section.get("classic_trial") else _with_usd_print_balance(section)
                 for section in tidy_sections(sections)]
     title, meta, sections = _arabic_sections(title, meta, sections)  # 2.9.119
     if is_financial_pack(title):
