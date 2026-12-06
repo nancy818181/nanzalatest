@@ -509,6 +509,11 @@ class ApiHandler(BaseHTTPRequestHandler):
                     view_year=int(options["view_year"]); books=self._year_db(view_year)
                     if books is None:
                         return self._json(409,self._year_unavailable(view_year))
+                year = getattr(books, "selected_fiscal_year", None)
+                if year is not None and not (options.get("statement") or options.get("detailed")):
+                    for key, label in (("date_from", "Date From"), ("date_to", "Date To")):
+                        if options.get(key) and books._date_year(options[key]) != year:
+                            raise ValueError(f"{label} must be in fiscal year {year}. Select View Year to report on another year.")
                 with books.connect() as connection:
                     department_id,project_id=books._dimension_ids(connection,{"department":options.get("department"),"project":options.get("project")})
                     # 2.9.62: several departments / projects ticked (codes); the budget needs exactly one
