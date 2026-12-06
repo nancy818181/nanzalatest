@@ -14,13 +14,93 @@ from database_common import _soft_iso  # noqa: F401
 
 
 class JournalStore:
+    @atomic
+    def unpost_manual(self, entry_id, user, *, correcting_to=None):
+        if user["role"] != "admin":
+            raise PermissionError("Administrator permission required")
+        from approvals import _line_columns
+        from uuid import uuid4
+        with self.connect() as db:
+            entry = db.execute("SELECT * FROM journal_entries WHERE id=?", (entry_id,)).fetchone()
+            if not entry or entry["source_type"] != "journal_voucher" or entry["source_id"] is not None or entry["voucher_type"] != "01":
+                raise ValueError("Select a manual General Voucher")
+            if entry["posting_status"] != "posted" or entry["approval_status"] == "review":
+                raise ValueError("Select a posted voucher")
+            if entry["reversal_of"] or db.execute("SELECT 1 FROM journal_entries WHERE reversal_of=?", (entry_id,)).fetchone():
+                raise ValueError("This voucher belongs to a reversal")
+            if (db.execute("SELECT 1 FROM fixed_asset_postings WHERE entry_id=?", (entry_id,)).fetchone()
+                    or db.execute("SELECT 1 FROM salary_payments WHERE entry_id=? OR reversal_entry_id=?", (entry_id, entry_id)).fetchone()):
+                raise ValueError("Use the originating module for this system voucher")
+            if correcting_to and self._date_year(entry["entry_date"]) != getattr(self, "selected_fiscal_year", None):
+                closed = db.execute("SELECT 1 FROM fiscal_years WHERE year=? AND status='closed'", (self._date_year(entry["entry_date"]),)).fetchone()
+                if closed: raise ValueError("The original posting period is closed")
+            else:
+                self._assert_period_open(entry["entry_date"])
+            self._assert_books_unlocked(entry["entry_date"])
+            self._assert_vat_open(entry["entry_date"])
+            lines = [dict(r) for r in db.execute("SELECT * FROM journal_lines WHERE entry_id=? ORDER BY id", (entry_id,))]
+            if not lines:
+                raise ValueError("No posted lines to unpost")
+            db.execute("INSERT INTO admin_unposted_vouchers VALUES(?,?)", (entry_id, uuid4().hex))
+            db.execute("UPDATE journal_entries SET posting_status='draft',approval_status='admin_draft',posted_at=NULL,posted_by=NULL WHERE id=?", (entry_id,))
+            columns = ",".join(_line_columns(db))
+            db.execute(f"INSERT INTO held_journal_lines({columns},held_at) SELECT {columns},? FROM journal_lines WHERE entry_id=?", (utcnow(), entry_id))
+            db.execute("DELETE FROM journal_lines WHERE entry_id=?", (entry_id,))
+            db.execute("INSERT INTO audit_log(user_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?)",
+                       (user["id"], "unpost", "journal_voucher", entry_id, json.dumps({"voucher":dict(entry),"lines":lines}), utcnow()))
+        return self.journal_voucher_detail(entry_id)
+
+    @atomic
+    def correct_manual_date(self, entry_id, user, old_date, new_date):
+        if user["role"] != "admin":
+            raise PermissionError("Administrator permission required")
+        new_date = display_date(iso_date(new_date, "New posting date"))
+        self._assert_period_open(new_date)
+        with self.connect() as db:
+            entry = db.execute("SELECT entry_date FROM journal_entries WHERE id=?", (entry_id,)).fetchone()
+            if not entry or entry["entry_date"] != old_date:
+                raise ValueError("The posting date changed. Open the voucher again.")
+            if iso_date(old_date) == iso_date(new_date):
+                raise ValueError("The voucher already has this date.")
+            self._assert_books_unlocked(old_date)
+            self._assert_books_unlocked(new_date)
+            self._assert_vat_open(old_date,new_date)
+            # Preserve all journal line fields and IDs for a date-only correction.
+            self.unpost_manual(entry_id, user, correcting_to=new_date)
+            from approvals import _line_columns
+            cols = ",".join(_line_columns(db))
+            db.execute(f"INSERT INTO journal_lines({cols}) SELECT {cols} FROM held_journal_lines WHERE entry_id=?", (entry_id,))
+            db.execute("UPDATE journal_entries SET entry_date=?,posting_status='posted',approval_status=NULL,posted_at=?,posted_by=? WHERE id=?", (new_date,utcnow(),user["id"],entry_id))
+            db.execute("DELETE FROM held_journal_lines WHERE entry_id=?", (entry_id,))
+            db.execute("DELETE FROM admin_unposted_vouchers WHERE entry_id=?", (entry_id,))
+            db.execute("INSERT INTO audit_log(user_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?)",
+                       (user["id"], "correct_posting_date","journal_voucher",entry_id,json.dumps({"from":old_date,"to":new_date}),utcnow()))
+        return self.journal_voucher_detail(entry_id)
+
+    @atomic
+    def repost_manual(self, entry_id, user, body):
+        if user["role"] != "admin":
+            raise PermissionError("Administrator permission required")
+        with self.connect() as db:
+            row = db.execute("SELECT revision FROM admin_unposted_vouchers WHERE entry_id=?", (entry_id,)).fetchone()
+            if not row or row["revision"] != body.get("revision"):
+                raise ValueError("Voucher status changed. Reopen it before posting.")
+            db.execute("UPDATE journal_entries SET approval_status=NULL WHERE id=? AND approval_status='admin_draft'", (entry_id,))
+            self.save_journal_voucher(body["voucher"], body["lines"], user["id"], entry_id)
+            db.execute("UPDATE journal_entries SET posting_status='posted',posted_at=?,posted_by=? WHERE id=?", (utcnow(),user["id"],entry_id))
+            db.execute("DELETE FROM held_journal_lines WHERE entry_id=?", (entry_id,))
+            db.execute("DELETE FROM admin_unposted_vouchers WHERE entry_id=?", (entry_id,))
+            db.execute("INSERT INTO audit_log(user_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?)",
+                       (user["id"], "repost", "journal_voucher", entry_id, json.dumps({"revision":row["revision"]}),utcnow()))
+        return self.journal_voucher_detail(entry_id)
+
     def delete_journal_voucher(self,entry_id,user_id):
         with self.connect() as db:
             if db.execute("SELECT 1 FROM salary_payments WHERE entry_id=? OR reversal_entry_id=? LIMIT 1", (int(entry_id), int(entry_id))).fetchone():
                 raise ValueError("Use salary payment reversal; a linked salary voucher cannot be deleted here")
             entry=db.execute("SELECT * FROM journal_entries WHERE id=?",(int(entry_id),)).fetchone()
             if not entry: raise KeyError(entry_id)
-            if entry["approval_status"] == "review":
+            if entry["approval_status"] in ("review", "admin_draft"):
                 raise ValueError("A journal voucher awaiting approval cannot be deleted")
             if db.execute("SELECT 1 FROM fixed_asset_postings WHERE entry_id=? LIMIT 1",(int(entry_id),)).fetchone():
                 raise ValueError("This voucher is linked to fixed-asset depreciation and cannot be deleted here")
@@ -96,7 +176,7 @@ class JournalStore:
                 if not existing: raise KeyError(entry_id)
                 if existing["posting_status"] == "posted":
                     raise ValueError("Posted journal vouchers are immutable; create a reversal instead")
-                if existing["approval_status"] == "review":
+                if existing["approval_status"] in ("review", "admin_draft"):
                     raise ValueError("A journal voucher awaiting approval cannot be edited")
                 self._assert_period_open(existing["entry_date"]); voucher_number=str(item.get("entry_number") or existing["entry_number"]).strip()
                 duplicate=db.execute("SELECT 1 FROM journal_entries WHERE entry_number=? AND id<>?",(voucher_number,int(entry_id))).fetchone()
@@ -320,13 +400,15 @@ class JournalStore:
             entry=db.execute("SELECT * FROM journal_entries WHERE id=? AND source_type IN (" +
                 ",".join("?" for _ in source_types) + ")",(int(entry_id),*source_types)).fetchone()
             if not entry: raise KeyError(entry_id)
-            lines=[dict(row) for row in db.execute("""SELECT a.code account_code,a.name_en account_name,COALESCE(j.description,'') description,
+            draft = db.execute("SELECT revision FROM admin_unposted_vouchers WHERE entry_id=?", (entry_id,)).fetchone()
+            line_table = "held_journal_lines" if draft else "journal_lines"
+            lines=[dict(row) for row in db.execute(f"""SELECT a.code account_code,a.name_en account_name,COALESCE(j.description,'') description,
                 CAST(j.debit AS REAL) debit,CAST(j.credit AS REAL) credit,j.line_currency,CAST(j.amount AS REAL) amount,CAST(j.amount_lbp AS REAL) amount_lbp,
                 CAST(j.amount_usd AS REAL) amount_usd,CAST(j.rate_lbp AS REAL) rate_lbp,CAST(j.rate_usd AS REAL) rate_usd,j.due_date,j.reference,
                 d.code department,pr.code project
-                FROM journal_lines j JOIN accounts a ON a.id=j.account_id LEFT JOIN departments d ON d.id=j.department_id LEFT JOIN projects pr ON pr.id=j.project_id
+                FROM {line_table} j JOIN accounts a ON a.id=j.account_id LEFT JOIN departments d ON d.id=j.department_id LEFT JOIN projects pr ON pr.id=j.project_id
                 WHERE j.entry_id=? ORDER BY j.id""",(int(entry_id),))]
-        return {"voucher":dict(entry),"lines":lines}
+        return {"voucher":dict(entry),"lines":lines,"revision":draft["revision"] if draft else None}
 
     @atomic
     def reverse_journal_voucher(self, entry_id, reversal_date, user_id, defer_posting=False):
