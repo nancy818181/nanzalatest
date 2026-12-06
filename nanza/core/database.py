@@ -988,6 +988,15 @@ class Database(InvoicesStore, JournalStore, DocumentsStore, PaymentsStore, Rates
             except ValueError: pass
         raise ValueError("Date must use DD-MM-YYYY")
 
+    def _default_reversal_date(self, original_date):
+        today = datetime.now().date()
+        year = getattr(self, "selected_fiscal_year", None)
+        if year is not None and today.year > year:
+            return f"{year:04d}-12-31"
+        if year is not None and today.year < year:
+            return iso_date(original_date)
+        return today.isoformat()
+
     def _assert_period_open(self, value):
         year = self._date_year(value)
         selected = getattr(self, "selected_fiscal_year", None)
