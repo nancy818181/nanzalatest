@@ -594,6 +594,29 @@ def is_financial_pack(title):
     return str(title or "").startswith(FINANCIAL_TITLES)
 
 
+def format_lbp_amount(value, *, fallback=_cell_text):
+    from decimal import Decimal, ROUND_HALF_UP
+    if isinstance(value, (int, float, Decimal)) and not isinstance(value, bool):
+        rounded = Decimal(str(value)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        return f"{rounded or Decimal('0.00'):,.2f}"
+    return fallback(value)
+
+
+def lbp_columns(section):
+    lbp_columns = {
+        index + 1
+        for group in section.get("print_currency_groups", [])
+        if group["label"] == "LBP"
+        for index in range(group["start"], group["start"] + group["count"])
+    }
+    lbp_columns.update(
+        index for index, header in enumerate(section["headers"], 1)
+        if "LBP" in str(header).upper().split()
+        or "(LBP)" in str(header).upper()
+    )
+    return lbp_columns
+
+
 def export_sections_excel(path, title, meta, sections):
     if is_financial_pack(title):  # 2.9.83: the audit report pack has its own print-ready layout
         return export_financial_excel(path, title, meta, sections)
@@ -630,6 +653,7 @@ def export_sections_excel(path, title, meta, sections):
             widths[column] = max(widths.get(column, 10), min(22, len(str(header)) + 2))
         ws.row_dimensions[row].height = 30; row += 1
         totals = set(section.get("total_rows") or [])
+        currency_columns = lbp_columns(section)
         for index, values in enumerate(section["rows"]):
             if len(values) > len(section["headers"]):
                 raise ValueError(f"Section {section['heading']!r} has more values than headers")
@@ -638,6 +662,8 @@ def export_sections_excel(path, title, meta, sections):
                 c = ws.cell(row, column, _plain(value))
                 if isinstance(c.value, (int, float)) and not isinstance(c.value, bool):
                     c.number_format = "#,##0.00;-#,##0.00;\"-\"" if isinstance(c.value, float) and abs(c.value - round(c.value)) > 1e-9 else "#,##0;-#,##0;\"-\""
+                    if column in currency_columns:
+                        c.number_format = "#,##0.00"
                     c.alignment = Alignment(horizontal="right")
                 else:
                     c.alignment = Alignment(vertical="top", wrap_text=True)
@@ -1010,9 +1036,13 @@ def _build_sections_pdf(path, title, meta, sections, found_pages, contents_pages
         text_of = _accounting_text if financial else _cell_text  # 2.9.83: (1,234) for negative amounts in the financial statements
         raw = [list(values) + [""] * (count - len(values)) for values in section["rows"]]
         body = [[text_of(value) for value in values] for values in raw]
+        from decimal import Decimal as _D
+        currency_columns = {column - 1 for column in lbp_columns(section)}
+        for row_text, values in zip(body, raw):
+            for column in currency_columns:
+                row_text[column] = format_lbp_amount(values[column], fallback=text_of)
         if not financial:  # 2.9.132: a column of amounts with any cents shows every amount with 2 decimals (5,661.00 under 2,275.50)
-            from decimal import Decimal as _D
-            for column in range(count):
+            for column in sorted(set(range(count)) - currency_columns):
                 values = [row[column] for row in raw if column < len(row)]
                 if any(isinstance(v, (float, _D)) and not isinstance(v, bool) and v == v and abs(v) < 1e18 and v != int(v) for v in values):
                     for row_text, row in zip(body, raw):
