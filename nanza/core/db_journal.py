@@ -260,7 +260,8 @@ class JournalStore:
                 account=db.execute("SELECT id FROM accounts WHERE code=?",(code,)).fetchone()
                 if not account: raise ValueError(f"Account {code} was not found")
                 party=db.execute("SELECT id FROM parties WHERE account_number=?",(code,)).fetchone()
-                db.execute("""INSERT INTO journal_lines(entry_id,account_id,party_id,description,debit,credit,line_currency,amount,amount_lbp,amount_usd,rate_lbp,rate_usd,due_date,reference,revalue_currency,revalue_amount)
+                db.execute("""INSERT INTO journal_lines(entry_id,account_id,party_id,description,debit,credit,line_currency,
+                    amount,amount_lbp,amount_usd,rate_lbp,rate_usd,due_date,reference,revalue_currency,revalue_amount)
                     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",(saved_id,account["id"],party["id"] if party else None,line_description,str(debit),str(credit),
                     *( (extra["line_currency"],str(extra["amount"]),str(extra["amount_lbp"]),str(extra["amount_usd"]),str(extra["rate_lbp"]),
                             str(extra["rate_usd"]),extra["due_date"],extra["reference"],

@@ -1405,10 +1405,17 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, ReportsExtrasMix
             value = variable.get().strip()
             code = value.split(" - ", 1)[0].strip()
             selected = any(str(row["code"]) == code for row in accounts)
-            if selected and (len(code) >= 9 or value == label(code)):
+            if selected:
                 previous = label(code)
             elif not value:
                 previous = ""
+            else:
+                found = matches(value)
+                exact = [row for row in found if any(value.casefold() == str(row.get(key) or "").casefold()
+                         for key in ("name_en", "name_ar", "name_fr"))]
+                candidates = exact or found
+                if len(candidates) == 1 and not value.isdigit():
+                    previous = label(str(candidates[0]["code"]))
             variable.set(previous)
             if event.keysym == "Return":
                 box.tk_focusNext().focus_set()

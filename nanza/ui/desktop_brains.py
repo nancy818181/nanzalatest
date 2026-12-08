@@ -23,7 +23,8 @@ ACCOUNT_KEYS = {"account", "vat_account", "supplier_account", "expense_account",
 class EditableSheet:
     """A Treeview that edits like a spreadsheet: double-click / Enter to type, Tab / Enter to move on."""
 
-    def __init__(self, app, parent, columns, editable, on_change, on_select=None, height=10, lookup_column=None, lookup_columns=None, lookup_groups=False, choices_by_column=None, selectmode="browse", fixed_widths=False):
+    def __init__(self, app, parent, columns, editable, on_change, on_select=None, height=10, lookup_column=None,
+                 lookup_columns=None, lookup_groups=False, choices_by_column=None, selectmode="browse", fixed_widths=False):
         self.app = app; self.columns = columns; self.editable = editable; self.on_change = on_change; self.on_select = on_select
         self.lookup_column = lookup_column; self.lookup_columns = tuple(lookup_columns or ([lookup_column] if lookup_column else []))
         self.lookup_groups = lookup_groups; self.rows = {}; self.choices_by_column = choices_by_column or {}
@@ -210,7 +211,7 @@ class EditableSheet:
             def next_account(_event):
                 close()
                 typed = editor.get().strip()
-                if typed != str(value or "") and typed and (not typed.isdigit() or len(typed) < 9):
+                if not self.lookup_groups and typed != str(value or "") and typed and (not typed.isdigit() or len(typed) < 9):
                     editor.bell()
                     return "break"
                 return confirm(_event)
@@ -218,7 +219,7 @@ class EditableSheet:
             def leave_account(_event):
                 close()
                 typed = editor.get().strip()
-                if typed == str(value or "") or not typed or (typed.isdigit() and len(typed) >= 9):
+                if self.lookup_groups or typed == str(value or "") or not typed or (typed.isdigit() and len(typed) >= 9):
                     commit(False)
                 else:
                     done["flag"] = True
@@ -505,7 +506,9 @@ class BrainsScreensMixin(BalanceReportsMixin):
         _iid, row = selection
         if not row or not row.get("account"): self.manual_line_info.config(text=""); return
         name = row.get("account_name") or (self.account_by_code(row.get("account")) or {}).get("name_en", "")
-        self.manual_line_info.config(text=f"{row.get('account') or ''}  {name}      {_fmt(row.get('amount'), 3)} {row.get('line_currency')}      {_fmt(row.get('amount_lbp'), 3)} LBP      {_fmt(row.get('amount_usd'), 3)} USD")
+        self.manual_line_info.config(text=(
+            f"{row.get('account') or ''}  {name}      {_fmt(row.get('amount'), 3)} {row.get('line_currency')}      "
+            f"{_fmt(row.get('amount_lbp'), 3)} LBP      {_fmt(row.get('amount_usd'), 3)} USD"))
 
     def add_manual_item(self, edit=True):
         row=self.new_voucher_line()
