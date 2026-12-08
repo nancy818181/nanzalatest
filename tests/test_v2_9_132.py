@@ -207,7 +207,7 @@ class ReportLayoutTest(unittest.TestCase):
                                    [{"heading": "Trial balance", "headers": headers, "rows": rows, "total_rows": []}])
             text = "".join(page.extract_text() for page in pypdf.PdfReader(str(path)).pages)
         self.assertNotIn("first column repeated", text)
-        self.assertIn("(4,475,000,000)", text)   # negative in brackets
+        self.assertIn("-4,475,000,000.00", text)   # LBP report columns always show two decimals
         self.assertIn("50,000.00", text); self.assertIn("2,275.50", text)
         self.assertNotIn("Generated", text)
 
