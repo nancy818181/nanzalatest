@@ -15,9 +15,12 @@ from database_common import _soft_iso  # noqa: F401
 
 class JournalStore:
     @atomic
-    def unpost_manual(self, entry_id, user, *, correcting_to=None):
+    def unpost_manual(self, entry_id, user, *, reason="", correcting_to=None):
         if user["role"] != "admin":
             raise PermissionError("Administrator permission required")
+        reason = str(reason or "").strip()
+        if correcting_to is None and not 1 <= len(reason) <= 500:
+            raise ValueError("Enter an unpost reason (1 to 500 characters)")
         from approvals import _line_columns
         from uuid import uuid4
         with self.connect() as db:
@@ -47,8 +50,63 @@ class JournalStore:
             db.execute(f"INSERT INTO held_journal_lines({columns},held_at) SELECT {columns},? FROM journal_lines WHERE entry_id=?", (utcnow(), entry_id))
             db.execute("DELETE FROM journal_lines WHERE entry_id=?", (entry_id,))
             db.execute("INSERT INTO audit_log(user_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?)",
-                       (user["id"], "unpost", "journal_voucher", entry_id, json.dumps({"voucher":dict(entry),"lines":lines}), utcnow()))
+                       (user["id"], "unpost", "journal_voucher", entry_id, json.dumps({"voucher":dict(entry),"lines":lines,"reason":reason or f"Correct posting date to {correcting_to}"}), utcnow()))
         return self.journal_voucher_detail(entry_id)
+
+    def preview_unpost_period(self, date_from, date_to, user):
+        if user["role"] != "admin":
+            raise PermissionError("Administrator permission required")
+        start, end = iso_date(date_from, "From"), iso_date(date_to, "To")
+        if start > end or start[:4] != end[:4]:
+            raise ValueError("Select a valid date range in one fiscal year")
+        year = getattr(self, "selected_fiscal_year", None)
+        if year is not None and int(start[:4]) != int(year):
+            raise ValueError(f"Choose dates in the selected fiscal year {year}")
+        result = []
+        with self.connect() as db:
+            rows = db.execute("""
+                SELECT e.id, e.entry_number, e.entry_date, e.source_type,
+                       e.source_id, e.voucher_type, e.approval_status, e.reversal_of,
+                       EXISTS(SELECT 1 FROM journal_entries r WHERE r.reversal_of=e.id) has_reversal,
+                       EXISTS(SELECT 1 FROM fixed_asset_postings a WHERE a.entry_id=e.id) has_asset,
+                       EXISTS(SELECT 1 FROM salary_payments s WHERE s.entry_id=e.id OR s.reversal_entry_id=e.id) has_salary,
+                       EXISTS(SELECT 1 FROM journal_lines l WHERE l.entry_id=e.id) has_lines
+                  FROM journal_entries e
+                 WHERE e.posting_status='posted'
+                 ORDER BY e.id
+            """).fetchall()
+            for row in rows:
+                day = _soft_iso(row["entry_date"])
+                if not day or not start <= day <= end:
+                    continue
+                blocked = ""
+                if (row["source_type"] != "journal_voucher" or row["source_id"] is not None
+                        or row["voucher_type"] != "01" or row["has_asset"] or row["has_salary"]):
+                    blocked = "Use the originating module for this entry."
+                elif row["reversal_of"] or row["has_reversal"]:
+                    blocked = "This voucher belongs to a reversal."
+                elif row["approval_status"] == "review" or not row["has_lines"]:
+                    blocked = "This voucher has no eligible posted lines."
+                else:
+                    try:
+                        self._assert_period_open(row["entry_date"])
+                        self._assert_books_unlocked(row["entry_date"])
+                        self._assert_vat_open(row["entry_date"])
+                    except ValueError as exc:
+                        blocked = str(exc)
+                result.append({key: row[key] for key in ("id", "entry_number", "entry_date", "source_type", "source_id")}
+                              | {"blocked": blocked})
+        return result
+
+    @atomic
+    def unpost_period(self, date_from, date_to, user, *, expected_ids, reason):
+        eligible = [item for item in self.preview_unpost_period(date_from, date_to, user) if not item["blocked"]]
+        ids = [item["id"] for item in eligible]
+        if not ids or ids != expected_ids:
+            raise ValueError("The eligible vouchers changed. Refresh the preview before unposting.")
+        for item in eligible:
+            self.unpost_manual(item["id"], user, reason=reason)
+        return {"unposted": [item["entry_number"] for item in eligible]}
 
     @atomic
     def correct_manual_date(self, entry_id, user, old_date, new_date):
