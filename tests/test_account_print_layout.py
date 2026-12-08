@@ -106,9 +106,13 @@ class AccountPrintLayoutTest(unittest.TestCase):
             text = pdf[0].get_text()
             section = report['sections'][0]
             start = section['print_text_columns']
+            lbp_group = next(g for g in section['print_currency_groups'] if g['label'] == 'LBP')
+            lbp_range = range(lbp_group['start'], lbp_group['start'] + lbp_group['count'])
             for row in section['rows']:
-                for value in row[start:]:
-                    if value:
+                for column, value in enumerate(row[start:], start):
+                    if column in lbp_range and value != '':
+                        self.assertIn(f'{value:,.2f}', text)
+                    elif value:
                         self.assertIn(report_export._cell_text(value), text)
             self.assertIn('TOTAL / CLOSING BALANCE', text)
 

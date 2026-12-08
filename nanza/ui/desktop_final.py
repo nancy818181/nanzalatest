@@ -221,7 +221,7 @@ class FinalFeaturesMixin:
         return tree
 
     def show_sections(self, tree, sections):
-        from report_export import tidy_sections
+        from report_export import lbp_columns, format_lbp_amount, tidy_sections
         sections = tidy_sections(sections)  # empty / all-zero columns left out on screen too
         tree.delete(*tree.get_children())
         for section in sections:
@@ -235,8 +235,13 @@ class FinalFeaturesMixin:
             tree.insert("", "end", values=parts, tags=("section",))
             tree.insert("", "end", values=section["headers"], tags=("header",))
             totals = set(section.get("total_rows") or [])
+            currency_columns = lbp_columns(section)
             for index, row in enumerate(section["rows"]):
-                tree.insert("", "end", values=[_fmt(value) for value in row], tags=("total",) if index in totals else ())
+                values = [
+                    format_lbp_amount(value, fallback=_fmt) if column in currency_columns else _fmt(value)
+                    for column, value in enumerate(row, 1)
+                ]
+                tree.insert("", "end", values=values, tags=("total",) if index in totals else ())
             tree.insert("", "end", values=[""])
 
     def payroll_report_parameters(self):
