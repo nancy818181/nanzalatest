@@ -72,7 +72,8 @@ ADMIN_ONLY = {
              "/api/payroll/delete-period", "/api/payroll/apply-lebanese-rules", "/api/payroll/periods", "/api/payroll/settings",
              "/api/fiscal-years/close", "/api/fiscal-years/delete", "/api/fiscal-years/reopen", "/api/fiscal-years/refresh-opening",
              "/api/renumber", "/api/accounts/import", "/api/numbering", "/api/onboarding/import",
-             "/api/journal/correct-date", "/api/journal/unpost-manual", "/api/journal/repost-manual"},
+             "/api/journal/correct-date", "/api/journal/unpost-manual", "/api/journal/repost-manual",
+             "/api/journal/unpost-period"},
     "PUT": {"/api/companies/*"},
     "DELETE": {"/api/opening-vouchers/*"},
 }
@@ -1573,11 +1574,22 @@ class ApiHandler(BaseHTTPRequestHandler):
             try: result = self.db.correct_manual_date(int(body["id"]),user,body["old_date"],body["new_date"])
             except (ValueError,KeyError,TypeError,sqlite3.Error) as exc: return self._json(400, {"error":str(exc)})
             return self._json(200,result)
+        if path == "/api/journal/unpost-period":
+            if user["role"] != "admin":
+                return self._json(403, {"error": "Administrator permission required"})
+            try:
+                dates = body["date_from"], body["date_to"]
+                result = ({"items": self.db.preview_unpost_period(*dates, user)}
+                          if body.get("preview") is True else self.db.unpost_period(
+                              *dates, user, expected_ids=body["expected_ids"], reason=body["reason"]))
+            except (ValueError, KeyError, TypeError, sqlite3.Error) as exc:
+                return self._json(400, {"error": str(exc)})
+            return self._json(200, result)
         if path in ("/api/journal/unpost-manual", "/api/journal/repost-manual"):
             if user["role"] != "admin": return self._json(403, {"error":"Administrator permission required"})
             try:
                 entry_id = int(body["id"])
-                result = (self.db.unpost_manual(entry_id,user) if path.endswith("/unpost-manual")
+                result = (self.db.unpost_manual(entry_id,user,reason=body.get("reason")) if path.endswith("/unpost-manual")
                           else self.db.repost_manual(entry_id,user,body))
             except (ValueError,KeyError,TypeError,sqlite3.Error) as exc: return self._json(400, {"error":str(exc)})
             return self._json(200,result)

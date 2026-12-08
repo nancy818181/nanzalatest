@@ -50,6 +50,89 @@ def row_matches_search(values, query):
     searchable = f"{searchable} {searchable.replace(',', '')} {searchable.replace('-', '').replace('/', '')}"
     return all(term in searchable or term.replace(",", "") in searchable for term in terms)
 
+def account_suggestions(accounts, query):
+    query = str(query or "").strip()
+    if not query:
+        return []
+    matches = []
+    for account in accounts:
+        code = str(account.get("code") or "")
+        if len(code) < 9 or not code.isdigit():
+            continue
+        names = (account.get("name_en"), account.get("name_ar"), account.get("name_fr"))
+        matched = code.startswith(query) if query.isdigit() else row_matches_search(names, query)
+        if matched:
+            matches.append((code, " / ".join(dict.fromkeys(name for name in names if name))))
+    return sorted(matches)
+
+
+def bind_account_suggestions(editor, accounts, apply_account):
+    # The popup never takes keyboard focus, so additional input still goes to the entry.
+    popup = None
+    listing = None
+    matches = []
+
+    def close(_event=None):
+        nonlocal popup
+        if popup is not None:
+            popup.destroy()
+            popup = None
+
+    def select(event=None):
+        if popup is None:
+            return
+        selected = listing.curselection()
+        if not selected and len(matches) == 1:
+            selected = (0,)
+        if not selected:
+            editor.bell()
+            return "break"
+        code = matches[selected[0]][0]
+        close()
+        apply_account(code)
+        return "break"
+
+    def move(step):
+        if popup is None:
+            return
+        selected = listing.curselection()
+        index = max(0, min(len(matches)-1, selected[0]+step)) if selected else (0 if step > 0 else len(matches)-1)
+        listing.selection_clear(0, "end")
+        listing.selection_set(index)
+        listing.see(index)
+        return "break"
+
+    def search(event):
+        nonlocal popup, listing, matches
+        if not event.char or event.keysym in {"Return", "Tab", "Escape"}:
+            return
+        matches = account_suggestions(accounts(), editor.get())
+        close()
+        if not matches:
+            return
+        popup = tk.Toplevel(editor)
+        popup.overrideredirect(True)
+        popup.transient(editor.winfo_toplevel())
+        listing = tk.Listbox(popup, height=min(7, len(matches)), exportselection=False, takefocus=False)
+        listing.pack(fill="both", expand=True)
+        for code, name in matches:
+            listing.insert("end", f"{code} - {name}")
+        x, y = editor.winfo_rootx(), editor.winfo_rooty() + editor.winfo_height()
+        width = min(max(420, editor.winfo_width()), editor.winfo_screenwidth())
+        popup.geometry(f"{width}x{listing.winfo_reqheight()}+{min(x, editor.winfo_screenwidth()-width)}+{y}")
+        def click_result(event):
+            listing.selection_clear(0, "end")
+            listing.selection_set(listing.nearest(event.y))
+            return select()
+        listing.bind("<Button-1>", click_result)
+
+    editor.bind("<KeyRelease>", search, add="+")
+    editor.bind("<Up>", lambda _e: move(-1), add="+")
+    editor.bind("<Down>", lambda _e: move(1), add="+")
+    editor.bind("<Destroy>", close, add="+")
+    return select, close
+
+
 def auto_dash_date(text):
     """Turn typed digits into DD-MM-YYYY as the user types: 3112 -> 31-12, 31122024 -> 31-12-2024."""
     digits = "".join(ch for ch in str(text or "") if ch.isdigit())[:8]

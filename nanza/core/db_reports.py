@@ -439,19 +439,20 @@ class ReportsStore:
         parameters.append(int(limit) if limit else -1)  # SQLite: LIMIT -1 = every line
         with self.connect() as db:
             cursor = db.execute(f"""SELECT e.id entry_id,e.entry_number,e.entry_date,
-                e.description,e.source_type,e.source_id,e.voucher_type,{line_currency} currency,e.branch_id,COALESCE(b.name,'Head Office') branch_name,a.code account_code,a.name_en account_name,
+                e.description,e.source_type,e.source_id,e.voucher_type,COALESCE(e.posting_status,'posted') posting_status,e.reversal_of,{line_currency} currency,e.branch_id,COALESCE(b.name,'Head Office') branch_name,a.code account_code,a.name_en account_name,
                 CASE WHEN e.source_type='payroll' THEN 'Payroll' WHEN e.source_type='expense' THEN 'Expenses'
                      WHEN e.source_type='journal_voucher' AND e.voucher_type='07' THEN 'DOE'
                      WHEN e.source_type='journal_voucher' THEN 'Journal Vouchers' WHEN e.source_type IN ('opening','year_close') THEN 'Opening / Closing'
                      WHEN e.source_type='invoice' AND i.kind='sale' THEN 'Sales'
                      WHEN e.source_type='invoice' AND COALESCE(i.entry_type,i.kind)='expenses' THEN 'Expenses'
                      WHEN e.source_type='invoice' THEN 'Purchases' ELSE 'Other' END journal_category,
-                COALESCE(p.name,'') party_name,COALESCE(j.description,'') line_description,i.invoice_number,j.amount_lbp,j.amount_usd,{debit} debit,{credit} credit,
+                COALESCE(p.name,'') party_name,COALESCE(j.description,'') line_description,i.invoice_number,x.payment_number source_payment_number,j.amount_lbp,j.amount_usd,{debit} debit,{credit} credit,
                 COALESCE(pr.code,'') project_code,COALESCE(dp.code,'') department_code
                 FROM journal_lines j JOIN journal_entries e ON e.id=j.entry_id
                 JOIN accounts a ON a.id=j.account_id LEFT JOIN parties p ON p.id=j.party_id LEFT JOIN branches b ON b.id=e.branch_id
                 LEFT JOIN projects pr ON pr.id=j.project_id LEFT JOIN departments dp ON dp.id=j.department_id
-                LEFT JOIN invoices i ON e.source_type='invoice' AND i.id=e.source_id
+                LEFT JOIN invoices i ON e.source_type IN ('invoice','invoice_payment') AND i.id=e.source_id
+                LEFT JOIN payments x ON e.source_type='payment' AND x.id=e.source_id
                 {where_clause}
                 ORDER BY {normalized_date},e.id,j.id LIMIT ?""", parameters)
             fields = tuple(column[0] for column in cursor.description)
