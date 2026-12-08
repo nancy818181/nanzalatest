@@ -68,6 +68,8 @@ class ReportsMixin:
         self.journal_open_button = tk.Button(actions, text="Edit Selected Entry", command=self.edit_journal_selection,
                                              bg=GOLD, fg=NAVY, border=0, padx=14, pady=7, font=("Segoe UI", 9, "bold"))
         self.journal_open_button.pack(side="left", padx=4)
+        self.action_button(actions, "Unpost Selected", self.unpost_journal_selection).pack(side="left", padx=4)
+        self.action_button(actions, "Unpost by Date", self.unpost_journal_period).pack(side="left", padx=4)
         self.journal_delete_button = tk.Button(actions, text="Delete Selected Voucher", command=self.delete_selected_journal_voucher,
                                                bg="#6B1010", fg="white", border=0, padx=14, pady=7)
         self.journal_delete_button.pack(side="left", padx=4)
@@ -77,7 +79,7 @@ class ReportsMixin:
             ("entry","Entry No.",95),("date","Date",95),("description","Description",190),
             ("source","Source",75),("reference","Reference",75),("currency","Currency",70),
             ("account","Account",85),("account_name","Account Name",190),("party","Customer / Supplier",165),
-            ("debit","Debit",105),("credit","Credit",105),("balance","Balance",110)])
+            ("debit","Debit",105),("credit","Credit",105),("balance","Balance",110),("status","Status",85)])
         self.journal_tree.bind("<Double-1>",self.edit_journal_selection)  # double-click a line: edit its entry
         self.journal_tree._totals_skip={"balance"}
         self.journal_tree.bind("<Delete>",lambda _event:self.delete_selected_journal_voucher())  # running balance: not added up for the selected lines
@@ -139,7 +141,7 @@ class ReportsMixin:
             if number.isdigit(): rows=[row for row in rows if str(row.get("entry_number") or "").rsplit("-",1)[-1].lstrip("0")==number.lstrip("0") or number in str(row.get("entry_number") or "")]
             else: rows=[row for row in rows if number.casefold() in str(row.get("entry_number") or "").casefold()]
         details=self.journal_find_details.get().strip() if hasattr(self,"journal_find_details") else ""
-        if details: rows=[row for row in rows if row_matches_search((row.get("description"),row.get("line_description"),row.get("party_name"),row.get("reference"),row.get("account_name")),details)]
+        if details: rows=[row for row in rows if row_matches_search((row.get("description"),row.get("line_description"),row.get("party_name"),row.get("reference"),row.get("invoice_number"),row.get("source_payment_number"),row.get("account_code"),row.get("entry_date"),row.get("account_name")),details)]
         sort_name=self.journal_sort_by.get()
         def journal_key(row):
             if sort_name=="Date": return sortable_date(row.get("entry_date"))
@@ -156,13 +158,105 @@ class ReportsMixin:
         for row in shown_rows:
             self.journal_tree.insert("","end",values=(row["entry_number"],row["entry_date"],row["description"],
                 "DOE" if row.get("voucher_type")=="07" else row["source_type"],row["source_id"],row["currency"],row["account_code"],row["account_name"],
-                row["party_name"],f'{row["debit"]:,.2f}',f'{row["credit"]:,.2f}',f'{row["balance"]:,.2f}'))
+                row["party_name"],f'{row["debit"]:,.2f}',f'{row["credit"]:,.2f}',f'{row["balance"]:,.2f}',row.get("posting_status") or "posted"))
         debit=sum(float(row["debit"] or 0) for row in rows); credit=sum(float(row["credit"] or 0) for row in rows)
         state="Balanced" if abs(debit-credit)<0.005 else "UNBALANCED"
         mode="Current Year" if view_year==int(self.current_fiscal_year) else f"{view_year} Read-Only"
         more=f"   (showing the first {JOURNAL_SHOWN:,} of {len(rows):,} lines - narrow the dates or search; totals are for all lines)" if len(rows)>JOURNAL_SHOWN else ""
         self.journal_totals.config(text=f"{mode}   Debit: {debit:,.2f}   Credit: {credit:,.2f}   {state}{more}")
         return True
+
+    def unpost_journal_period(self):
+        from tkinter.simpledialog import askstring
+        title = "Unpost by Date"
+        year = int(self.current_fiscal_year)
+        if int(self.journal_view_year.get() or year) != year:
+            return messagebox.showwarning(title, "Historical years are read-only.", parent=self)
+        dates = self.journal_date_range()
+        if dates is None:
+            return
+        if not all(dates):
+            return messagebox.showwarning(title, "Enter both From Date and To Date.", parent=self)
+        payload = {"date_from": dates[0], "date_to": dates[1]}
+        client = self.client
+        context = client.company_id, client.fiscal_year
+        try:
+            rows = client.request("POST", "/api/journal/unpost-period", {**payload, "preview": True})["items"]
+        except (RuntimeError, OSError, ValueError) as exc:
+            return messagebox.showerror(title, str(exc), parent=self)
+        eligible = [row["id"] for row in rows if not row["blocked"]]
+
+        window = tk.Toplevel(self)
+        window.title(title)
+        window.transient(self)
+        self.fit_dialog(window, 980, 520, 650, 330)
+        ttk.Label(window, padding=10, text=(
+            f"{dates[0]} to {dates[1]} | {len(rows)} posted | "
+            f"{len(eligible)} eligible | {len(rows)-len(eligible)} excluded"
+        )).pack(fill="x")
+        tree = ttk.Treeview(window, columns=("number", "date", "source", "document", "result"), show="headings")
+        for key, label, width in (("number","Voucher",155),("date","Date",95),("source","Source",125),
+                                  ("document","Document ID",95),("result","Action / reason",440)):
+            tree.heading(key, text=label)
+            tree.column(key, width=width)
+        scroll = ttk.Scrollbar(window, orient="vertical", command=tree.yview)
+        tree.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        tree.pack(fill="both", expand=True, padx=8)
+        for row in rows:
+            tree.insert("", "end", values=(row["entry_number"], row["entry_date"], row["source_type"],
+                                          row["source_id"] or "", row["blocked"] or "Return to draft"))
+
+        def submit():
+            if self.client is not client or (client.company_id, client.fiscal_year) != context:
+                return messagebox.showwarning(title, "The company or year changed. Reopen the preview.", parent=window)
+            reason = askstring(title, f"Return {len(eligible)} eligible voucher(s) to draft and remove their amounts "
+                               "from posted balances? Enter the reason to confirm.", parent=window)
+            if reason is None:
+                return
+            confirm.configure(state="disabled")
+            try:
+                result = client.request("POST", "/api/journal/unpost-period",
+                                        {**payload, "expected_ids": eligible, "reason": reason})
+            except (RuntimeError, OSError, ValueError) as exc:
+                messagebox.showerror(title, str(exc), parent=window)
+                confirm.configure(state="normal")
+                return
+            window.destroy()
+            self.load_manual_vouchers()
+            self.load_journal()
+            self.load_trial()
+            messagebox.showinfo(title, f'{len(result["unposted"])} voucher(s) returned to draft.', parent=self)
+
+        confirm = ttk.Button(window, text="Unpost Eligible Vouchers", command=submit,
+                             state="normal" if eligible else "disabled")
+        confirm.pack(pady=9)
+
+    def unpost_journal_selection(self):
+        title = "Unpost Selected"
+        numbers = {str(self.journal_tree.item(iid, "values")[0]) for iid in self.journal_tree.selection()}
+        if len(numbers) != 1:
+            return messagebox.showwarning(title, "Select the lines of one journal entry.", parent=self)
+        number = numbers.pop()
+        row = next((row for row in self.journal_rows if str(row["entry_number"]) == number), None)
+        if not row:
+            return messagebox.showwarning(title, "Select a visible journal entry.", parent=self)
+        source = row["source_type"]
+        status = row.get("posting_status") or "posted"
+        document = row.get("invoice_number") or row.get("source_payment_number") or row.get("source_id") or number
+        details = f"{number} | {source} | {status} | Document: {document}"
+        if self._journal_loaded_year != int(self.current_fiscal_year):
+            return messagebox.showwarning(title, details + "\nHistorical years are read-only.", parent=self)
+        if status != "posted":
+            return messagebox.showwarning(title, details + "\nOnly posted entries can be unposted.", parent=self)
+        if source == "journal_voucher" and row.get("source_id") is None and row.get("voucher_type") == "01":
+            return self.confirm_manual_unpost(row["entry_id"], number)
+        guidance = {
+            "invoice": "Open the invoice in its source screen to review its cancellation options.",
+            "invoice_payment": "Review the invoice's payment separately. Reversing it can increase the invoice balance and affect allocations.",
+            "payment": "Open Payment & Receipt to review the voucher's reversal or void options.",
+        }
+        messagebox.showinfo(title, details + "\n" + guidance.get(source, "Review reversal or cancellation in the originating module."), parent=self)
 
     def delete_selected_journal_voucher(self):
         if getattr(self, "_journal_loaded_year", None) != int(self.current_fiscal_year):

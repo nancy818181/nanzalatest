@@ -2,7 +2,7 @@
 Balance des Comptes panel used by both the Trial Balance and the Statement of Account."""
 from __future__ import annotations
 from desktop_common import add_search_bar  # 2.9.78
-from desktop_common import search_arrows  # 2.9.78
+from desktop_common import bind_account_suggestions, search_arrows  # 2.9.78
 from desktop_tax_flag import tax_tick, save_tax_flag, load_tax_flag, place as place_tick  # 2.9.113
 import logging
 
@@ -187,9 +187,49 @@ class EditableSheet:
                 else:
                     rows = self.tree.get_children(); at = rows.index(iid)
                     if at + 1 < len(rows): self.app.after(10, lambda: self.edit(rows[at + 1], available[0]))
-        editor.bind("<Return>", lambda _e: commit(True)); editor.bind("<Tab>", lambda _e: (commit(True), "break")[1])
+        def confirm(_event):
+            commit(True)
+            return "break"
+
+        if key in self.lookup_columns:
+            def accounts():
+                if not getattr(self.app, "_account_cache", None):
+                    try:
+                        self.app._account_cache = {str(a["code"]): a for a in self.app.client.accounts()}
+                    except (OSError, RuntimeError):
+                        return ()
+                return self.app._account_cache.values()
+
+            def apply_account(code):
+                editor.delete(0, "end")
+                editor.insert(0, code)
+                commit(True)
+
+            select, close = bind_account_suggestions(editor, accounts, apply_account)
+            editor.bind("<Return>", lambda event: select(event) or confirm(event))
+            def next_account(_event):
+                close()
+                typed = editor.get().strip()
+                if typed != str(value or "") and typed and (not typed.isdigit() or len(typed) < 9):
+                    editor.bell()
+                    return "break"
+                return confirm(_event)
+            editor.bind("<Tab>", next_account)
+            def leave_account(_event):
+                close()
+                typed = editor.get().strip()
+                if typed == str(value or "") or not typed or (typed.isdigit() and len(typed) >= 9):
+                    commit(False)
+                else:
+                    done["flag"] = True
+                    editor.destroy()
+            editor.bind("<FocusOut>", leave_account)
+        else:
+            editor.bind("<Return>", confirm)
+            editor.bind("<Tab>", confirm)
+            editor.bind("<FocusOut>", lambda _e: commit(False))
         if key in self.choices_by_column: editor.bind("<<ComboboxSelected>>", lambda _e: commit(False))
-        editor.bind("<FocusOut>", lambda _e: commit(False)); editor.bind("<Escape>", lambda _e: (done.__setitem__("flag", True), editor.destroy()))
+        editor.bind("<Escape>", lambda _e: (done.__setitem__("flag", True), editor.destroy()))
         if key == "line_currency":
             def currency_typed(event):
                 if done["flag"] or len(event.keysym) != 1 or not event.keysym.isalpha(): return
@@ -653,14 +693,33 @@ class BrainsScreensMixin(BalanceReportsMixin):
 
     def unpost_open_voucher(self):
         if not self.editing_voucher_id: return
-        if not messagebox.askyesno("Unpost voucher", f"Return {self.manual_no.get()} to draft and remove its amounts from posted balances?"):
-            return
-        try: self.client.request("POST","/api/journal/unpost-manual",{"id":self.editing_voucher_id})
-        except Exception as exc: return messagebox.showerror("Unpost voucher",str(exc))
+        entry_id = self.editing_voucher_id
+        if self.confirm_manual_unpost(entry_id, self.manual_no.get()):
+            self.open_voucher(entry_id)
+
+    def confirm_manual_unpost(self, entry_id, number):
+        from tkinter.simpledialog import askstring
+        title = "Unpost voucher"
+        if (self.current_user or {}).get("role") != "admin":
+            messagebox.showwarning(title, "Administrator permission required.", parent=self)
+            return False
+        reason = askstring(title, f"{number} | Manual General Voucher | Posted\n"
+                           "This returns the voucher to draft and removes its amounts from posted balances.\n"
+                           "Enter the reason for unposting:", parent=self)
+        if reason is None:
+            return False
+        if not 1 <= len(reason.strip()) <= 500:
+            messagebox.showwarning(title, "Enter an unpost reason (1 to 500 characters).", parent=self)
+            return False
+        try:
+            self.client.request("POST", "/api/journal/unpost-manual", {"id":entry_id, "reason":reason.strip()})
+        except (RuntimeError, OSError, ValueError) as exc:
+            messagebox.showerror(title, str(exc), parent=self)
+            return False
         self.load_manual_vouchers()
-        self.open_voucher(self.editing_voucher_id)
         self.load_journal()
         self.load_trial()
+        return True
 
     def open_voucher(self, entry_id):
         try: detail = self.client.journal_voucher(int(entry_id))

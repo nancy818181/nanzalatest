@@ -644,7 +644,7 @@ class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
         put(2, 2, "Amount", tk.Entry(grid, textvariable=v["amount"], width=15, font=("Segoe UI", 10, "bold")), True)
         section=design.section_label(grid, "Payment", 3, columns=9); section.grid_configure(pady=(3,1))
         put(4, 0, "Method", ttk.Combobox(grid, textvariable=v["method"], values=METHODS, state="readonly", width=14))
-        form["cash_box"] = put(4, 1, "Cash / Bank Account", ttk.Combobox(grid, textvariable=v["cash_account"], width=25, state="readonly"))
+        form["cash_box"] = put(4, 1, "Cash / Bank Account", self.account_search_box(grid, v["cash_account"], 25, account_prefixes=("511", "512", "519", "53")))
         put(4, 2, "Ref. / Cheque", tk.Entry(grid, textvariable=v["reference"], width=16))
         put(5, 0, "Description", tk.Entry(grid, textvariable=v["description"], width=28))
         # Rarely used dimensions and exchange adjustments stay available in More.

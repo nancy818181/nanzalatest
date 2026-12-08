@@ -3,7 +3,7 @@ import sys as _sys
 from pathlib import Path as _Path
 if str(_Path(__file__).resolve().parents[2]) not in _sys.path: _sys.path.insert(0, str(_Path(__file__).resolve().parents[2]))
 import nanza_paths  # noqa: E402,F401  2.9.117: run directly (python nanza/core/server.py) the other folders are found too
-from desktop_common import search_arrows  # 2.9.78
+from desktop_common import bind_account_suggestions, search_arrows  # 2.9.78
 
 from desktop_common import (  # 2.9.102: the names this module uses (no more 'import *')
     ApiClient, auto_dash_date, datetime, enable_drag_select, export_excel, export_pdf, filedialog, flow_toolbars,
@@ -1358,7 +1358,7 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, ReportsExtrasMix
     def action_button(self,parent,text,command):
         return tk.Button(parent,text=text,command=command,bg=NAVY,fg="white",border=0,padx=15,pady=7)
 
-    def account_search_box(self,parent,variable,width=22,replace_on_focus=False):
+    def account_search_box(self,parent,variable,width=22,replace_on_focus=False,*,account_prefixes=()):
         cache = self.__dict__.get("_building_account_choices")
         client = self.client
         context = (client, getattr(client, "company_id", None), getattr(client, "fiscal_year", None), getattr(client, "token", None))
@@ -1374,6 +1374,9 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, ReportsExtrasMix
                 choices = [f'{row["code"]} - {row["name_en"]}' for row in accounts]
                 if cache is not None:
                     cache.update(context=context, choices=(accounts, choices))
+        if account_prefixes:
+            accounts = [row for row in accounts if str(row["code"]).startswith(account_prefixes)]
+            choices = [f'{row["code"]} - {row["name_en"]}' for row in accounts]
         box=ttk.Combobox(parent,textvariable=variable,values=choices,width=width)
         def matches(value):
             return [row for row in accounts if row_matches_search((row["code"],row["name_en"],row.get("name_ar"),row.get("name_fr")),value)]
@@ -1384,34 +1387,58 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, ReportsExtrasMix
         def label(code):  # 2.9.79: the field shows "number - name"; the number alone is what is saved
             name=next((row["name_en"] for row in accounts if str(row["code"])==code),None)
             return f"{code} - {name}" if name else code
+        previous = variable.get()
+
+        def apply_account(code):
+            nonlocal previous
+            previous = label(code)
+            variable.set(previous)
+            box.tk_focusNext().focus_set()
+
+        select, close = bind_account_suggestions(box, lambda: accounts, apply_account)
+
         def choose(event=None):
-            value=variable.get().strip(); code=value.split(" - ",1)[0].strip()
-            if not value: return
-            if code.isdigit():
-                shown=label(code)  # an existing legacy code absent from the current chart stays as typed
-                if variable.get()!=shown: variable.set(shown)
-            else:
-                found=matches(value)
-                if len(found)==1: variable.set(label(str(found[0]["code"])))
-                elif event and event.keysym in ("Tab","Return"):
-                    box.bell(); return "break"
-            if event and event.keysym=="Return":
-                box.tk_focusNext().focus_set(); return "break"
-        def refresh(_event=None):
-            try: fresh=self.client.accounts()
-            except Exception: fresh=[]
-            if fresh:
-                accounts[:]=[row for row in fresh if len(str(row.get("code") or ""))>=3 and str(row.get("code") or "").isdigit()]
-                choices[:]=[f'{row["code"]} - {row["name_en"]}' for row in accounts]
-            search()
-            self.active_account_variable=variable
-            if replace_on_focus:
-                box.after_idle(lambda: box.select_range(0,"end") if box.winfo_exists() and box.focus_get()==box else None)
-        box.bind("<KeyRelease>",search); box.bind("<<ComboboxSelected>>",choose)
-        box.bind("<FocusOut>",choose); box.bind("<Return>",choose); box.bind("<Tab>",choose)
-        if not replace_on_focus:
-            box.bind("<Button-1>",lambda _event: box.after_idle(lambda: box.event_generate("<Down>")))
-        box.bind("<FocusIn>",refresh)
+            nonlocal previous
+            if event.keysym == "Return" and select(event) == "break":
+                return "break"
+            close()
+            value = variable.get().strip()
+            code = value.split(" - ", 1)[0].strip()
+            selected = any(str(row["code"]) == code for row in accounts)
+            if selected and (len(code) >= 9 or value == label(code)):
+                previous = label(code)
+            elif not value:
+                previous = ""
+            variable.set(previous)
+            if event.keysym == "Return":
+                box.tk_focusNext().focus_set()
+                return "break"
+
+        def focus(_event):
+            nonlocal previous
+            previous = variable.get()
+            self.active_account_variable = variable
+            box.select_range(0, "end")
+            box.icursor("end")
+
+        def cancel(_event):
+            close()
+            variable.set(previous)
+            box.select_range(0, "end")
+            return "break"
+
+        def chosen(_event):
+            nonlocal previous
+            close()
+            previous = variable.get()
+
+        box.bind("<<ComboboxSelected>>", chosen)
+        box.bind("<FocusOut>", choose)
+        box.bind("<Return>", choose)
+        box.bind("<Tab>", choose)
+        box.bind("<Escape>", cancel)
+        box.bind("<FocusIn>", focus)
+        box.configure(postcommand=search)
         box._f2=lambda: self.open_account_lookup(variable,include_groups=True)
         box.bind("<F2>",lambda _event: (box._f2(),"break")[1])
         box._account_var=variable  # right-click opens the account search for this field
