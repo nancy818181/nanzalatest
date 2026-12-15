@@ -1170,6 +1170,10 @@ AR = {
         'أيام الاستحقاق من تاريخ الفاتورة',
     'Duplicate':
         'نسخ',
+    'Cancel Changes':
+        'إلغاء التعديلات',
+    'Discard all changes and restore the last saved voucher? Choose No to continue editing.':
+        'هل تريد تجاهل كل التعديلات واستعادة آخر نسخة محفوظة؟ اختر لا للمتابعة في التعديل.',
     'EOS %':
         'نهاية الخدمة %',
     'EOS Ceiling':

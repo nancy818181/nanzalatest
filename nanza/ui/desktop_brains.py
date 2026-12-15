@@ -5,6 +5,7 @@ from desktop_common import add_search_bar  # 2.9.78
 from desktop_common import bind_account_suggestions, search_arrows  # 2.9.78
 from desktop_tax_flag import tax_tick, save_tax_flag, load_tax_flag, place as place_tick  # 2.9.113
 import logging
+from copy import deepcopy
 
 from desktop_brains_common import (  # 2.9.102: the names this module uses (no more 'import *')
     currency_from_prefix, datetime, Decimal, export_sections_pdf, GOLD, InvalidOperation, LIGHT, messagebox, MUTED,
@@ -24,10 +25,12 @@ class EditableSheet:
     """A Treeview that edits like a spreadsheet: double-click / Enter to type, Tab / Enter to move on."""
 
     def __init__(self, app, parent, columns, editable, on_change, on_select=None, height=10, lookup_column=None,
-                 lookup_columns=None, lookup_groups=False, choices_by_column=None, selectmode="browse", fixed_widths=False):
+                 lookup_columns=None, lookup_groups=False, choices_by_column=None, selectmode="browse", fixed_widths=False,
+                 escape_commits=False):
         self.app = app; self.columns = columns; self.editable = editable; self.on_change = on_change; self.on_select = on_select
         self.lookup_column = lookup_column; self.lookup_columns = tuple(lookup_columns or ([lookup_column] if lookup_column else []))
         self.lookup_groups = lookup_groups; self.rows = {}; self.choices_by_column = choices_by_column or {}
+        self.escape_commits = bool(escape_commits)
         # 2.9.79: account cells show 'number - name' unless the sheet has its own name column
         keys = [c[0] for c in columns]
         self.labelled = {k for k in keys if (k in ACCOUNT_KEYS or k in self.lookup_columns)
@@ -230,7 +233,13 @@ class EditableSheet:
             editor.bind("<Tab>", confirm)
             editor.bind("<FocusOut>", lambda _e: commit(False))
         if key in self.choices_by_column: editor.bind("<<ComboboxSelected>>", lambda _e: commit(False))
-        editor.bind("<Escape>", lambda _e: (done.__setitem__("flag", True), editor.destroy()))
+        if self.escape_commits:
+            def escape_commit(_event=None):
+                commit(False)
+                return "break"
+            editor.bind("<Escape>", escape_commit)
+        else:
+            editor.bind("<Escape>", lambda _e: (done.__setitem__("flag", True), editor.destroy()))
         if key == "line_currency":
             def currency_typed(event):
                 if done["flag"] or len(event.keysym) != 1 or not event.keysym.isalpha(): return
@@ -266,6 +275,8 @@ class BrainsScreensMixin(BalanceReportsMixin):
         tk.Button(bar, text="Edit...", command=self.choose_voucher_to_edit, bg="white", fg=NAVY, border=0, padx=12, font=("Segoe UI", 9, "bold")).pack(side="left", padx=2, pady=4)
         self.voucher_save_button = tk.Button(bar, text="Save", command=self.save_manual_invoice, bg=GOLD, fg=NAVY, border=0, padx=14, font=("Segoe UI", 9, "bold"))
         self.voucher_save_button.pack(side="left", padx=2, pady=4)
+        tk.Button(bar, text="Cancel Changes", command=self.cancel_manual_changes, bg="white", fg=NAVY, border=0, padx=9).pack(side="left", padx=2, pady=4)
+        tk.Button(bar, text="Duplicate", command=self.duplicate_current_voucher, bg="white", fg=NAVY, border=0, padx=10).pack(side="left", padx=2, pady=4)
         self.voucher_revision = None
         self.unpost_button = None
         if (self.current_user or {}).get("role") == "admin":
@@ -355,7 +366,8 @@ class BrainsScreensMixin(BalanceReportsMixin):
         self.manual_line_info = tk.Label(page, text="", bg="#dfe6ee", fg=NAVY, anchor="w", font=("Segoe UI", 9, "bold"), padx=8)
         self.manual_line_info.pack(side="bottom", fill="x", padx=10)
         self.voucher_sheet = EditableSheet(self, page, columns, ["account", "description", "line_currency", "side", "amount", "due_date", "reference", "department", "project", "rate_lbp", "rate_usd"],
-                                           self.voucher_cell_changed, self.voucher_line_selected, height=6, lookup_column="account", fixed_widths=True)
+                                           self.voucher_cell_changed, self.voucher_line_selected, height=6, lookup_column="account", fixed_widths=True,
+                                           escape_commits=True)
         self.voucher_sheet.tree.bind("<Tab>", self.focus_voucher_entries)
         for key in ("rate_lbp","rate_usd"):
             self.voucher_sheet.tree.column(key,width=0,minwidth=0,stretch=False)
@@ -363,6 +375,7 @@ class BrainsScreensMixin(BalanceReportsMixin):
         self.voucher_rates_visible=False
         self.manual_items = []; self.manual_tree = self.voucher_sheet.tree
         self.load_manual_vouchers(); self.new_manual_voucher(confirm=False)
+        self.bind("<Escape>", self.cancel_manual_changes, add="+")
 
     def focus_voucher_entries(self, _event=None):
         """Enter the first empty account cell from the voucher header via Tab or Enter."""
@@ -649,6 +662,7 @@ class BrainsScreensMixin(BalanceReportsMixin):
 
     def new_manual_voucher(self, confirm=True):
         if confirm and self.voucher_lines() and not self.editing_voucher_id and not messagebox.askyesno("Journal Voucher", "Start a new voucher? Lines that are not saved will be cleared."): return
+        self._manual_force_draft = False
         self.voucher_revision = None
         self.voucher_save_button.config(text="Save")
         if self.unpost_button is not None:
@@ -660,6 +674,46 @@ class BrainsScreensMixin(BalanceReportsMixin):
         self._account_cache = None; self.set_next_manual_voucher_number()
         for _ in range(2): self.voucher_sheet.insert(self.new_voucher_line())
         self.update_manual_totals(); self.manual_line_info.config(text="New voucher")
+        self._capture_manual_snapshot()
+
+    def _capture_manual_snapshot(self):
+        if not hasattr(self, "voucher_sheet"): return
+        self._manual_snapshot = {"entry_id":self.editing_voucher_id,"revision":self.voucher_revision,
+            "force_draft":bool(getattr(self,"_manual_force_draft",False)),"number":self.manual_no.get(),
+            "date":self.manual_date.get(),"type":self.manual_type.get(),"currency":self.manual_currency.get(),
+            "branch":self.manual_branch.get(),"details":self.manual_details.get("1.0","end"),
+            "not_deductible":self.manual_not_deductible.get() if hasattr(self,"manual_not_deductible") else False,
+            "rows":deepcopy(self.voucher_sheet.ordered())}
+
+    def cancel_manual_changes(self, _event=None):
+        saved=getattr(self,"_manual_snapshot",None)
+        if not saved: return "break"
+        current={"entry_id":self.editing_voucher_id,"revision":self.voucher_revision,
+            "force_draft":bool(getattr(self,"_manual_force_draft",False)),"number":self.manual_no.get(),
+            "date":self.manual_date.get(),"type":self.manual_type.get(),"currency":self.manual_currency.get(),
+            "branch":self.manual_branch.get(),"details":self.manual_details.get("1.0","end"),
+            "not_deductible":self.manual_not_deductible.get() if hasattr(self,"manual_not_deductible") else False,
+            "rows":self.voucher_sheet.ordered()}
+        if current==saved: return "break"
+        discard=messagebox.askyesno("Cancel Changes", "Discard all changes and restore the last saved voucher? Choose No to continue editing.", parent=self)
+        if not discard: return "break"
+        if saved["entry_id"]:
+            self.open_voucher(saved["entry_id"])
+            return "break"
+        self.editing_voucher_id=None; self.voucher_revision=saved["revision"]
+        self._manual_force_draft=saved["force_draft"]
+        self.manual_no.set(saved["number"]); self.manual_date.set(saved["date"])
+        self.manual_type.set(saved["type"]); self.manual_currency.set(saved["currency"]); self.manual_branch.set(saved["branch"])
+        self.manual_details.delete("1.0","end"); self.manual_details.insert("1.0",saved["details"])
+        if hasattr(self,"manual_not_deductible"): self.manual_not_deductible.set(saved["not_deductible"])
+        self.voucher_sheet.clear()
+        for row in deepcopy(saved["rows"]): self.voucher_sheet.insert(row)
+        if self.unpost_button is not None:
+            self.unpost_button.config(state="disabled"); self.change_date_button.config(state="disabled")
+        self.update_manual_totals()
+        self.manual_line_info.config(text="Changes discarded")
+        self._capture_manual_snapshot()
+        return "break"
 
     def open_found_voucher(self):
         choices=getattr(self,"voucher_choices",{})
@@ -756,6 +810,40 @@ class BrainsScreensMixin(BalanceReportsMixin):
                        "department": line.get("department") or "", "project": line.get("project") or ""}
             self.voucher_sheet.insert(self.recalculate_voucher_line(row))
         self.update_manual_totals(); self.manual_line_info.config(text=f"Voucher {voucher['entry_number']} opened")
+        self._manual_force_draft=False; self._capture_manual_snapshot()
+
+    def duplicate_current_voucher(self):
+        if not self.editing_voucher_id:
+            return messagebox.showwarning("Journal Voucher", "Open a saved voucher first")
+        try: detail = self.client.journal_voucher(int(self.editing_voucher_id))
+        except Exception as exc: return messagebox.showerror("Journal Voucher", str(exc))
+        source = detail["voucher"]
+        if not detail.get("lines"):
+            return messagebox.showwarning("Journal Voucher", "This voucher has no editable lines to duplicate")
+        cloned = []
+        for line in detail["lines"]:
+            side = "D" if float(line.get("debit") or 0) else "C"
+            cloned.append({"account":line["account_code"],"account_name":line["account_name"],
+                "description":line.get("description") or "","line_currency":line.get("line_currency") or source["currency"],
+                "side":side,"amount":line.get("amount") if line.get("line_currency") else
+                    (float(line.get("debit") or 0) or float(line.get("credit") or 0)),
+                "rate_lbp":line.get("rate_lbp") or self.voucher_rates_for(source["currency"])["rate_lbp"],
+                "rate_usd":line.get("rate_usd") or self.voucher_rates_for(source["currency"])["rate_usd"],
+                "due_date":line.get("due_date") or "","reference":line.get("reference") or "",
+                "department":line.get("department") or "","project":line.get("project") or ""})
+        self.new_manual_voucher(confirm=False)
+        self.manual_type.set(next((t for t in VOUCHER_TYPES if t.startswith(str(source.get("voucher_type") or "01"))), VOUCHER_TYPES[0]))
+        self.manual_currency.set(source["currency"]); self.manual_date.set(self.fiscal_today())
+        try: self.manual_branch.set(next(b["name"] for b in self.client.branches() if b["id"] == source.get("branch_id")))
+        except Exception: self.manual_branch.set("Head Office")
+        self.voucher_sheet.clear()
+        for row in cloned: self.voucher_sheet.insert(self.recalculate_voucher_line(row))
+        self.editing_voucher_id = None
+        self.manual_details.delete("1.0", "end"); self.manual_details.insert("1.0", source.get("description") or "")
+        self._manual_force_draft = True
+        self.update_manual_totals()
+        self.manual_line_info.config(text=f"Duplicate of {source['entry_number']} · new draft · {self.manual_date.get()}")
+        self._capture_manual_snapshot()
 
     def show_doe_page(self):
         """Automatic DOE. Choose the books to revalue - LBP or USD - and one currency or all of them;
@@ -923,9 +1011,12 @@ class BrainsScreensMixin(BalanceReportsMixin):
             if self.voucher_revision:
                 saved = self.client.request("POST","/api/journal/repost-manual",{"id":self.editing_voucher_id,
                     "revision":self.voucher_revision,"voucher":voucher,"lines":payload})
+            elif getattr(self, "_manual_force_draft", False) and not self.editing_voucher_id:
+                saved = self.client.save_journal_voucher(voucher,payload,force_draft=True)
             else:
                 saved = self.client.save_journal_voucher(voucher, payload, self.editing_voucher_id)
         except Exception as exc: return messagebox.showerror("Journal Voucher", str(exc))
+        self._manual_force_draft = False
         if hasattr(self, "manual_not_deductible"): save_tax_flag(self.client, "journal_voucher", saved["voucher"]["id"], self.manual_not_deductible)
         messagebox.showinfo("Journal Voucher", f'Voucher {saved["voucher"]["entry_number"]} saved')
         self.load_manual_vouchers(); self.open_voucher(saved["voucher"]["id"]); self.load_journal(); self.load_trial()

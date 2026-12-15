@@ -158,8 +158,6 @@ class JournalStore:
                 raise ValueError("Use salary payment reversal; a linked salary voucher cannot be deleted here")
             entry=db.execute("SELECT * FROM journal_entries WHERE id=?",(int(entry_id),)).fetchone()
             if not entry: raise KeyError(entry_id)
-            if entry["approval_status"] in ("review", "admin_draft"):
-                raise ValueError("A journal voucher awaiting approval cannot be deleted")
             if db.execute("SELECT 1 FROM fixed_asset_postings WHERE entry_id=? LIMIT 1",(int(entry_id),)).fetchone():
                 raise ValueError("This voucher is linked to fixed-asset depreciation and cannot be deleted here")
             self._assert_period_open(entry["entry_date"])
@@ -170,7 +168,13 @@ class JournalStore:
                 raise ValueError("Only Journal Voucher entries can be deleted here")
             if entry["source_type"] == "journal_voucher" and entry["posting_status"] == "posted":
                 raise ValueError("Posted journal vouchers are immutable; create a reversal instead")
-            details={"entry_number":entry["entry_number"],"description":entry["description"]}
+            held_lines=db.execute("SELECT COUNT(*) FROM held_journal_lines WHERE entry_id=?",(int(entry_id),)).fetchone()[0]
+            live_lines=db.execute("SELECT COUNT(*) FROM journal_lines WHERE entry_id=?",(int(entry_id),)).fetchone()[0]
+            details={"entry_number":entry["entry_number"],"description":entry["description"],
+                     "posting_status":entry["posting_status"],"approval_status":entry["approval_status"],
+                     "deleted_lines":int(held_lines or 0)+int(live_lines or 0)}
+            db.execute("DELETE FROM held_journal_lines WHERE entry_id=?",(int(entry_id),))
+            db.execute("DELETE FROM admin_unposted_vouchers WHERE entry_id=?",(int(entry_id),))
             if invoice: db.execute("DELETE FROM invoices WHERE id=?",(invoice["id"],))
             db.execute("DELETE FROM journal_entries WHERE id=?",(int(entry_id),))
             db.execute("INSERT INTO audit_log(user_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?)",

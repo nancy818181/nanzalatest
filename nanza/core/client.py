@@ -267,8 +267,9 @@ class ApiClient:
     def delete_journal_voucher(self,entry_id): return self.request("DELETE",f"/api/journal/{entry_id}")
     def delete_opening_voucher(self,entry_id): return self.request("DELETE",f"/api/opening-vouchers/{entry_id}")
     def journal_voucher(self,entry_id): return self.request("GET",f"/api/journal-vouchers/{entry_id}")
-    def save_journal_voucher(self,voucher,lines,entry_id=None): return self.request("PUT" if entry_id else "POST",
-            f"/api/journal-vouchers/{entry_id}" if entry_id else "/api/journal-vouchers",{"voucher":voucher,"lines":lines})
+    def save_journal_voucher(self,voucher,lines,entry_id=None,force_draft=False): return self.request("PUT" if entry_id else "POST",
+            f"/api/journal-vouchers/{entry_id}" if entry_id else "/api/journal-vouchers",
+            {"voucher":voucher,"lines":lines,"force_draft":bool(force_draft)})
     def fixed_assets(self): return self.request("GET","/api/fixed-assets")["items"]
     def asset_schedule(self,asset_id): return self.request("GET",f"/api/fixed-assets/{asset_id}/schedule")["items"]
     def asset_rollforward(self,year): return self.request("GET",f"/api/fixed-assets/rollforward?year={year}")

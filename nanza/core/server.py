@@ -1594,7 +1594,7 @@ class ApiHandler(BaseHTTPRequestHandler):
             except (ValueError,KeyError,TypeError,sqlite3.Error) as exc: return self._json(400, {"error":str(exc)})
             return self._json(200,result)
         if path == "/api/journal-vouchers":
-            defer_posting=(self._approval_required("journal_vouchers")
+            defer_posting=(bool(body.get("force_draft")) or self._approval_required("journal_vouchers")
                            and not self.master_db.user_can(user, "approve"))
             try: result,note=self._save_with_approval(user,"journal_vouchers",lambda:self.db.save_journal_voucher(
                 body.get("voucher",{}),body.get("lines",[]),user["id"],defer_posting=defer_posting))

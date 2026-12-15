@@ -409,6 +409,14 @@ class BrainsStyleVoucherAndReportsTest(unittest.TestCase):
         self.assertIn("Total 5", [r[0] for r in rows])
         split = ledger_reports.build_account_report(self.db, {"first_column": "account", "second_column": "none", "balance_format": True})
         self.assertEqual({s["heading"] for s in split["sections"]}, {"Trial balance - LBP", "Trial balance - USD"})
+        dual = ledger_reports.build_account_report(self.db, {"first_column": "USD", "second_column": "LBP", "balance_format": True})
+        section = dual["sections"][0]
+        for currency in ("USD", "LBP"):
+            indexes = [section["headers"].index(f"{name} ({currency})") for name in
+                       ("Debit Balance", "Credit Balance", "Balance")]
+            self.assertEqual([section["headers"][i] for i in indexes],
+                             [f"Debit Balance ({currency})", f"Credit Balance ({currency})", f"Balance ({currency})"])
+        self.assertEqual(section["rows"][-1][-1], 0)
         pnl = ledger_reports.build_account_report(self.db, {"profit_loss_only": True})
         self.assertEqual(pnl["sections"][0]["heading"], "No movements")
 

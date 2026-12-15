@@ -1494,7 +1494,7 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, ReportsExtrasMix
             window.destroy()
             if previous_grab is not None and previous_grab.winfo_exists(): previous_grab.grab_set()
         window.protocol("WM_DELETE_WINDOW",close_lookup)
-        window.bind("<Escape>",lambda _event:close_lookup())
+        window.bind("<Escape>",lambda _event:(close_lookup(),"break")[1])
         search_var=tk.StringVar(value=variable.get().split(" - ",1)[0].strip()); top=tk.Frame(window,bg=LIGHT); top.pack(fill="x",padx=10,pady=10)
         tk.Label(top,text="Find by number or name (English / Arabic / French):",bg=LIGHT,font=("Segoe UI",10,"bold")).pack(side="left")
         entry=tk.Entry(top,textvariable=search_var,width=38); entry.pack(side="left",padx=8); entry.focus_set(); entry.select_range(0,"end")

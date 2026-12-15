@@ -115,6 +115,25 @@ class CompanyYearHttpIsolationTest(unittest.TestCase):
                 self.admin.save_party({"name": "Prior-year-only customer", "kind": "customer", "currency": "USD"})
         return company, number
 
+    def test_journal_voucher_can_be_saved_as_a_draft(self):
+        self.admin.select_company_year(self.company_a, 2025)
+        saved = self.admin.save_journal_voucher(
+            {"entry_date": "10-01-2025", "description": "Duplicate draft", "currency": "USD"},
+            [{"account_code": "531", "side": "D", "amount": "5"},
+             {"account_code": "713", "side": "C", "amount": "5"}], force_draft=True)
+        self.assertEqual(saved["voucher"]["posting_status"], "draft")
+        self.assertEqual(saved["voucher"]["source_type"], "journal_voucher")
+
+    def test_journal_voucher_outside_selected_year_is_rejected(self):
+        self.admin.select_company_year(self.company_a, 2025)
+        before = len(self.admin.journal(source_type="journal_voucher"))
+        with self.assertRaisesRegex(RuntimeError, "selected fiscal year 2025"):
+            self.admin.save_journal_voucher(
+                {"entry_date": "10-01-2026", "description": "Wrong year", "currency": "USD"},
+                [{"account_code": "531", "side": "D", "amount": "5"},
+                 {"account_code": "713", "side": "C", "amount": "5"}])
+        self.assertEqual(len(self.admin.journal(source_type="journal_voucher")), before)
+
     def test_historical_statement_and_entry_from_current_books(self):
         company, number = self.seed_historical_books()
         current = self.admin.journal(entry_number=number)

@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 import nanza_paths
+import approvals
 from database import Database, utcnow
 from desktop_common import account_suggestions
 
@@ -48,6 +49,35 @@ class ManualUnpostTests(unittest.TestCase):
 
     def posted(self):
         return self.db.journal(entry_number="UNPOST-TEST", posted_only=True)
+
+    def test_delete_waiting_approval_voucher_purges_held_lines(self):
+        with self.db.connect() as db:
+            draft = db.execute("""INSERT INTO journal_entries
+                (entry_number,entry_date,description,source_type,voucher_type,currency,posting_status,created_at)
+                VALUES ('REVIEW-TEST','01-03-2026','Synthetic review','journal_voucher','01','USD','draft',?)""",
+                (utcnow(),)).lastrowid
+            db.execute("INSERT INTO journal_lines(entry_id,account_id,debit,credit) SELECT ?,account_id,debit,credit FROM journal_lines WHERE entry_id=?",
+                       (draft, self.entry))
+        self.assertTrue(approvals.hold(self.db, draft, self.admin["id"]))
+        result = self.db.delete_journal_voucher(draft, self.admin["id"])
+        self.assertEqual(result["deleted"], draft)
+        with self.db.connect() as db:
+            self.assertIsNone(db.execute("SELECT id FROM journal_entries WHERE id=?", (draft,)).fetchone())
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM held_journal_lines WHERE entry_id=?", (draft,)).fetchone()[0], 0)
+            audit = db.execute("SELECT details FROM audit_log WHERE action='delete' AND entity='journal_voucher' AND entity_id=?",
+                               (draft,)).fetchone()
+        self.assertEqual(json.loads(audit["details"])["approval_status"], "review")
+        self.assertEqual(json.loads(audit["details"])["deleted_lines"], 2)
+
+    def test_delete_unposted_admin_draft_cannot_be_reposted(self):
+        self.db.unpost_manual(self.entry, self.admin, reason="Correct synthetic voucher")
+        self.db.delete_journal_voucher(self.entry, self.admin["id"])
+        with self.assertRaisesRegex(ValueError, "status changed"):
+            self.db.repost_manual(self.entry, self.admin, {"revision": "removed"})
+        with self.db.connect() as db:
+            self.assertIsNone(db.execute("SELECT id FROM journal_entries WHERE id=?", (self.entry,)).fetchone())
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM held_journal_lines WHERE entry_id=?", (self.entry,)).fetchone()[0], 0)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM admin_unposted_vouchers WHERE entry_id=?", (self.entry,)).fetchone()[0], 0)
 
     def test_unpost_requires_reason_and_is_audited_once(self):
         self.assertEqual(len(self.posted()), 2)

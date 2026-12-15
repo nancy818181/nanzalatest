@@ -4,6 +4,7 @@ import tests_setup  # noqa: F401
 import json
 import tempfile
 import unittest
+from unittest.mock import patch
 from datetime import date
 from pathlib import Path
 from urllib.error import HTTPError
@@ -51,6 +52,11 @@ class AzureReaderTest(unittest.TestCase):
         self.folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True); self.addCleanup(self.folder.cleanup)
         self.photo = Path(self.folder.name) / "invoice.jpg"; self.photo.write_bytes(b"\xff\xd8\xff fake jpeg")
         self.today = date(2026, 10, 16)
+        # These are unit tests for settings and the fake HTTP workflow. Keep the
+        # OS credential store out of them; DPAPI is covered by an environment
+        # integration check and may be unavailable to CI/service accounts.
+        self.dpapi = patch.object(azure_reader, "_dpapi", side_effect=lambda data, protect: b"test:" + data if protect else data[5:])
+        self.dpapi.start(); self.addCleanup(self.dpapi.stop)
 
     def setup_key(self, limit=500):
         return azure_reader.save("https://my-company.cognitiveservices.azure.com/", "secret-key-1", limit, self.folder.name)

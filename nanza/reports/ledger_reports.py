@@ -231,14 +231,14 @@ def build_account_report(db, options):
         result = []
         for c in columns:
             tail = label[c] if len(columns) > 1 or c != "account" else ""
-            if balance_format: result += [f"{prefix}Debit Balance{tail}", f"{prefix}Credit Balance{tail}"]
+            if balance_format: result += [f"{prefix}Debit Balance{tail}", f"{prefix}Credit Balance{tail}", f"{prefix}Balance{tail}"]
             else: result += [f"Debit{tail}", f"Credit{tail}", f"Balance{tail}"]
         return result
     def money_cells(debit, credit):
         cells = []
         for c in columns:
             balance = debit[c] - credit[c]
-            if balance_format: cells += [_money(balance) if balance > 0 else ZERO, _money(-balance) if balance < 0 else ZERO]
+            if balance_format: cells += [_money(balance) if balance > 0 else ZERO, _money(-balance) if balance < 0 else ZERO, _money(balance)]
             else: cells += [_money(debit[c]), _money(credit[c]), _money(balance)]
         return cells
     classic = not (detailed or carry or balance_format or with_budget or monthly or split or split_projects) and columns == ["USD", "LBP"]
@@ -269,7 +269,7 @@ def build_account_report(db, options):
                     if row["party_name"] and row["party_name"] not in description: description = f"{description} - {row['party_name']}" if description else row["party_name"]
                     cells = []
                     for c in columns:
-                        if balance_format: cells += [_money(running[c]) if running[c] > 0 else ZERO, _money(-running[c]) if running[c] < 0 else ZERO]
+                        if balance_format: cells += [_money(running[c]) if running[c] > 0 else ZERO, _money(-running[c]) if running[c] < 0 else ZERO, _money(running[c])]
                         else: cells += [_money(debit[c]), _money(credit[c]), _money(running[c])]
                     rows.append([display_date(row["iso_date"]), row["entry_number"], description] + ([row["ref"]] if show_ref else []) +
                                 ([display_date(row["due"]) if row["due"] else ""] if by_due else []) + ([row["branch_name"]] if show_branch else []) +
@@ -280,7 +280,7 @@ def build_account_report(db, options):
                 sections.append({"heading": f"{account['code']} - {account['name']}   |   {heading_currency}", "headers": headers, "rows": rows, "total_rows": totals,
                                  "print_layout": "account_detail", "print_text_columns": pad, "print_account_code": account["code"],
                                  "print_currency_groups": [{"label": currency.split(" | ")[0] if c == "account" else c,
-                                     "start": pad + index * (2 if balance_format else 3), "count": 2 if balance_format else 3}
+                                     "start": pad + index * 3, "count": 3}
                                      for index, c in enumerate(columns)]})
             continue
         budget_currency = currency.split(" | ")[0] if first == "account" else first
@@ -320,7 +320,7 @@ def build_account_report(db, options):
         currency_headers = []
         for c in columns:
             if carry: currency_headers.append(f"Opening{tail(c)}")
-            currency_headers += [f"Debit Balance{tail(c)}", f"Credit Balance{tail(c)}"] if balance_format else \
+            currency_headers += [f"Debit Balance{tail(c)}", f"Credit Balance{tail(c)}", f"Balance{tail(c)}"] if balance_format else \
                 [f"Debit{tail(c)}" + (" (period)" if carry else ""), f"Credit{tail(c)}" + (" (period)" if carry else ""), f"Balance{tail(c)}"]
         headers = ["Account", "Account Name"] + currency_headers + \
                   ([f"Budget ({budget_currency})", "Actual (period)", "Variance", "Used %"] if with_budget else [])
@@ -333,8 +333,8 @@ def build_account_report(db, options):
                 if balance_format:
                     if closings is not None:
                         values = [m[c] for m in closings]
-                        cells += [_money(sum((v for v in values if v > 0), ZERO)), _money(-sum((v for v in values if v < 0), ZERO))]
-                    else: cells += [_money(closing) if closing > 0 else ZERO, _money(-closing) if closing < 0 else ZERO]
+                        cells += [_money(sum((v for v in values if v > 0), ZERO)), _money(-sum((v for v in values if v < 0), ZERO)), _money(sum(values, ZERO))]
+                    else: cells += [_money(closing) if closing > 0 else ZERO, _money(-closing) if closing < 0 else ZERO, _money(closing)]
                 else: cells += [_money(debit[c]), _money(credit[c]), _money(closing)]
             return cells
         rows = []; totals = []; row_currencies = {}; usd_totals = {}
@@ -343,7 +343,7 @@ def build_account_report(db, options):
             cells = []
             for c in columns:
                 closings = [m["closing"][c] for m in members]
-                cells += [_money(sum((v for v in closings if v > 0), ZERO)), _money(-sum((v for v in closings if v < 0), ZERO))]
+                cells += [_money(sum((v for v in closings if v > 0), ZERO)), _money(-sum((v for v in closings if v < 0), ZERO)), _money(sum(closings, ZERO))]
             return cells
         def sums(members):
             opening = {c: sum((m["opening"][c] for m in members), ZERO) for c in columns}
@@ -386,7 +386,7 @@ def build_account_report(db, options):
             filler = [""] * (len(headers) - 6)
             for prefix, title in (("6", "Budget total - expenses (class 6)"), ("7", "Budget total - revenues (class 7)")):
                 if any(_digits(a["code"])[:1] == prefix for a in group): rows.append(["", title] + filler + budget_cells([], prefix=prefix)); totals.append(len(rows) - 1)
-        per_currency = (1 if carry else 0) + (2 if balance_format else 3)
+        per_currency = (1 if carry else 0) + 3
         sections.append({"heading": f"Trial balance - {heading_currency}", "headers": headers, "rows": rows, "total_rows": totals,
                          "print_layout": "account_summary", "print_text_columns": 2,
                          "print_currency_groups": [{"label": currency.split(" | ")[0] if c == "account" else c,
