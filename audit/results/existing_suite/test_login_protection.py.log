@@ -1,0 +1,10 @@
+test_failure_audit_and_lockout_survive_database_reopen (tests.test_login_protection.LoginProtectionTest.test_failure_audit_and_lockout_survive_database_reopen) ... ok
+test_login_endpoint_returns_429_without_exposing_credentials (tests.test_login_protection.LoginProtectionTest.test_login_endpoint_returns_429_without_exposing_credentials) ... ok
+test_nonlocal_http_requires_explicit_opt_in (tests.test_login_protection.LoginProtectionTest.test_nonlocal_http_requires_explicit_opt_in) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.878s
+
+OK
+
+@@RESULT@@{"run": 3, "passed": ["tests.test_login_protection.LoginProtectionTest.test_failure_audit_and_lockout_survive_database_reopen", "tests.test_login_protection.LoginProtectionTest.test_login_endpoint_returns_429_without_exposing_credentials", "tests.test_login_protection.LoginProtectionTest.test_nonlocal_http_requires_explicit_opt_in"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.88}

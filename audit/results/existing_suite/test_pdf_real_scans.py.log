@@ -1,0 +1,11 @@
+test_bundled_language_files_use_tessdata_prefix_not_a_windows_path_option (tests.test_pdf_real_scans.RealScanTests.test_bundled_language_files_use_tessdata_prefix_not_a_windows_path_option) ... ok
+test_contractor_variation_order_all_fields (tests.test_pdf_real_scans.RealScanTests.test_contractor_variation_order_all_fields) ... ok
+test_section_total_is_not_taken_as_subtotal_when_another_total_reconciles (tests.test_pdf_real_scans.RealScanTests.test_section_total_is_not_taken_as_subtotal_when_another_total_reconciles) ... ok
+test_unlabelled_amounts_and_lbp_vat_line_of_a_usd_invoice (tests.test_pdf_real_scans.RealScanTests.test_unlabelled_amounts_and_lbp_vat_line_of_a_usd_invoice) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.091s
+
+OK
+
+@@RESULT@@{"run": 4, "passed": ["tests.test_pdf_real_scans.RealScanTests.test_bundled_language_files_use_tessdata_prefix_not_a_windows_path_option", "tests.test_pdf_real_scans.RealScanTests.test_contractor_variation_order_all_fields", "tests.test_pdf_real_scans.RealScanTests.test_section_total_is_not_taken_as_subtotal_when_another_total_reconciles", "tests.test_pdf_real_scans.RealScanTests.test_unlabelled_amounts_and_lbp_vat_line_of_a_usd_invoice"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.09}

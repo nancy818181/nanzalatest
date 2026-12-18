@@ -1,0 +1,27 @@
+test_reconciliation_to_zero_and_no_double_import (tests.test_v2_9_87.BankStatementPdfTest.test_reconciliation_to_zero_and_no_double_import) ... ok
+test_rows_signs_and_balances (tests.test_v2_9_87.BankStatementPdfTest.test_rows_signs_and_balances) ... ok
+test_labels_names_and_expense_account (tests.test_v2_9_87.ParserTest.test_labels_names_and_expense_account) ... ok
+test_lines_without_vat_make_the_exempt_amount (tests.test_v2_9_87.PurchaseLinesVatTest.test_lines_without_vat_make_the_exempt_amount) ... ok
+test_backup_never_upgrades_and_connections_wait (tests.test_v2_9_87.StartAndBackupTest.test_backup_never_upgrades_and_connections_wait) ... ok
+test_disk_io_error_on_wal_does_not_stop_the_start (tests.test_v2_9_87.StartAndBackupTest.test_disk_io_error_on_wal_does_not_stop_the_start) ... Data file busy (/tmp/tmpj5h8y57j/w.db), attempt 1: disk I/O error
+Data file busy (/tmp/tmpj5h8y57j/w.db), attempt 2: disk I/O error
+Data file busy (/tmp/tmpj5h8y57j/w.db), attempt 3: disk I/O error
+Data file busy (/tmp/tmpj5h8y57j/w.db), attempt 4: disk I/O error
+Data file busy (/tmp/tmpj5h8y57j/w.db), attempt 5: disk I/O error
+Data file busy (/tmp/tmpj5h8y57j/w.db), attempt 6: disk I/O error
+Data file busy (/tmp/tmpj5h8y57j/w.db), attempt 7: disk I/O error
+Data file busy (/tmp/tmpj5h8y57j/w.db), attempt 8: disk I/O error
+Data file busy (/tmp/tmpj5h8y57j/w.db), attempt 9: disk I/O error
+Data file busy (/tmp/tmpj5h8y57j/w.db), attempt 10: disk I/O error
+Opening /tmp/tmpj5h8y57j/w.db without switching to WAL (its -wal / -shm files are held by another program)
+ok
+test_installer_stops_the_backup_before_replacing_it (tests.test_v2_9_87.StartAndBackupTest.test_installer_stops_the_backup_before_replacing_it) ... ok
+test_program_waits_while_files_are_prepared (tests.test_v2_9_87.StartAndBackupTest.test_program_waits_while_files_are_prepared) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.887s
+
+OK
+
+Chart found at: /home/claude/nancy818181/nanzalatest/nanza/accounting/lebanese_accounts.py
+@@RESULT@@{"run": 8, "passed": ["tests.test_v2_9_87.BankStatementPdfTest.test_reconciliation_to_zero_and_no_double_import", "tests.test_v2_9_87.BankStatementPdfTest.test_rows_signs_and_balances", "tests.test_v2_9_87.ParserTest.test_labels_names_and_expense_account", "tests.test_v2_9_87.PurchaseLinesVatTest.test_lines_without_vat_make_the_exempt_amount", "tests.test_v2_9_87.StartAndBackupTest.test_backup_never_upgrades_and_connections_wait", "tests.test_v2_9_87.StartAndBackupTest.test_disk_io_error_on_wal_does_not_stop_the_start", "tests.test_v2_9_87.StartAndBackupTest.test_installer_stops_the_backup_before_replacing_it", "tests.test_v2_9_87.StartAndBackupTest.test_program_waits_while_files_are_prepared"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.89}

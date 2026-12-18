@@ -1,0 +1,14 @@
+test_base_exception_rolls_back_pooled_transaction_before_next_request (tests.test_v127_executive_recovery.ExecutiveRecoveryTest.test_base_exception_rolls_back_pooled_transaction_before_next_request) ... ok
+test_damaged_indexes_block_initialization_before_migration (tests.test_v127_executive_recovery.ExecutiveRecoveryTest.test_damaged_indexes_block_initialization_before_migration) ... ok
+test_full_and_partial_month_budget_proration_is_explicit (tests.test_v127_executive_recovery.ExecutiveRecoveryTest.test_full_and_partial_month_budget_proration_is_explicit) ... ok
+test_monthly_values_reconcile_and_unavailable_metrics_stay_blank (tests.test_v127_executive_recovery.ExecutiveRecoveryTest.test_monthly_values_reconcile_and_unavailable_metrics_stay_blank) ... ok
+test_process_death_during_transaction_recovers_without_partial_invoice (tests.test_v127_executive_recovery.ExecutiveRecoveryTest.test_process_death_during_transaction_recovers_without_partial_invoice) ... ok
+test_separate_connections_serialize_commercial_numbers_without_duplicates (tests.test_v127_executive_recovery.ExecutiveRecoveryTest.test_separate_connections_serialize_commercial_numbers_without_duplicates) ... ok
+test_zero_income_margin_is_unavailable_and_arabic_is_preserved (tests.test_v127_executive_recovery.ExecutiveRecoveryTest.test_zero_income_margin_is_unavailable_and_arabic_is_preserved) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 1.132s
+
+OK
+
+@@RESULT@@{"run": 7, "passed": ["tests.test_v127_executive_recovery.ExecutiveRecoveryTest.test_base_exception_rolls_back_pooled_transaction_before_next_request", "tests.test_v127_executive_recovery.ExecutiveRecoveryTest.test_damaged_indexes_block_initialization_before_migration", "tests.test_v127_executive_recovery.ExecutiveRecoveryTest.test_full_and_partial_month_budget_proration_is_explicit", "tests.test_v127_executive_recovery.ExecutiveRecoveryTest.test_monthly_values_reconcile_and_unavailable_metrics_stay_blank", "tests.test_v127_executive_recovery.ExecutiveRecoveryTest.test_process_death_during_transaction_recovers_without_partial_invoice", "tests.test_v127_executive_recovery.ExecutiveRecoveryTest.test_separate_connections_serialize_commercial_numbers_without_duplicates", "tests.test_v127_executive_recovery.ExecutiveRecoveryTest.test_zero_income_margin_is_unavailable_and_arabic_is_preserved"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 1.13}

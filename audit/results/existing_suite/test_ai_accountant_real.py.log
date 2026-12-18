@@ -1,0 +1,13 @@
+test_aging_forecast_duplicate_and_profit_intents_execute (tests.test_ai_accountant_real.RealAccountantQueryTests.test_aging_forecast_duplicate_and_profit_intents_execute) ... ok
+test_ar_aging_reconciles_to_posted_control_balance (tests.test_ai_accountant_real.RealAccountantQueryTests.test_ar_aging_reconciles_to_posted_control_balance) ... ok
+test_arabic_question_maps_account_and_period (tests.test_ai_accountant_real.RealAccountantQueryTests.test_arabic_question_maps_account_and_period) ... ok
+test_duplicate_check_finds_supplier_invoices_within_seven_days (tests.test_ai_accountant_real.RealAccountantQueryTests.test_duplicate_check_finds_supplier_invoices_within_seven_days) ... ok
+test_fuel_filter_returns_only_fuel_accounts_and_sources (tests.test_ai_accountant_real.RealAccountantQueryTests.test_fuel_filter_returns_only_fuel_accounts_and_sources) ... ok
+test_requested_arabic_and_french_intents_are_detected (tests.test_ai_accountant_real.RealAccountantQueryTests.test_requested_arabic_and_french_intents_are_detected) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 1.339s
+
+OK
+
+@@RESULT@@{"run": 6, "passed": ["tests.test_ai_accountant_real.RealAccountantQueryTests.test_aging_forecast_duplicate_and_profit_intents_execute", "tests.test_ai_accountant_real.RealAccountantQueryTests.test_ar_aging_reconciles_to_posted_control_balance", "tests.test_ai_accountant_real.RealAccountantQueryTests.test_arabic_question_maps_account_and_period", "tests.test_ai_accountant_real.RealAccountantQueryTests.test_duplicate_check_finds_supplier_invoices_within_seven_days", "tests.test_ai_accountant_real.RealAccountantQueryTests.test_fuel_filter_returns_only_fuel_accounts_and_sources", "tests.test_ai_accountant_real.RealAccountantQueryTests.test_requested_arabic_and_french_intents_are_detected"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 1.34}

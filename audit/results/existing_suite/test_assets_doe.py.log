@@ -1,0 +1,17 @@
+test_asset_rollforward_separates_posted_and_unposted_depreciation (tests.test_assets_doe.AssetAndDoeTest.test_asset_rollforward_separates_posted_and_unposted_depreciation) ... ok
+test_automatic_doe_uses_foreign_balances_and_prior_adjustments (tests.test_assets_doe.AssetAndDoeTest.test_automatic_doe_uses_foreign_balances_and_prior_adjustments) ... ok
+test_doe_enforces_class_and_gain_loss_sides (tests.test_assets_doe.AssetAndDoeTest.test_doe_enforces_class_and_gain_loss_sides) ... ok
+test_exact_annual_rate_caps_net_at_residual_and_carries_forward (tests.test_assets_doe.AssetAndDoeTest.test_exact_annual_rate_caps_net_at_residual_and_carries_forward) ... ok
+test_grouped_doe_voucher_per_currency (tests.test_assets_doe.AssetAndDoeTest.test_grouped_doe_voucher_per_currency)
+Automatic DOE posts one voucher per currency with all its accounts (gains and losses separately). ... ok
+test_monthly_amortisation_posts_balanced_and_once (tests.test_assets_doe.AssetAndDoeTest.test_monthly_amortisation_posts_balanced_and_once) ... ok
+test_usd_doe_moves_only_the_usd_equivalent (tests.test_assets_doe.AssetAndDoeTest.test_usd_doe_moves_only_the_usd_equivalent)
+DOE in the USD books: an LBP balance is revalued in USD; its LBP balance and the LBP books do not move. ... ok
+test_yearly_amortisation_sums_partial_years (tests.test_assets_doe.AssetAndDoeTest.test_yearly_amortisation_sums_partial_years) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 1.574s
+
+OK
+
+@@RESULT@@{"run": 8, "passed": ["tests.test_assets_doe.AssetAndDoeTest.test_asset_rollforward_separates_posted_and_unposted_depreciation", "tests.test_assets_doe.AssetAndDoeTest.test_automatic_doe_uses_foreign_balances_and_prior_adjustments", "tests.test_assets_doe.AssetAndDoeTest.test_doe_enforces_class_and_gain_loss_sides", "tests.test_assets_doe.AssetAndDoeTest.test_exact_annual_rate_caps_net_at_residual_and_carries_forward", "tests.test_assets_doe.AssetAndDoeTest.test_grouped_doe_voucher_per_currency", "tests.test_assets_doe.AssetAndDoeTest.test_monthly_amortisation_posts_balanced_and_once", "tests.test_assets_doe.AssetAndDoeTest.test_usd_doe_moves_only_the_usd_equivalent", "tests.test_assets_doe.AssetAndDoeTest.test_yearly_amortisation_sums_partial_years"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 1.57}

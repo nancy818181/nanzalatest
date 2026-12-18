@@ -1,0 +1,16 @@
+test_default_and_explicit (tests.test_v2_9_132_phase1.NewUserDeleteTest.test_default_and_explicit) ... ok
+test_audit_keeps_what_is_voided (tests.test_v2_9_132_phase1.PostedInvoiceDeleteAuditTest.test_audit_keeps_what_is_voided) ... ok
+test_draft_voucher_is_not_in_the_statements (tests.test_v2_9_132_phase1.PostedOnlyReportsTest.test_draft_voucher_is_not_in_the_statements) ... ok
+test_non_admin_cannot_change_a_posted_sale (tests.test_v2_9_132_phase1.ServerControlsTest.test_non_admin_cannot_change_a_posted_sale) ... ok
+test_non_admin_cannot_delete_a_posted_invoice_admin_can (tests.test_v2_9_132_phase1.ServerControlsTest.test_non_admin_cannot_delete_a_posted_invoice_admin_can) ... ok
+test_invoice_amounts_are_rounded_before_posting (tests.test_v2_9_132_phase1.TwoDecimalsTest.test_invoice_amounts_are_rounded_before_posting) ... ok
+test_journal_amounts_are_rounded_and_must_balance_exactly (tests.test_v2_9_132_phase1.TwoDecimalsTest.test_journal_amounts_are_rounded_and_must_balance_exactly) ... ok
+test_draft_expense_and_draft_invoice_entry (tests.test_v2_9_132_phase1.VatPostedSourceTest.test_draft_expense_and_draft_invoice_entry) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 1.586s
+
+OK
+
+Nanza Accounting server running at http://127.0.0.1:55697
+@@RESULT@@{"run": 8, "passed": ["tests.test_v2_9_132_phase1.NewUserDeleteTest.test_default_and_explicit", "tests.test_v2_9_132_phase1.PostedInvoiceDeleteAuditTest.test_audit_keeps_what_is_voided", "tests.test_v2_9_132_phase1.PostedOnlyReportsTest.test_draft_voucher_is_not_in_the_statements", "tests.test_v2_9_132_phase1.ServerControlsTest.test_non_admin_cannot_change_a_posted_sale", "tests.test_v2_9_132_phase1.ServerControlsTest.test_non_admin_cannot_delete_a_posted_invoice_admin_can", "tests.test_v2_9_132_phase1.TwoDecimalsTest.test_invoice_amounts_are_rounded_before_posting", "tests.test_v2_9_132_phase1.TwoDecimalsTest.test_journal_amounts_are_rounded_and_must_balance_exactly", "tests.test_v2_9_132_phase1.VatPostedSourceTest.test_draft_expense_and_draft_invoice_entry"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 1.59}

@@ -1,0 +1,11 @@
+test_sex_is_saved_on_the_employee_and_marks_the_forms (tests.test_payroll_excel_forms.EmployeeSexTest.test_sex_is_saved_on_the_employee_and_marks_the_forms) ... ok
+test_employee_forms_need_an_employee_and_nothing_is_invented (tests.test_payroll_excel_forms.PayrollExcelFormsTest.test_employee_forms_need_an_employee_and_nothing_is_invented) ... ok
+test_every_form_is_created_filled_rtl_and_one_printed_page (tests.test_payroll_excel_forms.PayrollExcelFormsTest.test_every_form_is_created_filled_rtl_and_one_printed_page) ... ok
+test_r3_digits_dates_and_choices (tests.test_payroll_excel_forms.PayrollExcelFormsTest.test_r3_digits_dates_and_choices) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.937s
+
+OK
+
+@@RESULT@@{"run": 4, "passed": ["tests.test_payroll_excel_forms.EmployeeSexTest.test_sex_is_saved_on_the_employee_and_marks_the_forms", "tests.test_payroll_excel_forms.PayrollExcelFormsTest.test_employee_forms_need_an_employee_and_nothing_is_invented", "tests.test_payroll_excel_forms.PayrollExcelFormsTest.test_every_form_is_created_filled_rtl_and_one_printed_page", "tests.test_payroll_excel_forms.PayrollExcelFormsTest.test_r3_digits_dates_and_choices"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.94}

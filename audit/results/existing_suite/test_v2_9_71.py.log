@@ -1,0 +1,17 @@
+test_every_currency_of_settings_gets_daily_rates_and_typed_rates_are_kept (tests.test_v2_9_71.AllRatesTest.test_every_currency_of_settings_gets_daily_rates_and_typed_rates_are_kept) ... ok
+test_offline_years_are_reported_not_fatal (tests.test_v2_9_71.AllRatesTest.test_offline_years_are_reported_not_fatal) ... ok
+test_note_tables_show_names_without_account_numbers (tests.test_v2_9_71.AuditNotesTest.test_note_tables_show_names_without_account_numbers) ... ok
+test_company_is_created_with_its_two_main_currencies_and_a_new_year_keeps_them (tests.test_v2_9_71.MainCurrenciesTest.test_company_is_created_with_its_two_main_currencies_and_a_new_year_keeps_them) ... ok
+test_screens_read_the_main_currencies_once_per_company (tests.test_v2_9_71.MainCurrenciesTest.test_screens_read_the_main_currencies_once_per_company) ... ok
+test_settings_save_and_check_the_second_main_currency (tests.test_v2_9_71.MainCurrenciesTest.test_settings_save_and_check_the_second_main_currency) ... ok
+test_chosen_account_replaces_the_expense_account_of_the_selected_rows_only (tests.test_v2_9_71.OneAccountForSelectedTest.test_chosen_account_replaces_the_expense_account_of_the_selected_rows_only) ... ok
+test_unknown_account_or_field_is_refused (tests.test_v2_9_71.OneAccountForSelectedTest.test_unknown_account_or_field_is_refused) ... ok
+test_only_account_starting_with_the_typed_number_is_taken (tests.test_v2_9_71.VoucherAccountTypingTest.test_only_account_starting_with_the_typed_number_is_taken) ... ok
+test_unknown_number_asks_for_the_search_instead_of_an_error (tests.test_v2_9_71.VoucherAccountTypingTest.test_unknown_number_asks_for_the_search_instead_of_an_error) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 1.856s
+
+OK
+
+@@RESULT@@{"run": 10, "passed": ["tests.test_v2_9_71.AllRatesTest.test_every_currency_of_settings_gets_daily_rates_and_typed_rates_are_kept", "tests.test_v2_9_71.AllRatesTest.test_offline_years_are_reported_not_fatal", "tests.test_v2_9_71.AuditNotesTest.test_note_tables_show_names_without_account_numbers", "tests.test_v2_9_71.MainCurrenciesTest.test_company_is_created_with_its_two_main_currencies_and_a_new_year_keeps_them", "tests.test_v2_9_71.MainCurrenciesTest.test_screens_read_the_main_currencies_once_per_company", "tests.test_v2_9_71.MainCurrenciesTest.test_settings_save_and_check_the_second_main_currency", "tests.test_v2_9_71.OneAccountForSelectedTest.test_chosen_account_replaces_the_expense_account_of_the_selected_rows_only", "tests.test_v2_9_71.OneAccountForSelectedTest.test_unknown_account_or_field_is_refused", "tests.test_v2_9_71.VoucherAccountTypingTest.test_only_account_starting_with_the_typed_number_is_taken", "tests.test_v2_9_71.VoucherAccountTypingTest.test_unknown_number_asks_for_the_search_instead_of_an_error"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 1.86}

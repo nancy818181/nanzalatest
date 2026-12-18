@@ -1,0 +1,10 @@
+test_english_keeps_the_english_values (tests.test_v2_9_112.FormsEveryBoxTest.test_english_keeps_the_english_values) ... ok
+test_new_boxes_are_filled_in_arabic (tests.test_v2_9_112.FormsEveryBoxTest.test_new_boxes_are_filled_in_arabic) ... ok
+test_tax_basis_profit_and_loss_leaves_out_non_deductible_expenses (tests.test_v2_9_112.FormsEveryBoxTest.test_tax_basis_profit_and_loss_leaves_out_non_deductible_expenses) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.635s
+
+OK
+
+@@RESULT@@{"run": 3, "passed": ["tests.test_v2_9_112.FormsEveryBoxTest.test_english_keeps_the_english_values", "tests.test_v2_9_112.FormsEveryBoxTest.test_new_boxes_are_filled_in_arabic", "tests.test_v2_9_112.FormsEveryBoxTest.test_tax_basis_profit_and_loss_leaves_out_non_deductible_expenses"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.64}

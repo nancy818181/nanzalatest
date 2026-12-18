@@ -1,0 +1,16 @@
+test_a_pdf_counts_at_most_two_pages (tests.test_azure_reader.AzureReaderTest.test_a_pdf_counts_at_most_two_pages) ... ok
+test_azure_fallback_requires_review_before_automatic_posting (tests.test_azure_reader.AzureReaderTest.test_azure_fallback_requires_review_before_automatic_posting) ... ok
+test_even_maximum_model_confidence_requires_review (tests.test_azure_reader.AzureReaderTest.test_even_maximum_model_confidence_requires_review) ... ok
+test_reading_is_mapped_like_the_local_reading_and_pages_are_counted (tests.test_azure_reader.AzureReaderTest.test_reading_is_mapped_like_the_local_reading_and_pages_are_counted) ... ok
+test_refusals_say_what_to_do (tests.test_azure_reader.AzureReaderTest.test_refusals_say_what_to_do) ... ok
+test_settings_stay_on_this_computer_and_the_key_is_not_written_as_typed (tests.test_azure_reader.AzureReaderTest.test_settings_stay_on_this_computer_and_the_key_is_not_written_as_typed) ... ok
+test_the_monthly_limit_stops_before_azure_is_called (tests.test_azure_reader.AzureReaderTest.test_the_monthly_limit_stops_before_azure_is_called) ... ok
+test_uncertain_handwritten_amounts_and_mismatched_totals_are_identified (tests.test_azure_reader.AzureReaderTest.test_uncertain_handwritten_amounts_and_mismatched_totals_are_identified) ... ok
+test_uncertain_reading_cannot_trigger_automatic_posting (tests.test_azure_reader.AzureReaderTest.test_uncertain_reading_cannot_trigger_automatic_posting) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.143s
+
+OK
+
+@@RESULT@@{"run": 9, "passed": ["tests.test_azure_reader.AzureReaderTest.test_a_pdf_counts_at_most_two_pages", "tests.test_azure_reader.AzureReaderTest.test_azure_fallback_requires_review_before_automatic_posting", "tests.test_azure_reader.AzureReaderTest.test_even_maximum_model_confidence_requires_review", "tests.test_azure_reader.AzureReaderTest.test_reading_is_mapped_like_the_local_reading_and_pages_are_counted", "tests.test_azure_reader.AzureReaderTest.test_refusals_say_what_to_do", "tests.test_azure_reader.AzureReaderTest.test_settings_stay_on_this_computer_and_the_key_is_not_written_as_typed", "tests.test_azure_reader.AzureReaderTest.test_the_monthly_limit_stops_before_azure_is_called", "tests.test_azure_reader.AzureReaderTest.test_uncertain_handwritten_amounts_and_mismatched_totals_are_identified", "tests.test_azure_reader.AzureReaderTest.test_uncertain_reading_cannot_trigger_automatic_posting"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.14}

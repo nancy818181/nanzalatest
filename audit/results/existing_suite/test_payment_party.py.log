@@ -1,0 +1,10 @@
+test_ambiguous_part_asks_to_choose (tests.test_payment_party.PaymentPartyTest.test_ambiguous_part_asks_to_choose) ... ok
+test_full_text_name_account_and_unique_part (tests.test_payment_party.PaymentPartyTest.test_full_text_name_account_and_unique_part) ... ok
+test_party_added_after_the_screen_opened_is_found (tests.test_payment_party.PaymentPartyTest.test_party_added_after_the_screen_opened_is_found) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.001s
+
+OK
+
+@@RESULT@@{"run": 3, "passed": ["tests.test_payment_party.PaymentPartyTest.test_ambiguous_part_asks_to_choose", "tests.test_payment_party.PaymentPartyTest.test_full_text_name_account_and_unique_part", "tests.test_payment_party.PaymentPartyTest.test_party_added_after_the_screen_opened_is_found"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.0}

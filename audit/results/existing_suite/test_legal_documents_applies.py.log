@@ -1,0 +1,11 @@
+test_alerts_skip_documents_that_do_not_apply (tests.test_legal_documents_applies.LegalDocumentsAppliesTest.test_alerts_skip_documents_that_do_not_apply) ... ok
+test_bad_dates_are_refused (tests.test_legal_documents_applies.LegalDocumentsAppliesTest.test_bad_dates_are_refused) ... ok
+test_dates_are_saved_without_a_file (tests.test_legal_documents_applies.LegalDocumentsAppliesTest.test_dates_are_saved_without_a_file) ... ok
+test_edit_dates_tick_and_attach_file_later (tests.test_legal_documents_applies.LegalDocumentsAppliesTest.test_edit_dates_tick_and_attach_file_later) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.635s
+
+OK
+
+@@RESULT@@{"run": 4, "passed": ["tests.test_legal_documents_applies.LegalDocumentsAppliesTest.test_alerts_skip_documents_that_do_not_apply", "tests.test_legal_documents_applies.LegalDocumentsAppliesTest.test_bad_dates_are_refused", "tests.test_legal_documents_applies.LegalDocumentsAppliesTest.test_dates_are_saved_without_a_file", "tests.test_legal_documents_applies.LegalDocumentsAppliesTest.test_edit_dates_tick_and_attach_file_later"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.64}

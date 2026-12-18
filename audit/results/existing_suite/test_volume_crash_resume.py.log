@@ -1,0 +1,8 @@
+test_open_batch_and_committed_before_checkpoint_resume_without_duplicates (tests.test_volume_crash_resume.VolumeCrashResumeTest.test_open_batch_and_committed_before_checkpoint_resume_without_duplicates) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.421s
+
+OK
+
+@@RESULT@@{"run": 1, "passed": ["tests.test_volume_crash_resume.VolumeCrashResumeTest.test_open_batch_and_committed_before_checkpoint_resume_without_duplicates"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.42}

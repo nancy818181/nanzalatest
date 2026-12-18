@@ -1,0 +1,14 @@
+test_an_older_year_without_settings_takes_them_from_another_year (tests.test_v2_9_83.AuditPackTest.test_an_older_year_without_settings_takes_them_from_another_year) ... ok
+test_cover_page_and_excel_sheets (tests.test_v2_9_83.AuditPackTest.test_cover_page_and_excel_sheets) ... ok
+test_information_entered_once_reaches_every_year_and_every_text (tests.test_v2_9_83.AuditPackTest.test_information_entered_once_reaches_every_year_and_every_text) ... ok
+test_standard_text_saved_by_an_older_version_follows_the_new_one (tests.test_v2_9_83.AuditPackTest.test_standard_text_saved_by_an_older_version_follows_the_new_one) ... ok
+test_each_quarter_uses_its_own_turnover (tests.test_v2_9_83.QuarterRatioTest.test_each_quarter_uses_its_own_turnover) ... ok
+test_provisional_ratio_is_not_used_and_q4_has_no_annual_adjustment (tests.test_v2_9_83.QuarterRatioTest.test_provisional_ratio_is_not_used_and_q4_has_no_annual_adjustment) ... ok
+test_the_annual_method_can_still_be_chosen (tests.test_v2_9_83.QuarterRatioTest.test_the_annual_method_can_still_be_chosen) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 2.463s
+
+OK
+
+@@RESULT@@{"run": 7, "passed": ["tests.test_v2_9_83.AuditPackTest.test_an_older_year_without_settings_takes_them_from_another_year", "tests.test_v2_9_83.AuditPackTest.test_cover_page_and_excel_sheets", "tests.test_v2_9_83.AuditPackTest.test_information_entered_once_reaches_every_year_and_every_text", "tests.test_v2_9_83.AuditPackTest.test_standard_text_saved_by_an_older_version_follows_the_new_one", "tests.test_v2_9_83.QuarterRatioTest.test_each_quarter_uses_its_own_turnover", "tests.test_v2_9_83.QuarterRatioTest.test_provisional_ratio_is_not_used_and_q4_has_no_annual_adjustment", "tests.test_v2_9_83.QuarterRatioTest.test_the_annual_method_can_still_be_chosen"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 2.46}

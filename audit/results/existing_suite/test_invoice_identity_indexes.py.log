@@ -1,0 +1,9 @@
+test_indexed_and_fallback_candidates_match_independent_full_scan (tests.test_invoice_identity_indexes.InvoiceIdentityIndexesTest.test_indexed_and_fallback_candidates_match_independent_full_scan) ... ok
+test_migration_recreates_only_the_two_approved_indexes_without_document_changes (tests.test_invoice_identity_indexes.InvoiceIdentityIndexesTest.test_migration_recreates_only_the_two_approved_indexes_without_document_changes) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.335s
+
+OK
+
+@@RESULT@@{"run": 2, "passed": ["tests.test_invoice_identity_indexes.InvoiceIdentityIndexesTest.test_indexed_and_fallback_candidates_match_independent_full_scan", "tests.test_invoice_identity_indexes.InvoiceIdentityIndexesTest.test_migration_recreates_only_the_two_approved_indexes_without_document_changes"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.33}

@@ -1,0 +1,19 @@
+test_documented_link_allowed_others_rejected (tests.test_release_check.DocumentedAssetsLinkTest.test_documented_link_allowed_others_rejected) ... ok
+test_same_name_pointing_elsewhere_is_rejected (tests.test_release_check.DocumentedAssetsLinkTest.test_same_name_pointing_elsewhere_is_rejected) ... ok
+test_broad_excepts_do_not_grow (tests.test_release_check.ErrorHandlingTest.test_broad_excepts_do_not_grow) ... ok
+test_no_silent_except_pass (tests.test_release_check.ErrorHandlingTest.test_no_silent_except_pass) ... ok
+test_unexpected_server_errors_are_logged (tests.test_release_check.ErrorHandlingTest.test_unexpected_server_errors_are_logged) ... ok
+test_additive_columns_are_recorded_without_ignoring_changed_original_amounts (tests.test_release_check.InstallerStartupEvidenceTest.test_additive_columns_are_recorded_without_ignoring_changed_original_amounts) ... ok
+test_marker_cleanup_refuses_any_path_outside_disposable_runner (tests.test_release_check.InstallerStartupEvidenceTest.test_marker_cleanup_refuses_any_path_outside_disposable_runner) ... ok
+test_previous_launch_marker_cannot_satisfy_upgrade_startup (tests.test_release_check.InstallerStartupEvidenceTest.test_previous_launch_marker_cannot_satisfy_upgrade_startup) ... ok
+test_removed_original_column_is_a_failed_upgrade (tests.test_release_check.InstallerStartupEvidenceTest.test_removed_original_column_is_a_failed_upgrade) ... ok
+test_long_lines_do_not_grow (tests.test_release_check.ReleaseCheckTest.test_long_lines_do_not_grow) ... ok
+test_no_new_star_imports (tests.test_release_check.ReleaseCheckTest.test_no_new_star_imports) ... ok
+test_repository_is_ready_to_release (tests.test_release_check.ReleaseCheckTest.test_repository_is_ready_to_release) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.902s
+
+OK
+
+@@RESULT@@{"run": 12, "passed": ["tests.test_release_check.DocumentedAssetsLinkTest.test_documented_link_allowed_others_rejected", "tests.test_release_check.DocumentedAssetsLinkTest.test_same_name_pointing_elsewhere_is_rejected", "tests.test_release_check.ErrorHandlingTest.test_broad_excepts_do_not_grow", "tests.test_release_check.ErrorHandlingTest.test_no_silent_except_pass", "tests.test_release_check.ErrorHandlingTest.test_unexpected_server_errors_are_logged", "tests.test_release_check.InstallerStartupEvidenceTest.test_additive_columns_are_recorded_without_ignoring_changed_original_amounts", "tests.test_release_check.InstallerStartupEvidenceTest.test_marker_cleanup_refuses_any_path_outside_disposable_runner", "tests.test_release_check.InstallerStartupEvidenceTest.test_previous_launch_marker_cannot_satisfy_upgrade_startup", "tests.test_release_check.InstallerStartupEvidenceTest.test_removed_original_column_is_a_failed_upgrade", "tests.test_release_check.ReleaseCheckTest.test_long_lines_do_not_grow", "tests.test_release_check.ReleaseCheckTest.test_no_new_star_imports", "tests.test_release_check.ReleaseCheckTest.test_repository_is_ready_to_release"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.9}

@@ -1,0 +1,15 @@
+test_approval_transitions_draft_back_to_posted (tests.test_phase1_controls.PhaseOneControlsTest.test_approval_transitions_draft_back_to_posted) ... ok
+test_bank_partial_allocations_reconcile_and_prevent_overallocation (tests.test_phase1_controls.PhaseOneControlsTest.test_bank_partial_allocations_reconcile_and_prevent_overallocation) ... ok
+test_closed_year_blocks_direct_journal_writes (tests.test_phase1_controls.PhaseOneControlsTest.test_closed_year_blocks_direct_journal_writes) ... ok
+test_forecast_has_thirteen_week_buckets_and_structured_diagnostics (tests.test_phase1_controls.PhaseOneControlsTest.test_forecast_has_thirteen_week_buckets_and_structured_diagnostics) ... ok
+test_permission_matrix_keeps_diagnostics_admin_only (tests.test_phase1_controls.PhaseOneControlsTest.test_permission_matrix_keeps_diagnostics_admin_only) ... ok
+test_posted_entry_cannot_be_moved_back_to_draft_for_approval (tests.test_phase1_controls.PhaseOneControlsTest.test_posted_entry_cannot_be_moved_back_to_draft_for_approval) ... ok
+test_posted_voucher_is_immutable_and_reversal_is_linked (tests.test_phase1_controls.PhaseOneControlsTest.test_posted_voucher_is_immutable_and_reversal_is_linked) ... ok
+test_rejection_restores_draft_lines_and_records_reason (tests.test_phase1_controls.PhaseOneControlsTest.test_rejection_restores_draft_lines_and_records_reason) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 1.334s
+
+OK
+
+@@RESULT@@{"run": 8, "passed": ["tests.test_phase1_controls.PhaseOneControlsTest.test_approval_transitions_draft_back_to_posted", "tests.test_phase1_controls.PhaseOneControlsTest.test_bank_partial_allocations_reconcile_and_prevent_overallocation", "tests.test_phase1_controls.PhaseOneControlsTest.test_closed_year_blocks_direct_journal_writes", "tests.test_phase1_controls.PhaseOneControlsTest.test_forecast_has_thirteen_week_buckets_and_structured_diagnostics", "tests.test_phase1_controls.PhaseOneControlsTest.test_permission_matrix_keeps_diagnostics_admin_only", "tests.test_phase1_controls.PhaseOneControlsTest.test_posted_entry_cannot_be_moved_back_to_draft_for_approval", "tests.test_phase1_controls.PhaseOneControlsTest.test_posted_voucher_is_immutable_and_reversal_is_linked", "tests.test_phase1_controls.PhaseOneControlsTest.test_rejection_restores_draft_lines_and_records_reason"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 1.33}

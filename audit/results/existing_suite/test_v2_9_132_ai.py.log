@@ -1,0 +1,20 @@
+test_conflicting_totals_and_duplicate_need_review (tests.test_v2_9_132_ai.ChecksTest.test_conflicting_totals_and_duplicate_need_review) ... ok
+test_suggesting_changes_nothing (tests.test_v2_9_132_ai.ChecksTest.test_suggesting_changes_nothing) ... ok
+test_chart_name_guess_needs_a_shared_word (tests.test_v2_9_132_ai.ExistingSuggestionPathsTest.test_chart_name_guess_needs_a_shared_word) ... ok
+test_expense_screen_suggestion_on_the_default_chart (tests.test_v2_9_132_ai.ExistingSuggestionPathsTest.test_expense_screen_suggestion_on_the_default_chart) ... ok
+test_posting_rules_propose_accounts_of_this_chart_only (tests.test_v2_9_132_ai.ExistingSuggestionPathsTest.test_posting_rules_propose_accounts_of_this_chart_only) ... ok
+test_an_account_that_is_no_longer_active_is_not_proposed (tests.test_v2_9_132_ai.HistoryTest.test_an_account_that_is_no_longer_active_is_not_proposed) ... ok
+test_posted_history_only_with_tax_flag (tests.test_v2_9_132_ai.HistoryTest.test_posted_history_only_with_tax_flag) ... ok
+test_split_history_abstains_with_candidates (tests.test_v2_9_132_ai.HistoryTest.test_split_history_abstains_with_candidates) ... ok
+test_user_correction_changes_the_next_suggestion (tests.test_v2_9_132_ai.HistoryTest.test_user_correction_changes_the_next_suggestion) ... ok
+test_ambiguous_and_unknown_abstain (tests.test_v2_9_132_ai.KeywordSuggestionsTest.test_ambiguous_and_unknown_abstain) ... ok
+test_english_french_arabic_on_the_default_chart (tests.test_v2_9_132_ai.KeywordSuggestionsTest.test_english_french_arabic_on_the_default_chart) ... ok
+test_mixed_language_keeps_the_original_text (tests.test_v2_9_132_ai.KeywordSuggestionsTest.test_mixed_language_keeps_the_original_text) ... ok
+test_threshold_is_the_companys_setting (tests.test_v2_9_132_ai.KeywordSuggestionsTest.test_threshold_is_the_companys_setting) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 2.453s
+
+OK
+
+@@RESULT@@{"run": 13, "passed": ["tests.test_v2_9_132_ai.ChecksTest.test_conflicting_totals_and_duplicate_need_review", "tests.test_v2_9_132_ai.ChecksTest.test_suggesting_changes_nothing", "tests.test_v2_9_132_ai.ExistingSuggestionPathsTest.test_chart_name_guess_needs_a_shared_word", "tests.test_v2_9_132_ai.ExistingSuggestionPathsTest.test_expense_screen_suggestion_on_the_default_chart", "tests.test_v2_9_132_ai.ExistingSuggestionPathsTest.test_posting_rules_propose_accounts_of_this_chart_only", "tests.test_v2_9_132_ai.HistoryTest.test_an_account_that_is_no_longer_active_is_not_proposed", "tests.test_v2_9_132_ai.HistoryTest.test_posted_history_only_with_tax_flag", "tests.test_v2_9_132_ai.HistoryTest.test_split_history_abstains_with_candidates", "tests.test_v2_9_132_ai.HistoryTest.test_user_correction_changes_the_next_suggestion", "tests.test_v2_9_132_ai.KeywordSuggestionsTest.test_ambiguous_and_unknown_abstain", "tests.test_v2_9_132_ai.KeywordSuggestionsTest.test_english_french_arabic_on_the_default_chart", "tests.test_v2_9_132_ai.KeywordSuggestionsTest.test_mixed_language_keeps_the_original_text", "tests.test_v2_9_132_ai.KeywordSuggestionsTest.test_threshold_is_the_companys_setting"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 2.45}

@@ -1,0 +1,15 @@
+test_rows_columns_and_layers_of_any_kind (tests.test_v2_9_54.AnalysisThreeDimensionsTest.test_rows_columns_and_layers_of_any_kind) ... ok
+test_a_currency_the_company_does_not_use_never_stops_the_import (tests.test_v2_9_54.CurrencyNotEnabledTest.test_a_currency_the_company_does_not_use_never_stops_the_import) ... ok
+test_formula_only_rows_are_skipped_and_incomplete_rows_flagged (tests.test_v2_9_54.ExcelRowsTest.test_formula_only_rows_are_skipped_and_incomplete_rows_flagged) ... ok
+test_purchase_return_sends_goods_back_and_debits_the_supplier (tests.test_v2_9_54.ReturnsTypedDirectlyTest.test_purchase_return_sends_goods_back_and_debits_the_supplier) ... ok
+test_sales_return_brings_goods_back (tests.test_v2_9_54.ReturnsTypedDirectlyTest.test_sales_return_brings_goods_back) ... ok
+test_documents_offered_on_the_screens (tests.test_v2_9_54.ScreenFixesTest.test_documents_offered_on_the_screens) ... ok
+test_inner_screen_frame_finds_its_tab (tests.test_v2_9_54.ScreenFixesTest.test_inner_screen_frame_finds_its_tab) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.762s
+
+OK
+
+Chart found at: /home/claude/nancy818181/nanzalatest/nanza/accounting/lebanese_accounts.py
+@@RESULT@@{"run": 7, "passed": ["tests.test_v2_9_54.AnalysisThreeDimensionsTest.test_rows_columns_and_layers_of_any_kind", "tests.test_v2_9_54.CurrencyNotEnabledTest.test_a_currency_the_company_does_not_use_never_stops_the_import", "tests.test_v2_9_54.ExcelRowsTest.test_formula_only_rows_are_skipped_and_incomplete_rows_flagged", "tests.test_v2_9_54.ReturnsTypedDirectlyTest.test_purchase_return_sends_goods_back_and_debits_the_supplier", "tests.test_v2_9_54.ReturnsTypedDirectlyTest.test_sales_return_brings_goods_back", "tests.test_v2_9_54.ScreenFixesTest.test_documents_offered_on_the_screens", "tests.test_v2_9_54.ScreenFixesTest.test_inner_screen_frame_finds_its_tab"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.76}
