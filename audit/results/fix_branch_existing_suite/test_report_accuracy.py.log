@@ -1,0 +1,12 @@
+test_account_currency_amount_is_usable_when_its_duplicate_equivalent_is_null (tests.test_report_accuracy.ReportAccuracyTests.test_account_currency_amount_is_usable_when_its_duplicate_equivalent_is_null) ... ok
+test_cash_dashboard_uses_only_its_selected_currency (tests.test_report_accuracy.ReportAccuracyTests.test_cash_dashboard_uses_only_its_selected_currency) ... ok
+test_invalid_dates_and_amounts_cannot_silently_reduce_reports (tests.test_report_accuracy.ReportAccuracyTests.test_invalid_dates_and_amounts_cannot_silently_reduce_reports) ... ok
+test_missing_rate_cannot_make_converted_trial_balance_zero (tests.test_report_accuracy.ReportAccuracyTests.test_missing_rate_cannot_make_converted_trial_balance_zero) ... ok
+test_missing_stored_equivalent_cannot_make_ledger_zero (tests.test_report_accuracy.ReportAccuracyTests.test_missing_stored_equivalent_cannot_make_ledger_zero) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.273s
+
+OK
+
+@@RESULT@@{"run": 5, "passed": ["tests.test_report_accuracy.ReportAccuracyTests.test_account_currency_amount_is_usable_when_its_duplicate_equivalent_is_null", "tests.test_report_accuracy.ReportAccuracyTests.test_cash_dashboard_uses_only_its_selected_currency", "tests.test_report_accuracy.ReportAccuracyTests.test_invalid_dates_and_amounts_cannot_silently_reduce_reports", "tests.test_report_accuracy.ReportAccuracyTests.test_missing_rate_cannot_make_converted_trial_balance_zero", "tests.test_report_accuracy.ReportAccuracyTests.test_missing_stored_equivalent_cannot_make_ledger_zero"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.27}

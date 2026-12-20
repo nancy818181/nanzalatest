@@ -1,0 +1,11 @@
+test_journal_rows_carry_project_and_department (tests.test_v2_9_49.ReportsKeepColumnsTest.test_journal_rows_carry_project_and_department) ... ok
+test_only_payroll_sections_are_compacted (tests.test_v2_9_49.ReportsKeepColumnsTest.test_only_payroll_sections_are_compacted) ... ok
+test_boxes_annex_and_partial_deduction (tests.test_v2_9_49.VatOfficialFormTest.test_boxes_annex_and_partial_deduction) ... ok
+test_requires_all_currencies (tests.test_v2_9_49.VatOfficialFormTest.test_requires_all_currencies) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.860s
+
+OK
+
+@@RESULT@@{"run": 4, "passed": ["tests.test_v2_9_49.ReportsKeepColumnsTest.test_journal_rows_carry_project_and_department", "tests.test_v2_9_49.ReportsKeepColumnsTest.test_only_payroll_sections_are_compacted", "tests.test_v2_9_49.VatOfficialFormTest.test_boxes_annex_and_partial_deduction", "tests.test_v2_9_49.VatOfficialFormTest.test_requires_all_currencies"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.86}

@@ -1,0 +1,65 @@
+test_a_failed_comparative_trial_balance_does_not_hide_the_other_reports (tests.test_v2_9_126.BackgroundReportsTest.test_a_failed_comparative_trial_balance_does_not_hide_the_other_reports) ... Comparative trial balance failed
+Traceback (most recent call last):
+  File "/home/claude/nancy818181/nanza-fix/nanza/ui/desktop_reports.py", line 874, in fetch
+    try: ctb=client.comparative_trial_balance(dates[0],dates[1],currency)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/tests/test_v2_9_126.py", line 384, in no_rate
+    def no_rate(*args): raise RuntimeError("No EUR exchange rate")
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: No EUR exchange rate
+ok
+test_an_older_result_never_overwrites_a_newer_one (tests.test_v2_9_126.BackgroundReportsTest.test_an_older_result_never_overwrites_a_newer_one) ... ok
+test_errors_from_the_background_are_shown (tests.test_v2_9_126.BackgroundReportsTest.test_errors_from_the_background_are_shown) ... Financial reports failed
+Traceback (most recent call last):
+  File "/home/claude/nancy818181/nanza-fix/nanza/ui/desktop_reports.py", line 940, in run
+    try: events.put(("done",fetch()))
+                            ^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/ui/desktop_reports.py", line 863, in fetch
+    ledger=client.general_ledger(None,dates[0],dates[1],currency)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/tests/test_v2_9_126.py", line 403, in boom
+    def boom(*args): raise RuntimeError("server stopped")
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: server stopped
+ok
+test_export_uses_the_loaded_figures_and_refuses_changed_filters (tests.test_v2_9_126.BackgroundReportsTest.test_export_uses_the_loaded_figures_and_refuses_changed_filters) ... ok
+test_old_screen_results_and_errors_do_not_touch_the_new_screen (tests.test_v2_9_126.BackgroundReportsTest.test_old_screen_results_and_errors_do_not_touch_the_new_screen) ... Financial reports failed
+Traceback (most recent call last):
+  File "/home/claude/nancy818181/nanza-fix/nanza/ui/desktop_reports.py", line 940, in run
+    try: events.put(("done",fetch()))
+                            ^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/ui/desktop_reports.py", line 863, in fetch
+    ledger=client.general_ledger(None,dates[0],dates[1],currency)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/tests/test_v2_9_126.py", line 309, in ledger
+    if broken: raise RuntimeError("old company unavailable")
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: old company unavailable
+ok
+test_a_missing_eur_rate_does_not_stop_a_usd_comparison (tests.test_v2_9_126.ComparativeTrialBalanceTest.test_a_missing_eur_rate_does_not_stop_a_usd_comparison) ... ok
+test_bad_entry_dates_cannot_be_hidden_by_the_sql_date_filter (tests.test_v2_9_126.ComparativeTrialBalanceTest.test_bad_entry_dates_cannot_be_hidden_by_the_sql_date_filter) ... ok
+test_closing_includes_opening_and_prior_year_is_compared (tests.test_v2_9_126.ComparativeTrialBalanceTest.test_closing_includes_opening_and_prior_year_is_compared) ... ok
+test_export_blanks_prior_columns_when_unavailable (tests.test_v2_9_126.ComparativeTrialBalanceTest.test_export_blanks_prior_columns_when_unavailable) ... ok
+test_http_decimal_strings_remain_numeric_and_exact_in_the_client (tests.test_v2_9_126.ComparativeTrialBalanceTest.test_http_decimal_strings_remain_numeric_and_exact_in_the_client) ... ok
+test_the_prior_year_file_is_the_prior_year_source (tests.test_v2_9_126.ComparativeTrialBalanceTest.test_the_prior_year_file_is_the_prior_year_source) ... ok
+test_each_voucher_names_its_own_account_and_currency (tests.test_v2_9_126.DepreciationDescriptionTest.test_each_voucher_names_its_own_account_and_currency) ... ok
+test_payroll_sheet_sends_the_record_id (tests.test_v2_9_126.PayrollNumberTest.test_payroll_sheet_sends_the_record_id) ... ok
+test_resaving_a_draft_keeps_its_record_and_number (tests.test_v2_9_126.PayrollNumberTest.test_resaving_a_draft_keeps_its_record_and_number) ... ok
+test_update_by_id_checks_employee_date_and_status (tests.test_v2_9_126.PayrollNumberTest.test_update_by_id_checks_employee_date_and_status) ... ok
+test_a_failed_reading_keeps_the_worker_and_is_reported (tests.test_v2_9_126.PersistentOcrTest.test_a_failed_reading_keeps_the_worker_and_is_reported) ... Advanced OCR could not read bad.jpg: cannot open
+ok
+test_bad_handshake_stops_the_half_started_worker (tests.test_v2_9_126.PersistentOcrTest.test_bad_handshake_stops_the_half_started_worker) ... ok
+test_idle_worker_stops (tests.test_v2_9_126.PersistentOcrTest.test_idle_worker_stops) ... ok
+test_models_load_once_for_several_invoices (tests.test_v2_9_126.PersistentOcrTest.test_models_load_once_for_several_invoices) ... ok
+test_timeout_kills_the_worker_and_is_not_retried (tests.test_v2_9_126.PersistentOcrTest.test_timeout_kills_the_worker_and_is_not_retried) ... ok
+test_worker_that_cannot_start_falls_back_to_one_shot (tests.test_v2_9_126.PersistentOcrTest.test_worker_that_cannot_start_falls_back_to_one_shot) ... ok
+test_failed_earlier_quarter_gives_a_provisional_preview_that_cannot_be_saved (tests.test_v2_9_126.ProvisionalVatTest.test_failed_earlier_quarter_gives_a_provisional_preview_that_cannot_be_saved) ... ok
+test_a_lost_cent_is_logged_and_huge_values_do_not_fail (tests.test_v2_9_126.ReportPrecisionTest.test_a_lost_cent_is_logged_and_huge_values_do_not_fail) ... ok
+test_history_is_found_in_sql_and_bad_dates_keep_the_chain_open (tests.test_v2_9_126.VatHistoryTest.test_history_is_found_in_sql_and_bad_dates_keep_the_chain_open) ... ok
+
+----------------------------------------------------------------------
+Ran 24 tests in 10.406s
+
+OK
+
+@@RESULT@@{"run": 24, "passed": ["tests.test_v2_9_126.BackgroundReportsTest.test_a_failed_comparative_trial_balance_does_not_hide_the_other_reports", "tests.test_v2_9_126.BackgroundReportsTest.test_an_older_result_never_overwrites_a_newer_one", "tests.test_v2_9_126.BackgroundReportsTest.test_errors_from_the_background_are_shown", "tests.test_v2_9_126.BackgroundReportsTest.test_export_uses_the_loaded_figures_and_refuses_changed_filters", "tests.test_v2_9_126.BackgroundReportsTest.test_old_screen_results_and_errors_do_not_touch_the_new_screen", "tests.test_v2_9_126.ComparativeTrialBalanceTest.test_a_missing_eur_rate_does_not_stop_a_usd_comparison", "tests.test_v2_9_126.ComparativeTrialBalanceTest.test_bad_entry_dates_cannot_be_hidden_by_the_sql_date_filter", "tests.test_v2_9_126.ComparativeTrialBalanceTest.test_closing_includes_opening_and_prior_year_is_compared", "tests.test_v2_9_126.ComparativeTrialBalanceTest.test_export_blanks_prior_columns_when_unavailable", "tests.test_v2_9_126.ComparativeTrialBalanceTest.test_http_decimal_strings_remain_numeric_and_exact_in_the_client", "tests.test_v2_9_126.ComparativeTrialBalanceTest.test_the_prior_year_file_is_the_prior_year_source", "tests.test_v2_9_126.DepreciationDescriptionTest.test_each_voucher_names_its_own_account_and_currency", "tests.test_v2_9_126.PayrollNumberTest.test_payroll_sheet_sends_the_record_id", "tests.test_v2_9_126.PayrollNumberTest.test_resaving_a_draft_keeps_its_record_and_number", "tests.test_v2_9_126.PayrollNumberTest.test_update_by_id_checks_employee_date_and_status", "tests.test_v2_9_126.PersistentOcrTest.test_a_failed_reading_keeps_the_worker_and_is_reported", "tests.test_v2_9_126.PersistentOcrTest.test_bad_handshake_stops_the_half_started_worker", "tests.test_v2_9_126.PersistentOcrTest.test_idle_worker_stops", "tests.test_v2_9_126.PersistentOcrTest.test_models_load_once_for_several_invoices", "tests.test_v2_9_126.PersistentOcrTest.test_timeout_kills_the_worker_and_is_not_retried", "tests.test_v2_9_126.PersistentOcrTest.test_worker_that_cannot_start_falls_back_to_one_shot", "tests.test_v2_9_126.ProvisionalVatTest.test_failed_earlier_quarter_gives_a_provisional_preview_that_cannot_be_saved", "tests.test_v2_9_126.ReportPrecisionTest.test_a_lost_cent_is_logged_and_huge_values_do_not_fail", "tests.test_v2_9_126.VatHistoryTest.test_history_is_found_in_sql_and_bad_dates_keep_the_chain_open"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 10.41}

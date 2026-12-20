@@ -1,0 +1,10 @@
+test_currency_first_letter_selects_full_code (tests.test_journal_entry_ui.JournalEntryUiTest.test_currency_first_letter_selects_full_code) ... ok
+test_detail_inherits_then_second_line_can_be_changed_alone (tests.test_journal_entry_ui.JournalEntryUiTest.test_detail_inherits_then_second_line_can_be_changed_alone) ... ok
+test_keyboard_moves_into_first_empty_voucher_account (tests.test_journal_entry_ui.JournalEntryUiTest.test_keyboard_moves_into_first_empty_voucher_account) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.000s
+
+OK
+
+@@RESULT@@{"run": 3, "passed": ["tests.test_journal_entry_ui.JournalEntryUiTest.test_currency_first_letter_selects_full_code", "tests.test_journal_entry_ui.JournalEntryUiTest.test_detail_inherits_then_second_line_can_be_changed_alone", "tests.test_journal_entry_ui.JournalEntryUiTest.test_keyboard_moves_into_first_empty_voucher_account"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.0}

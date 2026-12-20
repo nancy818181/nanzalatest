@@ -2,41 +2,43 @@
 
 | | |
 |---|---|
-| Audit date | 18 December 2026 |
+| Audit dates | 18 and 20 December 2026 |
 | Source audited | `nancy818181/nanzalatest`, branch `main`, commit `8ab043b` (15-12-2026), version 2.9.149 (`installer.iss`) |
-| Audit branch | `audit/full-financial-audit-20261218` (local; see "Delivery" below) |
-| Environment | Linux cloud container, Python 3.12.3, SQLite 3, Xvfb for Tk — **not** the owner's Windows PC |
-| Data | Synthetic companies only, created in temporary folders. No real company file was opened, copied or modified. |
+| Branches | `audit/full-financial-audit-20261218` (audit only) → `fix/audit-findings-20261218` (audit + approved corrections) |
+| Environment | Linux cloud container, Python 3.12.3, SQLite, Xvfb for Tk. Desktop checks on the owner's Windows PC (installed 2.9.149) |
+| Data | Synthetic companies only for every test that writes. Real companies: read-only on screen (owner's approval) |
 | Framework | `unittest` only (pytest not used) |
+| Version | Not changed (owner's instruction) |
 
 ---
 
 ## A. Executive summary
 
-**Overall assessment.** The accounting core of Nanza is substantially correct. On independent, hand-computed scenarios,
-double entry, VAT at 11%, partial payments, statements, ageing, the trial balance, the general ledger, the P&L,
-the balance sheet, the cash flow, LBP two-decimal precision, EUR conversion, realized exchange differences,
-fixed-asset depreciation, inventory costing (average and FIFO) and payroll arithmetic all agreed with the expected
-values to the cent. Posting controls are strong for manual vouchers: unposting is administrator-only, limited to the
-selected range, refuses stale previews, never restores deleted vouchers, and is fully logged in a tamper-evident audit
-trail.
+**Overall assessment.** The accounting engine of Nanza is substantially correct. On independent, hand-computed scenarios,
+double entry, VAT at 11 %, partial payments, statements, ageing, trial balance, general ledger, P&L, balance sheet, cash flow,
+statement of changes in equity, LBP two-decimal precision, EUR conversion, realized exchange differences, fixed-asset
+depreciation, inventory costing (average and FIFO) and payroll arithmetic all agreed with the expected values to the cent,
+also at volume (192,532 entries / 496,305 lines: every entry balanced). Manual-voucher posting controls are strong.
 
-The audit found **no CRITICAL defect**, **3 HIGH**, **7 MEDIUM** and **5 LOW** findings, plus improvements. The HIGH findings
-concern ledger integrity and auditability rather than calculation:
+On `main` the audit found **no CRITICAL defect, 2 HIGH, 10 MEDIUM and 5 LOW findings** (F-01…F-17) plus improvements.
+The two HIGH findings concern auditability, not calculation:
 
-1. **F-03** — the native-currency **USD trial balance does not balance** once LBP invoices are settled and the automatic
-   realized-exchange (`payment_fx`) entries appear; the difference survives the year-end close.
-2. **F-02** — **editing a posted invoice physically deletes** its original journal entry (no reversal in the ledger; the
-   history survives only in the audit-log JSON).
-3. **F-01** — **posted invoice, receipt and other system entries are not protected at storage level** (only manual vouchers
-   are); a balanced direct edit of the SQLite file is accepted and leaves no ledger trace.
+1. **F-02** — editing a posted invoice **physically deleted** its original journal entry (and left its payment
+   allocations pointing to a deleted invoice).
+2. **F-01** — posted invoice, receipt and other system entries were **not protected at storage level**; a balanced edit of
+   the SQLite file was accepted.
 
-| Dimension | Assessment |
-|---|---|
-| Accounting reliability | Good for calculations; weakened by F-03 (trial-balance presentation) and F-04/F-05 |
-| Technical reliability | Good: atomic saves, concurrent writers, backup/restore all verified; save throughput degrades with volume (F-09) |
-| Auditability | Mixed: excellent HMAC-chained audit trail; ledger history lost on invoice edits (F-02); storage immutability partial (F-01) |
-| Operational readiness | **Conditionally ready** — see section H |
+**Corrections.** With the owner's approval (18-12-2026), 13 findings were corrected on `fix/audit-findings-20261218`
+(F-01, F-02, F-04 – F-12, F-14, F-16), each with a regression test. Audit tests: **79 / 94 pass on `main`, 91 / 94 on the
+fix branch**; the 3 remaining failures are the two findings left open on purpose (F-03: a presentation decision for the
+owner; F-13: low, not in the approved list). The project's own suite: see B.1.
+
+| Dimension | `main` (2.9.149) | Fix branch |
+|---|---|---|
+| Accounting reliability | Good; F-04/F-05/F-06/F-16 weaknesses | Good; F-03 (native USD trial-balance view) open |
+| Technical reliability | Good; saving slows down sharply with volume (F-09, F-17) | Invoices no longer slow down (F-09); receipt numbering still does (F-17) |
+| Auditability | Strong audit trail; ledger history lost on invoice edits (F-02); partial storage immutability (F-01) | History kept by reversal; all posted entries protected against outside changes |
+| Operational readiness | **Conditionally ready** | **Conditionally ready**, nearer to production-ready (see H) |
 
 ---
 
@@ -44,288 +46,293 @@ concern ledger integrity and auditability rather than calculation:
 
 ### B.1 Existing project test suite (unittest, executed)
 
-Run: every `tests/test_*.py` module in its own interpreter under Xvfb (`audit/tools/run_existing_suite.py`), 18-12-2026
-16:23–16:29. Evidence: `audit/results/existing_suite/summary.json` and one log per module.
+Each `tests/test_*.py` module runs in its own interpreter under Xvfb (`audit/tools/run_existing_suite.py`).
 
 | Test Category | Tests Executed | Passed | Failed | Skipped | Status |
 |---|---:|---:|---:|---:|---|
-| Existing suite — 199 modules | 1,410 | 1,405 | 3 (errors) | 2 | 3 errors in `test_ui_design_blocks` (F-14); 2 Windows-only skips |
-| Existing pytest-style functions (5 files) | **0 under unittest** | — | — | — | **Not executed by unittest** (F-10): 54 test functions |
+| `main` — 199 modules (18-12, `results/existing_suite/`) | 1,410 | 1,405 | 3 (errors) | 2 | F-14 (stale stub); 2 Windows-only skips |
+| `main` — 54 pytest-style functions | **0** | — | — | — | Not executed by unittest (F-10) |
+| Fix branch — 200 modules incl. pytest-style (20-12, `results/fix_branch_existing_suite/`) | 1,593 | 1,562 | 0 | 2 | **All pass**; 2 Windows-only skips; 29 expected failures (below) |
 
-### B.2 New independent audit tests (unittest, executed)
+The 29 expected failures are the developers' own strict `xfail` markers in the formerly unexecuted pytest-style files —
+known open items they declared (e.g. `POST-IMMUTABILITY-001` for changes made *through* a program connection, `DOC-LOCK-*`
+invoice/payment/expense rows, `RPT-DRAFTS-001`). They now run under unittest; if one starts passing, the run fails
+(unexpected success) and the marker must be removed, as the project already does.
 
-Run: `audit/tests/` with the same runner. Evidence: `audit/results/audit_suite/summary.json`.
+Existing tests changed on the fix branch, and why (none was loosened):
+- `test_ui_design_blocks` — its tkinter stand-in completed (F-14); its assertions unchanged.
+- `test_books_check` — damages a file on purpose through a raw connection; that connection now identifies itself as a program
+  writer, since F-01 blocks outside changes. Its detection checks unchanged.
+- `test_balance_guard.test_rounding_up_to_one_cent_is_accepted` → `test_a_one_cent_difference_is_refused`: the owner approved
+  exact balancing (F-04); a different number of decimals for equal amounts is still accepted.
+- `test_v2_9_97`, `test_v2_9_79` — 4425 now equals the payable filed (rounded up to LBP 10,000) and the rounding is on 6459
+  (F-06, owner approved).
+- `tests/pytest_compat.py` + new `test_pytest_style_under_unittest.py` — the 54 pytest-style tests now run under unittest
+  (183 expanded cases, strict xfail kept) (F-10).
 
-{{AUDIT_SUITE_TABLE}}
+### B.2 Independent audit tests (unittest, executed)
 
-Every failing audit test is a confirmed finding below; none was weakened, skipped or marked as an expected failure.
-Five early test errors were **mistakes in the audit tests themselves** (wrong API usage or setup); they were corrected and are
-not counted as findings: an inventory set-up call, a `save_types` signature, an import order, a one-sided tamper that the
-separate balance guard caught, and an audit-trail sequence assertion.
+`audit/tests/`, 94 tests, expected values computed by hand in Decimal from literal inputs. Evidence:
+`results/audit_suite/` (on `main` code) and `results/audit_suite_fix_branch/`.
 
-### B.3 Performance (measured)
+| Test Category | Tests Executed | Passed on `main` | Failed on `main` | Passed on fix branch | Failed on fix branch | Status |
+|---|---:|---:|---:|---:|---:|---|
+| GL & financial statements reconciliation | 15 | 14 | 1 | 14 | 1 | F-13 open (LOW) |
+| Posting, unposting, history, integrity | 21 | 17 | 4 | 21 | 0 | F-01, F-02, F-04 fixed |
+| VAT (Lebanon) | 18 | 13 | 5 | 18 | 0 | F-05, F-06, F-07 fixed |
+| Multi-currency & precision | 12 | 8 | 4 | 10 | 2 | F-11, F-12 fixed; F-03 open |
+| Fixed assets, inventory, payroll | 12 | 12 | 0 | 12 | 0 | Pass |
+| Database integrity, atomicity, backup | 6 | 6 | 0 | 6 | 0 | Pass |
+| Security & permissions (HTTP) | 8 | 8 | 0 | 8 | 0 | Pass |
+| Internal controls | 2 | 1 | 1 | 2 | 0 | F-08 fixed |
+| **Total** | **94** | **79** | **15** | **91** | **3** | |
 
-{{PERFORMANCE_SECTION}}
+No audit test is skipped or marked as an expected failure. Mistakes found in the audit tests themselves during the work
+(wrong API use, a one-sided tamper caught by a different control, native balances added across currencies, an expected value
+miscalculated) were corrected and are not counted as findings.
+
+### B.3 Performance (measured, synthetic file, Linux container — not the owner's PC)
+
+Volume run (`tools/perf_benchmark.py`, `results/performance*.json`, `results/performance_batches.log`), `main` code, every
+document saved through the same methods the data service calls. The run reached its 2-hour limit during the last phase.
+
+| Phase | Documents | Time | Speed at start → at end |
+|---|---:|---:|---|
+| Sales invoices (USD + LBP, 2,000 customers) | 80,000 | 17.0 min | 197 → 46 per second |
+| Customer receipts (allocated, 1/3 partial) | 80,000 | 83.4 min | 42 → 10 per second |
+| Purchase invoices (300 suppliers) | 25,000 | 14.6 min | 29 → 27 per second |
+| Supplier payments | 5,862 of 25,000 | 4.2 min (stopped) | 20 per second |
+
+Resulting file: 255 MB, 192,532 entries, 496,305 lines, 297,533 audit lines; every entry balanced.
+
+| Report on that file (`main`) | Seconds |
+|---|---:|
+| Trial balance, full year | 8.8 |
+| Balance sheet USD | 1.3 |
+| Profit & loss USD | 0.3 |
+| Cash flow USD | 0.3 |
+| General ledger, cash 531 | 1.4 |
+| Ageing customers / suppliers | 3.7 / 2.5 |
+| Statement of one customer | 0.05 |
+| VAT report Q1 / VAT return Q1 build | 0.3 / 5.1 |
+| Dashboard | 0.6 |
+| Invoice list / payment list | 2.8 / 0.8 |
+| Manual backup | 3.6 |
+
+Peak memory: 418 MB (report run). Desktop on the owner's PC (rough, timed from screenshots): login screen ≈ 10–14 s after
+launch; company + dashboard ≈ 7 s; trial balance of a real company (34 accounts) ≈ 4 s.
+
+**F-09 before / after** (`tools/perf_compare.py`, same workload: 15,000 sales invoices then 15,000 allocated receipts,
+run one after the other on the same machine; `results/perf_compare_main.json`, `results/perf_compare_fix.json`):
+
+| | `main` | Fix branch |
+|---|---|---|
+| Invoices per second, batch 1 → batch 6 | 165 → 109 | 172 → 177 (flat) |
+| Receipts per second, batch 1 → batch 6 | 95 → 40 | 159 → 50 |
+| Total time | 402.7 s | 285.5 s (−29 %) |
+
+Invoices no longer slow down. Receipts still do: a profile at 6,000 receipts shows ~60 % of the time in
+`database.py::_next_number` (automatic receipt numbering reads every existing payment number in Python at each save: 2.4 M
+string splits for 200 receipts) — new finding **F-17**, open.
 
 ---
 
 ## C. Audit findings
 
-Severity scale as requested: CRITICAL / HIGH / MEDIUM / LOW / IMPROVEMENT. "Test" names the audit test that reproduces the
-finding (all under `audit/tests/`).
+Status column: **Fixed** = corrected on `fix/audit-findings-20261218` with a passing regression test; **Open** = not changed.
 
-### F-01 — HIGH — Storage-layer immutability covers manual vouchers only
-- **Module:** General ledger / database controls (`database.py::_install_accounting_controls`).
-- **Description:** The `posted_journal_*` triggers fire only when `source_type='journal_voucher' AND source_id IS NULL`.
-  Entries generated by posted invoices, receipts/payments, payroll, VAT reclassifications and FX are not protected.
-  The commit-time balance guard only checks that each changed entry still balances, so a *balanced* change passes.
-  The HMAC audit chain protects `audit_log`, not the ledger tables.
-- **Evidence / reproduction:** `test_audit_posting_integrity.test_11` changes a posted invoice's revenue line 100→80 and
-  receivable 111→91 through SQLite: accepted, revenue now 80.00. `test_12` deletes a posted receipt's journal entry: accepted.
-  The developers already track this as `POST-IMMUTABILITY-001` (strict `xfail` in `tests/test_accounting_safety_net.py`,
-  a pytest-only file — see F-10).
-- **Expected:** posted entries of every source are immutable below the API; corrections go through reversal.
-- **Actual:** only manual vouchers are immutable.
-- **Financial impact:** anyone who can open the company `.db` file (any Windows user with file access, or a SQLite tool) can
-  change posted amounts with no ledger trace. Not exploitable through the program's screens.
-- **Recommendation:** extend the immutability triggers to all posted entries, with an explicit, audited bypass flag for the
-  program's own legitimate maintenance paths (void, VAT reclass replacement); add a ledger hash (e.g. per-entry fingerprint in
-  the audit chain) so offline edits are detectable.
+| ID | Severity | Module | Title | Status |
+|---|---|---|---|---|
+| F-01 | HIGH | Ledger / database | Posted system entries not protected at storage level | Fixed |
+| F-02 | HIGH | Sales / purchases | Editing a posted invoice deleted its posting (and orphaned allocations) | Fixed |
+| F-03 | MEDIUM (was HIGH) | Multi-currency | Native USD trial balance off by `payment_fx` cents | **Open — owner decision** |
+| F-04 | MEDIUM | Ledger | Balance guard tolerated 0.01 | Fixed |
+| F-05 | MEDIUM | Sales / purchases | Credit-note direction depended on the client | Fixed |
+| F-06 | MEDIUM | VAT | Settlement booked the unrounded payable | Fixed |
+| F-07 | MEDIUM | VAT | Utilities VAT not in expense cost until settlement | Fixed |
+| F-08 | MEDIUM | Controls | Approval control failed open | Fixed |
+| F-09 | MEDIUM | Performance | Save time grows with ledger size | Fixed |
+| F-10 | MEDIUM | Tests | 54 core accounting tests not run by unittest | Fixed |
+| F-16 | MEDIUM | Income tax | Exempt-income schedule / taxable-income filter ignored void reversals | Fixed |
+| F-11 | LOW | Payments | Amounts with more than 2 decimals | Fixed |
+| F-12 | LOW | Reports | Float residue in converted balance sheet / cash flow | Fixed (those two reports) |
+| F-13 | LOW | Exports | `amount_paid` shows 0 for invoices settled later | Open |
+| F-14 | LOW | Tests | `test_ui_design_blocks` failing on main | Fixed |
+| F-15 | LOW | Code base | Duplicate / stale / unused code | Open |
+| F-17 | MEDIUM | Performance | Automatic payment numbering reads every payment number at each save | Open (found 20-12) |
 
-### F-02 — HIGH — Editing a posted invoice deletes its original posting
-- **Module:** Sales / purchases (`db_invoices.py::replace_manual_invoice` → `_delete_invoice_physical`).
-- **Description:** An administrator may edit a posted invoice (server allows admin only). The program creates a new invoice
-  and **physically deletes** the original invoice row and its journal entry. No reversal entry remains in the ledger; the
-  removed lines are kept only inside the audit-log JSON (`journal_lines_removed`).
-- **Evidence:** `test_audit_posting_integrity.test_13`: after editing S-EDIT from 100 to 80, the original entry id is gone and
-  no entry has `reversal_of` pointing to it; the audit log holds the removed lines.
-- **Expected:** "Corrections must preserve accounting history" — original posting kept, correction by reversal + new posting
-  (the program already does this for voids: `mark_invoice_deleted` creates `invoice_void` reversals).
-- **Financial impact:** no misstatement of current balances, but prior general-ledger and journal reports silently change
-  (within open periods / unlocked quarters); an external auditor cannot see the original posting in the ledger.
-- **Recommendation:** route posted-invoice edits through void-and-reissue (reversal dated on the correction date) or an
-  explicit "credit note + new invoice" flow; keep physical replacement for drafts only.
+### F-01 — HIGH — Storage-layer immutability covered manual vouchers only — **Fixed**
+- **Evidence (main):** `test_audit_posting_integrity.test_11` — a balanced change of a posted invoice entry (revenue 100→80,
+  receivable 111→91) through SQLite was accepted; `test_12` — a posted receipt's entry could be deleted. Developers tracked it
+  as `POST-IMMUTABILITY-001`.
+- **Impact:** anyone with the company `.db` file and a SQLite tool could change posted amounts with no ledger trace.
+- **Correction:** five triggers (`posted_system_entry_*`, `posted_system_line_*`) refuse any change to a posted entry of any
+  source, or to its lines, unless the connection is the program's own (it registers `nanza_ledger_writer()`; an outside tool
+  gets an error). Inside the program, changes still follow its rules (administrator, reason, reversal, audit trail). Manual
+  vouchers keep their stricter triggers.
+- **Limit:** a person who knows the function name can register it in a script; the HMAC audit chain still detects audit-log
+  tampering. A ledger fingerprint in the audit chain would close this fully (recommended, not done).
 
-### F-03 — HIGH — Native USD trial balance does not balance after realized FX rounding entries
-- **Module:** Multi-currency / trial balance (`payment_fx` entries; `trial_balance` grouping by line currency).
-- **Description:** When an LBP invoice is settled, the receipt's rounded USD equivalent can differ by 0.01 from the invoice
-  share; the program books an automatic `payment_fx` entry in **USD**. Its receivable line is tagged `line_currency='LBP'`
-  with LBP amount 0, so the trial balance places that line under LBP with a native amount of 0 and drops it from the USD
-  columns. The USD-equivalent and LBP-equivalent columns still balance, and every stored entry balances.
-- **Evidence:** `test_audit_multicurrency.test_11` (invoice 14,665,991.55 LBP half paid with 7,332,995.78 LBP): USD trial balance
-  debit 0.01 vs credit 0.00. `test_12`: after `close_fiscal_year`, USD trial balance 2,055.01 vs 2,055.00. Volume benchmark
-  (smoke, 800 documents): USD trial balance 7,234,333.31 vs 7,234,333.24.
-  {{F03_VOLUME}}
-- **Expected:** each currency's trial balance balances (the program itself relies on this for the per-currency year-end close).
-- **Actual:** the USD trial balance is out by the net of all such cents.
-- **Financial impact:** immaterial in amount (cents), but systematic and growing with volume; it defeats the most basic
-  reconciliation control and will be questioned by any reviewer.
-- **Where:** `db_payments.py::_post_allocation_fx` (around line 833) writes the party line with
-  `line_currency=payment['currency']` and native amount 0 — an "equivalent-only" line by design, like a DOE line.
-- **Recommendation:** keep the equivalent-only design but make the native-currency trial balance consistent with it: either
-  present equivalent-only lines in the entry currency's columns (they are booked in the entry currency's debit/credit), or
-  report them on a separate "exchange adjustments" line so each currency balances visibly; add a test that every currency of
-  the trial balance balances.
+### F-02 — HIGH — Editing a posted invoice deleted its original posting — **Fixed**
+- **Evidence (main):** `test_13`: after an administrator edits a posted invoice (100 → 80), the original entry is gone, no
+  reversal exists; only the audit-log JSON keeps the lines. Also found: `payment_allocations.invoice_id` has no foreign key, so
+  the receipts of a partly paid invoice were left allocated to the deleted id.
+- **Correction:** `replace_manual_invoice` now gives each posted entry of the original (invoice, paid-on-the-spot, VAT reclass)
+  an opposite `invoice_void` entry on the same date (`reversal_of` set), marks the original `void` with
+  "Edited: replaced by invoice #<new>", moves its allocations to the replacement and writes a `replace_void` audit line.
+  The original is not shown in the everyday invoice list (it stays openable, in the ledger and the audit trail).
+  Drafts are still replaced physically, as before.
+- **Test:** `test_13` (partly paid invoice: original entry + reversal kept, receivable 38.80, allocation moved).
 
-### F-04 — MEDIUM — Commit-time balance guard tolerates a one-cent difference
-- **Module:** `database.py::_refuse_unbalanced_entries` (`BALANCE_TOLERANCE = 0.01`, test `abs(d-c) > 0.01`).
-- **Evidence:** `test_audit_posting_integrity.test_19b`: an entry with debit 10.00 / credit 9.99 is saved; the trial balance
-  then shows 10.00 vs 9.99. (The journal-voucher screen itself requires exact equality — owner rule 2.9.132.)
-- **Recommendation:** require exact equality (`debit != credit`) for amounts stored at two decimals.
+### F-03 — MEDIUM (revised from HIGH) — Native USD trial balance does not balance after `payment_fx` entries — **Open**
+- **Evidence:** `test_audit_multicurrency.test_11` (0.01 after one partial LBP receipt), `test_12` (persists after the
+  year-end close); volume file: **1,670 `payment_fx` entries → USD trial balance 960,619,008.80 Dr vs 960,618,996.74 Cr
+  (12.06)**, while every entry balances; the USD-equivalent totals of the LBP rows and of the USD rows are off by −12.06 / +12.06
+  and cancel out over the whole trial balance.
+- **Cause:** `db_payments.py::_post_allocation_fx` writes the customer/supplier line as "equivalent only" (its own currency,
+  native amount 0); the native trial balance therefore keeps only the USD gain/loss side.
+- **Why revised:** the desktop trial balance opens on USD-equivalent columns, which balance (verified on the owner's PC);
+  the difference is in the native-currency view and native totals.
+- **Why not changed:** a correction was written (show such lines in the entry currency, as DOE vouchers already are) and
+  balanced the trial balance, but it broke 12 cases of existing developer tests (`test_fx_book_cents`, `test_audit_20261124`) that
+  deliberately keep the party's own-currency balance free of FX cents. That is a design choice; it was reverted.
+- **Decision needed (owner):** (a) show the cents in the USD row of the party account (like DOE), or (b) show them on a
+  separate "settlement exchange differences" line per currency, or (c) keep as is and print a reconciling note under the
+  native trial balance. Compensating control meanwhile: use the USD-equivalent trial balance.
 
-### F-05 — MEDIUM — Credit-note posting direction depends on the client
-- **Module:** Sales invoices (`create_manual_invoice` / server `/api/invoices`).
-- **Description:** A document stored with `doc_subtype='credit_note'` is booked with whatever side fields the client sends.
-  The sales screen sends reversed sides (correct). Without them, the data layer books it as an invoice.
-- **Evidence:** `test_audit_vat.test_05` (sides as the sales screen sends them): all reports agree. `test_05b` (no sides):
-  GL receivable 1,221.00 and output VAT 121.00, while the VAT return (99.00), ageing (999.00) and the customer statement
-  (999.00) treat it as a credit note — a 222.00 difference between GL and sub-ledgers. The VAT ledger check flags it.
-- **Recommendation:** derive the sides from `doc_subtype` in the data layer (or reject inconsistent combinations).
+### F-04 — MEDIUM — Balance guard tolerated a one-cent difference — **Fixed**
+`BALANCE_TOLERANCE` 0.01 → exact. Evidence `test_19b` (10.00 / 9.99 was saved). Existing `test_balance_guard` updated (see B.1).
 
-### F-06 — MEDIUM — VAT settlement books the unrounded payable
-- **Module:** VAT (`vat_return.settlement_lines`).
-- **Evidence:** `test_audit_vat.test_10`: return payable 6,900,000 LBP (rounded up to LBP 10,000, MoF decision 1195), settlement
-  credits 4425 with 6,891,500. Paying the declared amount leaves 8,500 LBP in 4425 with no entry explaining it.
-- **Recommendation:** book the rounding difference (e.g. to 6459 or 7xxx) in the settlement voucher so 4425 equals the filed payable.
+### F-05 — MEDIUM — Credit-note direction depended on the client — **Fixed**
+Without side fields a credit note was booked as an invoice (GL receivable 1,221.00 / VAT 121.00 vs VAT return, ageing and
+statement 999.00 / 99.00). Now the data layer gives a credit note its own sides and refuses a credit note whose party side is
+the invoice side. Tests `test_05`, `test_05b`.
 
-### F-07 — MEDIUM (policy) — Utilities VAT (EDL / TEL / CELL / FUEL) is not in the expense cost until settlement
-- **Module:** VAT / purchases (`vat_use='utilities'`, Budget Law 2026 Art. 30 as implemented).
-- **Evidence:** `test_audit_vat.test_13` (passes): the return correctly treats utilities VAT as non-deductible.
-  `test_14` (fails): until the quarter settlement the VAT sits in deductible VAT 44210 (asset) and the expense excludes it.
-  `test_15` (passes, documents): the settlement then books it to **6459 "Other Taxes & Duties"**, not to the expense account.
-  `test_11` (passes): a purchase with `vat_use='exempt'` *does* put its VAT into the expense immediately.
-- **Assessment:** the stated policy for this audit is that non-deductible VAT on these expenses is part of the expense cost.
-  The program's configured behaviour differs in timing (quarter-end) and classification (6459). This is an accounting-policy
-  decision for the accountant; no mapping was changed.
-- **Recommendation:** if the policy is confirmed, reclassify utilities VAT into the document's expense account at posting
-  (as the `exempt` path already does).
+### F-06 — MEDIUM — VAT settlement booked the unrounded payable — **Fixed (owner approved)**
+Return payable 6,900,000 LBP vs 4425 credited 6,891,500. The settlement now books the rounding (under 10,000 LBP only) to the
+non-deductible VAT account (6459 by default), so 4425 equals the amount filed. A larger gap is left visible. Test `test_10`.
 
-### F-08 — MEDIUM — Approval control fails open
-- **Module:** `server.py::ApiHandler._approval_required` (`except Exception: return False`).
-- **Evidence:** `test_audit_internal_controls.test_01`: with invoice approval switched on, an error while reading the setting
-  makes the server treat documents as needing no approval.
-- **Recommendation:** fail closed (treat errors as "approval required") and log the error.
+### F-07 — MEDIUM — Utilities VAT (EDL, TEL, CELL, FUEL) — **Fixed (owner approved policy)**
+Before: VAT stayed in 44210 (asset) until the quarter settlement, then went to 6459. Now, for documents with use `utilities`
+dated from 10-02-2026 and still recoverable, the same `VATND-INV/EXP-<id>` reclassification the program uses for
+non-deductible VAT is posted with the document (Dr its expense account / Cr its VAT account; reversed for credit notes),
+kept in step on edit, approval, return and change of use. The return still reports that VAT as restricted (Art. 30); the
+settlement no longer books it twice; the VAT ledger check now agrees. Tests `test_14`, `test_15`, `test_15b`.
 
-### F-09 — MEDIUM — Save throughput degrades with ledger size (quadratic import time)
-- **Module:** `database.py::_refuse_unbalanced_entries` (runs at every commit).
-- **Evidence:** volume benchmark batch times (B.3); SQLite plan of the guard query is
-  `SCAN l USING COVERING INDEX idx_journal_lines_entry_account_amounts` (every journal line). With the join order forced
-  (`CROSS JOIN` from the temp table) the plan becomes `SEARCH l … (entry_id=?)`, returns identical rows, and the check fell
-  from 0.678 ms to 0.003 ms at 18,000 lines (`audit/tools/guard_query_plan.py`).
-- **Recommendation:** force the join order (or `WHERE l.entry_id IN (SELECT entry_id FROM temp.saber_touched_entries)`);
-  also avoid re-running `PRAGMA journal_mode=WAL` on every new connection.
+### F-08 — MEDIUM — Approval control failed open — **Fixed**
+`_approval_required` returned False on any error; now True (held for approval) and logged. Test `test_audit_internal_controls.test_01`.
 
-### F-10 — MEDIUM (test assurance) — Core accounting tests are not run by the unittest suite
-- **Evidence:** 54 pytest-style test functions in 5 files (`test_golden_ledger` 14, `test_accounting_safety_net` 10,
-  `test_phase2a_vat_and_rounding_gaps` 15, `test_phase2a_storage_vat_cases` 14, `test_float_precision_measurement` 1) are
-  imported but **0 of them run** under `python -m unittest discover` (verified in `results/existing_suite/summary.json`);
-  `tests/pytest_compat.py` makes this silent. They run only in the two GitHub pytest workflows.
-  (`test_f1_payment_void.py` is *not* affected: a `unittest.TestCase` wrapper runs its 11 functions, and they passed.)
-- **Impact:** the "all tests pass" statement under the project's own rule (AI_RULES §3, unittest) does not cover the golden
-  ledger, storage-immutability or VAT/rounding gap tests — including the developers' own `POST-IMMUTABILITY-001` (F-01).
-- **Recommendation:** add `unittest.TestCase` wrappers as `test_f1_payment_void.py` already does, so one unittest run covers them.
+### F-09 — MEDIUM — Save time grows with the size of the ledger — **Fixed**
+The commit-time balance guard query was planned as `SCAN l` (every journal line) at every save. Forced join order
+(`CROSS JOIN`) → `SEARCH l (entry_id=?)`, identical rows. Measured effect in B.3.
 
-### F-11 — LOW — Receipts and payments keep more than two decimals
-- **Evidence:** `test_audit_multicurrency.test_10`: a receipt of 10.005 is stored as 10.005 in the cash and party lines,
-  contrary to the two-decimal owner rule enforced on vouchers.
-- **Recommendation:** quantize payment amounts (and commission / exchange difference) to 0.01 at entry.
+### F-10 — MEDIUM — Core accounting tests not run by unittest — **Fixed**
+54 pytest-style functions in 5 files ran 0 tests under `unittest discover` (golden ledger, safety net, VAT/rounding gaps). Now
+run under unittest (183 cases, strict xfail semantics kept). Note: `test_f1_payment_void` was already wrapped and running.
 
-### F-12 — LOW — Floating point in report and payroll outputs
-- **Evidence:** static scan: 161 `CAST(... AS REAL)` and 210 `float(` in `nanza/core|accounting|reports|tax|payroll`;
-  `DSUM` adds in Decimal but returns `float`. `test_audit_multicurrency.test_09`: the converted balance sheet shows a settled
-  receivable as `2.220446049250313e-15`. No misstatement was measured in the trial balance up to 235,802,467,913,580.22 LBP
-  (`test_06`), and 500 random LBP invoices balanced exactly in USD equivalents (`test_05`).
-- **Recommendation:** return Decimal/text from report queries (`DSUM_EXACT`) and format only at display.
+### F-16 — MEDIUM — Income-tax exemption reports ignored void reversals — **Fixed** (found while correcting F-02)
+`exempt_income()` and the taxable-income ledger filter only read `invoice` entries, not their `invoice_void` reversals: for a
+voided (or now edited) exempt invoice, the schedule kept the income and the taxable ledger subtracted the reversal. Both
+now include reversals. Covered by `test_accounting_review_controls`.
 
-### F-13 — LOW — `amount_paid` shows 0 for invoices settled by later receipts
-- **Evidence:** `test_audit_gl_reconciliation.test_14`. `amount_paid` is the "paid at issue" field; the on-screen list uses
-  `settled_amount`, but the Excel invoice export ("Paid Amount") and the purchase editor read `amount_paid`.
-- **Recommendation:** export `settled_amount` (or both, labelled).
+### F-11 — LOW — Receipts kept more than 2 decimals — **Fixed**
+Payment amount, bank commission and exchange difference are rounded half-up to cents at entry. Test `test_10`.
 
-### F-14 — LOW — Existing test failing on main
-- **Evidence:** `tests/test_ui_design_blocks.py`, 3 errors: its tkinter stand-in lacks `filedialog`/`messagebox`, which
-  `desktop_design` now needs through `desktop_common`. Deterministic, not environment-related.
+### F-12 — LOW — Floating point in report outputs — **Partly fixed**
+Converted balance sheet and converted cash flow now add in Decimal (settled receivable showed `2.220446049250313e-15`).
+Other float paths remain (161 `CAST … AS REAL`, 210 `float(` before the change); no misstatement was measured in the trial
+balance up to 2.36×10¹⁴ LBP. Test `test_09`.
 
-### F-15 — LOW — Duplicate, stale and unused code in the source tree
-- `nanza/nanza_backup/` — 6 dated snapshots of old modules; `nanza_delivery/nanza/` — divergent copies of `database.py`,
-  `database_common.py`, `db_reports.py`, `server.py`, `client.py` (differ from the active ones); Django files
-  (`django_settings.py`, `django_urls.py`, `django_i18n.py`, templates) with Django absent from `requirements.txt`;
-  `VALIDATION_REPORT.md` describes 2.9.130 / 1,111 tests while the code is 2.9.149 / 1,410 tests.
-- **Recommendation:** move snapshots out of the shipped tree; keep one copy of each module.
+### F-13 — LOW — `amount_paid` shows 0 for invoices settled by later receipts — **Open**
+Excel invoice export ("Paid Amount") and the purchase editor read `amount_paid`; the screen list uses `settled_amount`.
+Recommendation: export `settled_amount`. Test `test_audit_gl_reconciliation.test_14`.
+
+### F-14 — LOW — Existing test failing on main — **Fixed** (stale tkinter stand-in; modules imported under it are unloaded).
+
+### F-15 — LOW — Duplicate, stale and unused code — **Open**
+`nanza/nanza_backup/` (6 snapshots), divergent `nanza_delivery/nanza/` copies of core modules, unused Django files, stale
+`VALIDATION_REPORT.md`. Not removed (owner rule: do not remove existing features).
+
+### F-17 — MEDIUM — Receipt / payment numbering slows down with volume — **Open** (found 20-12, not in the approved list)
+- **Evidence:** B.3; cProfile of 200 receipts after 6,000: `_next_number` 2.1 s of 3.5 s, 2,439,800 `str.rsplit` calls. On the
+  volume file, receipts fell from 42 to 10 per second at 80,000.
+- **Recommendation:** keep a counter per numbering series (the program already has a numbering module) or read only the
+  highest number through an index, instead of scanning all numbers. Check `next_invoice_number` for the same pattern.
 
 ### Improvements (not accounting errors)
-- **I-01 Segregation of duties:** approval (maker-checker) is off by default (`test_audit_internal_controls.test_02`); one
-  administrator can post, unpost, repost, edit posted invoices, lock/unlock books and reopen VAT returns.
-- **I-02 Unposting scope:** unpost-by-period/selection covers manual General Vouchers only; invoices and payments are corrected
-  by void/credit note (by design). There is no "unpost by transaction type".
-- **I-03 Test independence:** several existing tests compute expected values with application code
-  (e.g. `test_payroll_partial_month` uses `db._progressive_tax`; `test_accounting_safety_net` labels its figures "snapshots of
-  current behavior, not independently certified"). A static scan of the 1,407 unittest methods found 2 with no assertion at
-  all, which pass whenever nothing raises: `test_v2_9_134 …credit_note_has_its_own_numbering…` (saves a credit note but never
-  checks how it was booked — the gap behind F-05) and `test_v2_9_81 …doe_accepts_the_chosen_gain_account`.
-- **I-04 Rates:** the default USD→LBP rate (89,500) is seeded automatically, and the downloaded EUR→LBP rate is derived from a
-  hard-coded 89,500 (`db_rates.py`). Confirm the official rate per period.
-- **I-05 Owner's log:** `logs/saber.log` on the owner's PC shows "Comparative trial balance failed — Historical data for FY 2023
-  unavailable" (08-12 and 09-12-2026). Expected when the prior-year file is absent; the user-facing message was not tested.
+- **I-01 Segregation of duties:** approval is off by default; one administrator can post, unpost, edit posted invoices, lock
+  books and reopen VAT returns.
+- **I-02** Unpost by period/selection covers manual vouchers only (by design); no "unpost by transaction type".
+- **I-03** Several existing tests compute expected values with application code; 2 have no assertion at all.
+- **I-04** USD→LBP 89,500 seeded automatically; downloaded EUR→LBP derived from a hard-coded 89,500.
+- **I-05** Owner's log: "Comparative trial balance failed — Historical data for FY 2023 unavailable".
+- **I-06 Owner's books (read-only observation, ECOLOGE LEBANON SARL 2025):** cash 530000001 shows a credit balance of
+  501,544.18 (negative cash); the two client accounts carry 2.25 M of debits with no receipts; supplier UNIFORIUM 545.00 /
+  545.01. Data to review with the accountant, not program defects.
 
 ---
 
-## D. Accounting accuracy assessment (per module, from executed tests)
+## D. Accounting accuracy assessment (from executed tests)
 
-| Module | Result | Basis |
-|---|---|---|
-| General ledger / double entry | Correct | GL reconciliation 13/13 checks; all entries balance; TB = GL per account |
-| Trial balance | **Defect F-03** (native USD with `payment_fx`), F-04 | Correct otherwise, exact up to 2.36×10¹⁴ LBP |
-| Profit & loss | Correct | Net income 2,449.98 = hand computation |
-| Balance sheet | Correct | Assets 52,807.48 = liabilities + capital + result; converted BS float residue (F-12) |
-| Cash flow | Correct | Net movement = change in cash |
-| Statement of changes in equity | Correct | Closing equity 52,449.98 = capital + result; built-in reconciliation checks all zero |
-| Sales & receivables | Correct | Invoices, discount, partial payment, allocation, statements, ageing; F-05, F-13 |
-| Purchases & payables | Correct | Purchase, supplier payment, non-deductible line part, supplier statement |
-| Cash & bank | Partly | Cash receipts/payments correct; bank reconciliation not tested |
-| VAT | Correct calculations; F-06, F-07 | 11%, half-up edges, credit note, return, quarter by invoice date, payable rounding, ledger check, taxable advance |
-| Multi-currency | Correct except F-03 | LBP 2 decimals, EUR rate requirement, equivalents rounding plug, realized FX, DOE candidates |
-| Inventory | Correct | Moving average, FIFO, negative stock refused, warehouse transfer; stock-to-GL variation not tested |
-| Fixed assets | Correct | Schedule sums, residual, posting order, register = GL, disposal |
-| Payroll | Arithmetic correct | Tax/NSSF/net for 60M and 200M LBP, partial month, posting; legal rates not verified |
-| Year-end close | Works; F-03 persists | Class 6/7 closed per currency to 138 |
-
----
+| Module | Result |
+|---|---|
+| General ledger / double entry | Correct (every entry balanced, also at 496,305 lines) |
+| Trial balance | Correct per account; native USD view off by `payment_fx` cents (F-03, open) |
+| P&L, balance sheet, cash flow, changes in equity | Correct against hand computation; built-in reconciliation checks zero |
+| Sales & receivables | Correct; credit-note direction fixed (F-05); invoice edits keep history (F-02) |
+| Purchases & payables | Correct; non-deductible parts correct |
+| Cash & bank | Receipts/payments correct; bank reconciliation not tested |
+| VAT | 11 %, half-up edges, credit notes, returns, quarter by invoice date, payable rounding, ledger check — correct; F-06/F-07 fixed |
+| Multi-currency | LBP 2 decimals, EUR rate required, equivalents rounding plug, realized FX, DOE candidates correct; F-03 open |
+| Inventory | Moving average, FIFO, negative stock refused, transfers correct |
+| Fixed assets | Schedules, residual, posting order, register = GL, disposal correct |
+| Payroll | Arithmetic correct (tax, NSSF, ceilings, partial month, posting); legal rates not verified |
+| Year-end close | Correct per currency |
 
 ## E. Internal control assessment
 
-| Area | Strengths (verified) | Weaknesses |
+| Area | Verified strengths | Remaining weaknesses |
 |---|---|---|
-| Authorization | Admin-only routes in one registry; accountant/viewer refused with HTTP 403 on 8 admin controls; viewer cannot post; company isolation | Approval fails open (F-08) |
-| Segregation of duties | Optional maker-checker with "approver ≠ preparer" | Off by default; single admin has full power (I-01) |
-| Posting controls | Exact balance on vouchers; duplicate numbers refused; stale unpost previews refused; repost revision token | 0.01 guard tolerance (F-04); credit-note direction (F-05) |
-| Period closing | Closed-year and books-lock triggers at storage level; saved VAT quarter locks documents | — |
-| Audit trail | HMAC chain, edit/delete refused by triggers, tampering detected after triggers dropped (`test_18`) | Ledger history lost on invoice edit (F-02) |
-| Data protection | scrypt (N=2¹⁷) password hashes; login lockout; local key on the private service; TLS required for LAN mode | System entries not immutable at storage level (F-01) |
+| Authorization | Admin-only routes; accountant/viewer refused with HTTP 403; company isolation | — |
+| Segregation of duties | Optional maker-checker, approver ≠ preparer; now fails closed (F-08) | Off by default (I-01) |
+| Posting | Exact balance (F-04); duplicates refused; stale unpost previews refused; repost revision token | — |
+| Period closing | Closed-year and books-lock triggers; saved VAT quarter locks | — |
+| Audit trail | HMAC chain, edit/delete refused, tampering detected; invoice edits now reversal-based (F-02) | Ledger fingerprint not in the chain |
+| Data protection | scrypt passwords, lockout, TLS for LAN mode; posted entries protected against outside changes (F-01) | — |
 
----
+## F. Missing or incomplete functionality
+Unpost by transaction type (I-02); ledger-level fingerprint (F-01 limit); a presentation for equivalent-only FX lines in the
+native trial balance (F-03); bank reconciliation, landed costs, production/BOM and OCR accuracy were not tested.
 
-## F. Missing or incomplete functionality (observed)
-- Unpost by transaction type (I-02).
-- Ledger-level tamper evidence (F-01).
-- Automatic recognition of utilities VAT in the expense cost at posting (F-07, policy-dependent).
-- Unrealized FX revaluation is manual (DOE voucher from suggested candidates) — candidates verified correct.
+## G. Correction plan
 
----
-
-## G. Prioritized correction plan
-
-| Priority | Finding | Correction | Risk if left |
-|---|---|---|---|
-| 1 | F-03 | Fix `payment_fx` line currency / TB grouping; add per-currency TB balance test | Trial balance does not balance |
-| 2 | F-02 | Posted invoice edits by reversal + reissue | Loss of ledger history |
-| 3 | F-01 | Immutability triggers for all posted entries + ledger fingerprint | Undetectable offline edits |
-| 4 | F-04, F-11 | Exact balance guard; two-decimal payments | Cent-level imbalances |
-| 5 | F-05 | Sides derived from document type | GL vs sub-ledger mismatch via non-UI clients |
-| 6 | F-06 | Book VAT payable rounding | Unreconciled 4425 each quarter |
-| 7 | F-07 | Accountant decision on utilities VAT | Policy deviation |
-| 8 | F-08 | Fail-closed approvals | Control bypass on errors |
-| 9 | F-09 | Guard query join order | Slow saves on large files |
-| 10 | F-10, F-14 | Wrap pytest-style tests for unittest; fix stale stub | False assurance |
-| 11 | F-12, F-13, F-15, I-xx | Clean-up | Presentation / maintenance |
-
-No application code was changed by this audit (see "Scope decisions").
-
----
+| Priority | Item | Status |
+|---|---|---|
+| 1 | Merge `fix/audit-findings-20261218` after a Windows installer smoke test | Ready (PR pending GitHub access) |
+| 2 | F-03: choose a presentation (a / b / c above) | Owner decision |
+| 3 | F-01 follow-up: ledger fingerprint in the audit chain | Recommended |
+| 4 | F-17 payment numbering speed | Recommended (MEDIUM) |
+| 5 | F-13, F-12 (other float paths), F-15, I-01 | Recommended |
 
 ## H. Final professional opinion
 
-**4 — CONDITIONALLY READY**, within the tested scope.
+**`main` (2.9.149): 4 — CONDITIONALLY READY.** The calculation engine is sound; two HIGH auditability findings (F-01, F-02)
+and several MEDIUM control findings require correction.
 
-**Evidence for:** every calculation scenario built from independent hand computations agreed to the cent (GL, TB, P&L,
-balance sheet, cash flow, statements, ageing, VAT, LBP/EUR, realized FX, assets, inventory, payroll); posting, unposting,
-period locks, permissions, atomicity, concurrency, backup/restore and audit-trail tamper detection behaved correctly;
-no CRITICAL defect; no misstatement of a material amount was produced through the program's own screens.
+**With the fix branch merged: 4 — CONDITIONALLY READY**, with F-03 (presentation of the native USD trial balance), F-17
+(receipt numbering speed at high volume) and LOW items open. It moves to **5 — PRODUCTION READY within the tested scope** once (1) the owner decides F-03, and (2) the fixed
+version is built and smoke-tested on Windows (installer, opening existing company files, the triggers of F-01 being created
+on an existing file). Those two steps were not possible from this environment.
 
-**Conditions (must be resolved for unqualified reliance):** F-03 (USD trial balance), F-02 (history on invoice edits) and
-F-01 (storage immutability), then F-04 to F-08. Until then, compensating controls: reconcile the USD trial balance difference
-to the `payment_fx` entries each month; restrict administrator rights and avoid editing posted invoices (use void + reissue);
-protect the company folder with Windows permissions; keep the VAT ledger check in the quarterly routine.
-
-**Why not "Production ready":** three HIGH findings in ledger integrity/auditability. **Why not "Not ready":** the defects are
-contained, cent-level or control-design issues with clear fixes; the calculation engine itself is sound.
-
----
+**Evidence:** sections B–E; every finding is reproduced by a test in `audit/tests/`.
 
 ## What was and was not tested
-
-**Tested (executed):** see sections B–D. **Not tested:** the Windows installer and Windows-only behaviour (2 skipped tests);
-the GUI screens themselves (menus, dialogs, printing) beyond the existing Tk tests; OCR/Azure reading accuracy; bank
-reconciliation; landed costs, production/BOM; payroll legal correctness of rates/brackets
-(arithmetic only); comparative reports across fiscal-year files; real company data (deliberately not used).
-Performance figures were measured on a 2-CPU Linux container, not on the owner's PC.
-
-## Scope decisions
-- **No application code, schema, accounting policy, VAT mapping or version was changed.** All findings touch posting or VAT
-  policy, or need owner approval and Windows validation; the authorized scope ("fix only when clearly within scope") was
-  read as not including them. Proposed corrections are described above.
-- `nanza_delivery` / backup copies were not removed (owner rule: never remove what exists).
+**Tested:** see B–E; desktop: startup, dashboard, trial balance of a real company (read-only), creation of a test company
+"AUDIT TEST" (left on the PC). **Not tested:** the Windows installer and Windows-only code (2 skipped tests); GUI screens
+beyond the existing Tk tests (posting on screen was stopped because the Claude panel covered the grid's amount column —
+nothing was saved); OCR/Azure; bank reconciliation; landed costs; production/BOM; legal payroll rates; real data beyond
+read-only viewing. Performance was measured on a 2-CPU Linux container.
 
 ## Delivery
-The audit branch could not be pushed: GitHub is not connected for this session (read-only clone of a public repository).
-The branch is delivered as a git bundle / patch; see `audit/README.md`.
+GitHub could not be written from this session (no GitHub account linked). Both branches are delivered as a git bundle and
+patch files; they are pushed and a pull request is opened into `main` as soon as access is available.

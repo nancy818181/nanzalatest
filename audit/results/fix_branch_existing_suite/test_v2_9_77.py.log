@@ -1,0 +1,13 @@
+test_a_sale_sent_with_the_old_wrong_defaults_is_corrected (tests.test_v2_9_77.ExcelSalesTest.test_a_sale_sent_with_the_old_wrong_defaults_is_corrected) ... ok
+test_excel_sale_is_booked_to_the_customer_revenue_and_output_vat (tests.test_v2_9_77.ExcelSalesTest.test_excel_sale_is_booked_to_the_customer_revenue_and_output_vat) ... ok
+test_purchases_are_unchanged (tests.test_v2_9_77.ExcelSalesTest.test_purchases_are_unchanged) ... ok
+test_customer_opened_last_year_after_the_new_year_reaches_the_opening (tests.test_v2_9_77.OpeningWithNewCustomerTest.test_customer_opened_last_year_after_the_new_year_reaches_the_opening) ... ok
+test_correct_sales_are_not_listed (tests.test_v2_9_77.RepairOldSalesTest.test_correct_sales_are_not_listed) ... ok
+test_old_wrong_sale_is_listed_and_corrected_without_changing_amounts (tests.test_v2_9_77.RepairOldSalesTest.test_old_wrong_sale_is_listed_and_corrected_without_changing_amounts) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 1.773s
+
+OK
+
+@@RESULT@@{"run": 6, "passed": ["tests.test_v2_9_77.ExcelSalesTest.test_a_sale_sent_with_the_old_wrong_defaults_is_corrected", "tests.test_v2_9_77.ExcelSalesTest.test_excel_sale_is_booked_to_the_customer_revenue_and_output_vat", "tests.test_v2_9_77.ExcelSalesTest.test_purchases_are_unchanged", "tests.test_v2_9_77.OpeningWithNewCustomerTest.test_customer_opened_last_year_after_the_new_year_reaches_the_opening", "tests.test_v2_9_77.RepairOldSalesTest.test_correct_sales_are_not_listed", "tests.test_v2_9_77.RepairOldSalesTest.test_old_wrong_sale_is_listed_and_corrected_without_changing_amounts"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 1.77}

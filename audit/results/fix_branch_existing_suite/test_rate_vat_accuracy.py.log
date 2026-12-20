@@ -1,0 +1,16 @@
+test_dated_direct_inverse_and_lbp_cross_rates (tests.test_rate_vat_accuracy.DatedRateTest.test_dated_direct_inverse_and_lbp_cross_rates) ... ok
+test_invalid_saved_rates_fail_instead_of_poisoning_calculations (tests.test_rate_vat_accuracy.DatedRateTest.test_invalid_saved_rates_fail_instead_of_poisoning_calculations) ... ok
+test_missing_and_future_eur_rates_raise_in_both_directions (tests.test_rate_vat_accuracy.DatedRateTest.test_missing_and_future_eur_rates_raise_in_both_directions) ... ok
+test_non_eur_conversions_do_not_need_eur (tests.test_rate_vat_accuracy.DatedRateTest.test_non_eur_conversions_do_not_need_eur) ... ok
+test_bad_number_nonfinite_and_bad_date_block_save_without_writes (tests.test_rate_vat_accuracy.VATSaveGuardTest.test_bad_number_nonfinite_and_bad_date_block_save_without_writes) ... ok
+test_correction_allows_save (tests.test_rate_vat_accuracy.VATSaveGuardTest.test_correction_allows_save) ... ok
+test_future_rate_refuses_eur_document_before_any_invoice_write (tests.test_rate_vat_accuracy.VATSaveGuardTest.test_future_rate_refuses_eur_document_before_any_invoice_write) ... ok
+test_history_download_does_not_backfill_from_future_or_latest (tests.test_rate_vat_accuracy.VATSaveGuardTest.test_history_download_does_not_backfill_from_future_or_latest) ... ok
+test_previous_unsaved_quarter_cannot_supply_partial_credit (tests.test_rate_vat_accuracy.VATSaveGuardTest.test_previous_unsaved_quarter_cannot_supply_partial_credit) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 1.656s
+
+OK
+
+@@RESULT@@{"run": 9, "passed": ["tests.test_rate_vat_accuracy.DatedRateTest.test_dated_direct_inverse_and_lbp_cross_rates", "tests.test_rate_vat_accuracy.DatedRateTest.test_invalid_saved_rates_fail_instead_of_poisoning_calculations", "tests.test_rate_vat_accuracy.DatedRateTest.test_missing_and_future_eur_rates_raise_in_both_directions", "tests.test_rate_vat_accuracy.DatedRateTest.test_non_eur_conversions_do_not_need_eur", "tests.test_rate_vat_accuracy.VATSaveGuardTest.test_bad_number_nonfinite_and_bad_date_block_save_without_writes", "tests.test_rate_vat_accuracy.VATSaveGuardTest.test_correction_allows_save", "tests.test_rate_vat_accuracy.VATSaveGuardTest.test_future_rate_refuses_eur_document_before_any_invoice_write", "tests.test_rate_vat_accuracy.VATSaveGuardTest.test_history_download_does_not_backfill_from_future_or_latest", "tests.test_rate_vat_accuracy.VATSaveGuardTest.test_previous_unsaved_quarter_cannot_supply_partial_credit"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 1.66}

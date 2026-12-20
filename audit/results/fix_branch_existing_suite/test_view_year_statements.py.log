@@ -1,0 +1,8 @@
+test_statement_of_another_year (tests.test_view_year_statements.ViewYearTest.test_statement_of_another_year) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.719s
+
+OK
+
+@@RESULT@@{"run": 1, "passed": ["tests.test_view_year_statements.ViewYearTest.test_statement_of_another_year"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.72}

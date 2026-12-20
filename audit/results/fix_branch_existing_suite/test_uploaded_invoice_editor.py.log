@@ -1,0 +1,11 @@
+test_both_accounts_can_be_saved_from_purchase_with_long_names_visible (tests.test_uploaded_invoice_editor.UploadedInvoiceEditorTest.test_both_accounts_can_be_saved_from_purchase_with_long_names_visible) ... ok
+test_original_total_stays_fixed_and_difference_blocks_save_until_reconciled (tests.test_uploaded_invoice_editor.UploadedInvoiceEditorTest.test_original_total_stays_fixed_and_difference_blocks_save_until_reconciled) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 2.623s
+
+OK
+
+Nanza Accounting server running at http://127.0.0.1:52667
+Chart found at: /home/claude/nancy818181/nanza-fix/nanza/accounting/lebanese_accounts.py
+@@RESULT@@{"run": 2, "passed": ["tests.test_uploaded_invoice_editor.UploadedInvoiceEditorTest.test_both_accounts_can_be_saved_from_purchase_with_long_names_visible", "tests.test_uploaded_invoice_editor.UploadedInvoiceEditorTest.test_original_total_stays_fixed_and_difference_blocks_save_until_reconciled"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 2.62}

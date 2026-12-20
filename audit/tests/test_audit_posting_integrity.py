@@ -168,12 +168,14 @@ class AuditPostedHistoryPreservation(SyntheticCompanyTest):
             entry_id = c.execute("SELECT id FROM journal_entries WHERE source_type='invoice' AND source_id=?", (invoice_id,)).fetchone()[0]
         # A balanced tamper (revenue 100 -> 80 and receivable 111 -> 91) so that the separate balance guard is not what
         # stops it: only an immutability control would.
+        # Done the way the finding describes: a SQLite tool / script on the company file, outside the program.
+        self.db.release()
         tampered = True
         try:
-            with self.db.connect() as c:
+            with sqlite3.connect(self.db_path) as c:
                 c.execute("UPDATE journal_lines SET credit='80.00' WHERE entry_id=? AND account_id=(SELECT id FROM accounts WHERE code='713')", (entry_id,))
                 c.execute("UPDATE journal_lines SET debit='91.00' WHERE entry_id=? AND CAST(debit AS REAL)>0", (entry_id,))
-        except sqlite3.IntegrityError:
+        except (sqlite3.IntegrityError, sqlite3.OperationalError):
             tampered = False
         if tampered:
             self.assertEqual(-self.raw_balance("713"), Decimal("80.00"), "tamper persisted")
@@ -183,35 +185,45 @@ class AuditPostedHistoryPreservation(SyntheticCompanyTest):
         inv = self.sale("S-PAY", "10-01-2026", "Audit Customer", [{"description": "x", "quantity": "1", "unit_price": "100", "vat_rate": "0"}])
         pid = self.db.add_payment({"kind": "customer_receipt", "party_id": self.invoice_party(inv), "payment_date": "11-01-2026",
                                    "currency": "USD", "amount": "100"}, self.uid)
+        self.db.release()
         deleted = True
         try:
-            with self.db.connect() as c:
+            with sqlite3.connect(self.db_path) as c:  # outside the program
                 c.execute("DELETE FROM journal_entries WHERE source_type='payment' AND source_id=?", (pid,))
-        except sqlite3.IntegrityError:
+        except (sqlite3.IntegrityError, sqlite3.OperationalError):
             deleted = False
         self.assertFalse(deleted, "a posted receipt journal entry could be deleted directly in SQLite (no trigger)")
 
     def test_13_editing_a_posted_invoice_keeps_ledger_history(self):
-        """REQUIREMENT: corrections must preserve accounting history. Editing a posted invoice through the replace path
-        should leave the original posting (or a reversal of it) in the ledger, not only in the audit-log JSON."""
+        """REQUIREMENT: corrections must preserve accounting history. Editing a posted, partly paid invoice must leave the original
+        posting in the ledger with a linked reversal, keep the original document (void, pointing to its replacement) and keep
+        the receipt allocated (to the replacement)."""
         invoice_id = self.sale("S-EDIT", "10-01-2026", "Audit Customer", [{"description": "x", "quantity": "1", "unit_price": "100", "vat_rate": "11"}])
+        self.db.add_payment({"kind": "customer_receipt", "party_id": self.invoice_party(invoice_id), "payment_date": "11-01-2026",
+                             "currency": "USD", "amount": "50.00", "allocations": [{"invoice_id": invoice_id, "amount": "50.00"}]}, self.uid)
         with self.db.connect() as c:
             original_entry = c.execute("SELECT id,entry_number FROM journal_entries WHERE source_type='invoice' AND source_id=?",
                                        (invoice_id,)).fetchone()
         new_id = self.db.replace_manual_invoice(invoice_id, {"invoice_number": "S-EDIT", "invoice_date": "10-01-2026",
                                                 "party_name": "Audit Customer", "kind": "sales", "currency": "USD", "status": "posted"},
                                                 [{"description": "x", "quantity": "1", "unit_price": "80", "vat_rate": "11"}], self.uid)
+        self.assertNotEqual(new_id, invoice_id)
         self.assertEqual(-self.raw_balance("713"), Decimal("80.00"))
+        self.assertEqual(-self.raw_balance("4427"), Decimal("8.80"))
+        self.assertEqual(self.raw_balance("411", prefix=True), Decimal("88.80") - Decimal("50.00"))
         with self.db.connect() as c:
             still_there = c.execute("SELECT 1 FROM journal_entries WHERE id=?", (original_entry["id"],)).fetchone()
             reversal = c.execute("SELECT 1 FROM journal_entries WHERE reversal_of=?", (original_entry["id"],)).fetchone()
-            logged = c.execute("SELECT details FROM audit_log WHERE entity='invoice' AND entity_id=? AND action='delete'",
+            old = c.execute("SELECT status,void_reason FROM invoices WHERE id=?", (invoice_id,)).fetchone()
+            allocation = c.execute("SELECT invoice_id FROM payment_allocations").fetchone()
+            logged = c.execute("SELECT details FROM audit_log WHERE entity='invoice' AND entity_id=? AND action='replace_void'",
                                (invoice_id,)).fetchone()
-        self.assertIsNotNone(logged, "the audit trail must at least keep the removed lines")
-        self.assertIn("journal_lines_removed", json.loads(logged["details"]))
-        self.assertNotEqual(new_id, invoice_id)
-        self.assertTrue(still_there or reversal,
-                        "the original posted invoice entry was physically deleted; the ledger keeps no reversal of it")
+        self.assertTrue(still_there and reversal, "the original posted invoice entry must stay, with a linked reversal")
+        self.assertEqual(old["status"], "void")
+        self.assertEqual(allocation["invoice_id"], new_id, "the receipt must stay allocated, to the replacement")
+        self.assertIsNotNone(logged)
+        self.assertEqual(D(self.db.get_invoice(new_id)["outstanding"]), Decimal("38.80"))
+        self.assert_every_entry_balances()
 
     def test_14_void_posted_invoice_creates_reversal_and_keeps_original(self):
         invoice_id = self.sale("S-VOID", "10-01-2026", "Audit Customer", [{"description": "x", "quantity": "2", "unit_price": "45.55", "vat_rate": "11"}])

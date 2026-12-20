@@ -1,0 +1,11 @@
+test_new_purchase_and_sales_labels_have_arabic (tests.test_review_2_9_138.ArabicLabelsOf2_9_138Test.test_new_purchase_and_sales_labels_have_arabic) ... ok
+test_a_failing_subtest_is_annotated (tests.test_review_2_9_138.CiSubTestAnnotationTest.test_a_failing_subtest_is_annotated) ... ok
+test_screen_summary_rounds_half_up_like_the_excel_round (tests.test_review_2_9_138.NssfSummaryRoundingTest.test_screen_summary_rounds_half_up_like_the_excel_round) ... ok
+test_void_invoice_is_not_reported_as_a_duplicate (tests.test_review_2_9_138.WorkbenchDuplicateLeavesVoidOutTest.test_void_invoice_is_not_reported_as_a_duplicate) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.458s
+
+OK
+
+@@RESULT@@{"run": 4, "passed": ["tests.test_review_2_9_138.ArabicLabelsOf2_9_138Test.test_new_purchase_and_sales_labels_have_arabic", "tests.test_review_2_9_138.CiSubTestAnnotationTest.test_a_failing_subtest_is_annotated", "tests.test_review_2_9_138.NssfSummaryRoundingTest.test_screen_summary_rounds_half_up_like_the_excel_round", "tests.test_review_2_9_138.WorkbenchDuplicateLeavesVoidOutTest.test_void_invoice_is_not_reported_as_a_duplicate"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.46}

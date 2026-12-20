@@ -1,0 +1,11 @@
+test_a_missing_euro_rate_is_never_one_dollar (tests.test_review_fixes.ReviewFixesTest.test_a_missing_euro_rate_is_never_one_dollar) ... ok
+test_an_invoice_is_never_allocated_more_than_is_open (tests.test_review_fixes.ReviewFixesTest.test_an_invoice_is_never_allocated_more_than_is_open) ... ok
+test_vat_amounts_are_read_exactly (tests.test_review_fixes.ReviewFixesTest.test_vat_amounts_are_read_exactly) ... ok
+test_vat_settlement_is_replaced_whole (tests.test_review_fixes.ReviewFixesTest.test_vat_settlement_is_replaced_whole) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.963s
+
+OK
+
+@@RESULT@@{"run": 4, "passed": ["tests.test_review_fixes.ReviewFixesTest.test_a_missing_euro_rate_is_never_one_dollar", "tests.test_review_fixes.ReviewFixesTest.test_an_invoice_is_never_allocated_more_than_is_open", "tests.test_review_fixes.ReviewFixesTest.test_vat_amounts_are_read_exactly", "tests.test_review_fixes.ReviewFixesTest.test_vat_settlement_is_replaced_whole"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.96}

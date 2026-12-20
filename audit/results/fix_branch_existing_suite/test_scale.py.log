@@ -1,0 +1,10 @@
+test_fill_tree_inserts_every_row (tests.test_scale.BigTablesTest.test_fill_tree_inserts_every_row) ... ok
+test_rows_are_not_counted_again_at_each_insert (tests.test_scale.BigTablesTest.test_rows_are_not_counted_again_at_each_insert) ... ok
+test_same_rate_as_before (tests.test_scale.RatesLookupTest.test_same_rate_as_before) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.222s
+
+OK
+
+@@RESULT@@{"run": 3, "passed": ["tests.test_scale.BigTablesTest.test_fill_tree_inserts_every_row", "tests.test_scale.BigTablesTest.test_rows_are_not_counted_again_at_each_insert", "tests.test_scale.RatesLookupTest.test_same_rate_as_before"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.22}

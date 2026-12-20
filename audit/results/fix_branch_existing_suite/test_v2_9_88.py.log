@@ -1,0 +1,11 @@
+test_four_users_and_a_second_program_at_the_same_time (tests.test_v2_9_88.MultiUserTest.test_four_users_and_a_second_program_at_the_same_time) ... ok
+test_speed_on_windows (tests.test_v2_9_88.WindowsStartTest.test_speed_on_windows) ... skipped 'Windows only: a file held by another program'
+test_start_while_the_shm_file_is_held (tests.test_v2_9_88.WindowsStartTest.test_start_while_the_shm_file_is_held) ... skipped 'Windows only: a file held by another program'
+
+----------------------------------------------------------------------
+Ran 3 tests in 1.051s
+
+OK (skipped=2)
+
+Nanza Accounting server running at http://127.0.0.1:59573
+@@RESULT@@{"run": 3, "passed": ["tests.test_v2_9_88.MultiUserTest.test_four_users_and_a_second_program_at_the_same_time"], "failures": [], "errors": [], "skipped": [["tests.test_v2_9_88.WindowsStartTest.test_speed_on_windows", "Windows only: a file held by another program"], ["tests.test_v2_9_88.WindowsStartTest.test_start_while_the_shm_file_is_held", "Windows only: a file held by another program"]], "expected_failures": [], "unexpected_successes": [], "seconds": 1.05}

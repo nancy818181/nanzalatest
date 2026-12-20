@@ -1,0 +1,16 @@
+test_01_unauthenticated_request_is_refused (test_audit_security_http.AuditHttpSecurity.test_01_unauthenticated_request_is_refused) ... ok
+test_02_accountant_cannot_use_administrator_controls (test_audit_security_http.AuditHttpSecurity.test_02_accountant_cannot_use_administrator_controls) ... ok
+test_03_viewer_cannot_post (test_audit_security_http.AuditHttpSecurity.test_03_viewer_cannot_post) ... ok
+test_04_user_limited_to_company_a_cannot_read_company_b (test_audit_security_http.AuditHttpSecurity.test_04_user_limited_to_company_a_cannot_read_company_b) ... ok
+test_05_passwords_are_stored_as_scrypt_hashes (test_audit_security_http.AuditHttpSecurity.test_05_passwords_are_stored_as_scrypt_hashes) ... ok
+test_06_repeated_wrong_passwords_lock_the_login (test_audit_security_http.AuditHttpSecurity.test_06_repeated_wrong_passwords_lock_the_login) ... ok
+test_07_fiscal_year_data_is_isolated (test_audit_security_http.AuditHttpSecurity.test_07_fiscal_year_data_is_isolated) ... ok
+test_08_network_mode_requires_tls (test_audit_security_http.AuditHttpSecurity.test_08_network_mode_requires_tls) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 8.158s
+
+OK
+
+Nanza Accounting server running at http://127.0.0.1:53521
+@@RESULT@@{"run": 8, "passed": ["test_audit_security_http.AuditHttpSecurity.test_01_unauthenticated_request_is_refused", "test_audit_security_http.AuditHttpSecurity.test_02_accountant_cannot_use_administrator_controls", "test_audit_security_http.AuditHttpSecurity.test_03_viewer_cannot_post", "test_audit_security_http.AuditHttpSecurity.test_04_user_limited_to_company_a_cannot_read_company_b", "test_audit_security_http.AuditHttpSecurity.test_05_passwords_are_stored_as_scrypt_hashes", "test_audit_security_http.AuditHttpSecurity.test_06_repeated_wrong_passwords_lock_the_login", "test_audit_security_http.AuditHttpSecurity.test_07_fiscal_year_data_is_isolated", "test_audit_security_http.AuditHttpSecurity.test_08_network_mode_requires_tls"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 8.16}

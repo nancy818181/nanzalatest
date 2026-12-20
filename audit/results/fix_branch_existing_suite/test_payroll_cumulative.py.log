@@ -1,0 +1,14 @@
+test_duplicate_month_and_changes_before_posted_month_are_refused (tests.test_payroll_cumulative.CumulativePayrollTest.test_duplicate_month_and_changes_before_posted_month_are_refused) ... ok
+test_every_month_accumulates_through_december_and_new_year_resets (tests.test_payroll_cumulative.CumulativePayrollTest.test_every_month_accumulates_through_december_and_new_year_resets) ... ok
+test_partial_first_month_is_not_a_whole_month_in_cumulative_bands (tests.test_payroll_cumulative.CumulativePayrollTest.test_partial_first_month_is_not_a_whole_month_in_cumulative_bands) ... ok
+test_prior_withholding_offsets_bonus_before_current_tax_is_clamped (tests.test_payroll_cumulative.CumulativePayrollTest.test_prior_withholding_offsets_bonus_before_current_tax_is_clamped) ... ok
+test_schooling_exemption_is_annual_remaining_balance (tests.test_payroll_cumulative.CumulativePayrollTest.test_schooling_exemption_is_annual_remaining_balance) ... ok
+test_three_months_deduct_both_previous_months (tests.test_payroll_cumulative.CumulativePayrollTest.test_three_months_deduct_both_previous_months) ... ok
+test_variable_pay_uses_prior_withholding (tests.test_payroll_cumulative.CumulativePayrollTest.test_variable_pay_uses_prior_withholding) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 1.776s
+
+OK
+
+@@RESULT@@{"run": 7, "passed": ["tests.test_payroll_cumulative.CumulativePayrollTest.test_duplicate_month_and_changes_before_posted_month_are_refused", "tests.test_payroll_cumulative.CumulativePayrollTest.test_every_month_accumulates_through_december_and_new_year_resets", "tests.test_payroll_cumulative.CumulativePayrollTest.test_partial_first_month_is_not_a_whole_month_in_cumulative_bands", "tests.test_payroll_cumulative.CumulativePayrollTest.test_prior_withholding_offsets_bonus_before_current_tax_is_clamped", "tests.test_payroll_cumulative.CumulativePayrollTest.test_schooling_exemption_is_annual_remaining_balance", "tests.test_payroll_cumulative.CumulativePayrollTest.test_three_months_deduct_both_previous_months", "tests.test_payroll_cumulative.CumulativePayrollTest.test_variable_pay_uses_prior_withholding"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 1.78}

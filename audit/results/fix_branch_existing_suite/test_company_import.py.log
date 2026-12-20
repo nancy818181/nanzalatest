@@ -1,0 +1,10 @@
+test_a_file_that_is_not_a_company_is_refused (tests.test_company_import.CompanyImportTest.test_a_file_that_is_not_a_company_is_refused) ... ok
+test_add_from_file_copies_and_lists_it (tests.test_company_import.CompanyImportTest.test_add_from_file_copies_and_lists_it) ... ok
+test_file_copied_into_the_companies_folder_is_found (tests.test_company_import.CompanyImportTest.test_file_copied_into_the_companies_folder_is_found) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 1.863s
+
+OK
+
+@@RESULT@@{"run": 3, "passed": ["tests.test_company_import.CompanyImportTest.test_a_file_that_is_not_a_company_is_refused", "tests.test_company_import.CompanyImportTest.test_add_from_file_copies_and_lists_it", "tests.test_company_import.CompanyImportTest.test_file_copied_into_the_companies_folder_is_found"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 1.86}

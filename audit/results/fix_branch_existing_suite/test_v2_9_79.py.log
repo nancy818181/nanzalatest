@@ -1,0 +1,48 @@
+test_account_label_helper (tests.test_v2_9_79.AccountLabelsTest.test_account_label_helper) ... ok
+test_server_keeps_only_the_account_number (tests.test_v2_9_79.AccountLabelsTest.test_server_keeps_only_the_account_number) ... ok
+test_budget_keeps_the_months_and_adds_the_percent (tests.test_v2_9_79.BudgetFromYearTest.test_budget_keeps_the_months_and_adds_the_percent) ... ok
+test_cash_budget_month_by_month (tests.test_v2_9_79.BudgetFromYearTest.test_cash_budget_month_by_month) ... ok
+test_default_accounts_when_none_is_chosen (tests.test_v2_9_79.PaymentAccountsTest.test_default_accounts_when_none_is_chosen) ... ok
+test_edit_keeps_the_chosen_accounts (tests.test_v2_9_79.PaymentAccountsTest.test_edit_keeps_the_chosen_accounts) ... ok
+test_receipt_books_commission_and_loss_on_the_chosen_accounts (tests.test_v2_9_79.PaymentAccountsTest.test_receipt_books_commission_and_loss_on_the_chosen_accounts) ... ok
+test_supplier_payment_gain_goes_to_the_chosen_gain_account (tests.test_v2_9_79.PaymentAccountsTest.test_supplier_payment_gain_goes_to_the_chosen_gain_account) ... ok
+test_wrong_accounts_are_refused (tests.test_v2_9_79.PaymentAccountsTest.test_wrong_accounts_are_refused) ... ok
+test_item_stock_account_and_linked_cost (tests.test_v2_9_79.StockAccountTest.test_item_stock_account_and_linked_cost) ... ok
+test_links (tests.test_v2_9_79.StockAccountTest.test_links) ... ok
+test_year_end_variation_by_stock_account (tests.test_v2_9_79.StockAccountTest.test_year_end_variation_by_stock_account) ... ok
+test_a_voucher_on_a_vat_account_is_reported (tests.test_v2_9_79.VatCheckAndSettlementTest.test_a_voucher_on_a_vat_account_is_reported) ... ok
+test_credit_brought_forward_and_non_deductible_vat (tests.test_v2_9_79.VatCheckAndSettlementTest.test_credit_brought_forward_and_non_deductible_vat) ... ok
+test_return_agrees_with_the_books (tests.test_v2_9_79.VatCheckAndSettlementTest.test_return_agrees_with_the_books) ... ok
+test_roles (tests.test_v2_9_79.VatCheckAndSettlementTest.test_roles) ... ok
+test_settlement_needs_a_saved_return_then_closes_the_vat_accounts (tests.test_v2_9_79.VatCheckAndSettlementTest.test_settlement_needs_a_saved_return_then_closes_the_vat_accounts) ... ok
+test_item_stock_account_fills_its_cost_account (tests.test_v2_9_79.WindowTest.test_item_stock_account_fills_its_cost_account) ... ok
+test_receipt_shows_its_accounts_and_journal_preview (tests.test_v2_9_79.WindowTest.test_receipt_shows_its_accounts_and_journal_preview) ... ok
+test_vat_check_tab_and_budget_tools (tests.test_v2_9_79.WindowTest.test_vat_check_tab_and_budget_tools) ... invalid command name "140291150136256<lambda>"
+    while executing
+"140291150136256<lambda>"
+    ("after" script)
+invalid command name "140291046504128<lambda>"
+    while executing
+"140291046504128<lambda>"
+    ("after" script)
+Comparative trial balance failed
+Traceback (most recent call last):
+  File "/home/claude/nancy818181/nanza-fix/nanza/ui/desktop_reports.py", line 874, in fetch
+    try: ctb=client.comparative_trial_balance(dates[0],dates[1],currency)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 398, in comparative_trial_balance
+    result=self.request("GET",f"/api/comparative-trial-balance?{query}")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 158, in request
+    raise RuntimeError(message)
+RuntimeError: Historical data for FY 2025 unavailable - cannot compare
+ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 5.571s
+
+OK
+
+Nanza Accounting server running at http://127.0.0.1:55517
+Chart found at: /home/claude/nancy818181/nanza-fix/nanza/accounting/lebanese_accounts.py
+@@RESULT@@{"run": 20, "passed": ["tests.test_v2_9_79.AccountLabelsTest.test_account_label_helper", "tests.test_v2_9_79.AccountLabelsTest.test_server_keeps_only_the_account_number", "tests.test_v2_9_79.BudgetFromYearTest.test_budget_keeps_the_months_and_adds_the_percent", "tests.test_v2_9_79.BudgetFromYearTest.test_cash_budget_month_by_month", "tests.test_v2_9_79.PaymentAccountsTest.test_default_accounts_when_none_is_chosen", "tests.test_v2_9_79.PaymentAccountsTest.test_edit_keeps_the_chosen_accounts", "tests.test_v2_9_79.PaymentAccountsTest.test_receipt_books_commission_and_loss_on_the_chosen_accounts", "tests.test_v2_9_79.PaymentAccountsTest.test_supplier_payment_gain_goes_to_the_chosen_gain_account", "tests.test_v2_9_79.PaymentAccountsTest.test_wrong_accounts_are_refused", "tests.test_v2_9_79.StockAccountTest.test_item_stock_account_and_linked_cost", "tests.test_v2_9_79.StockAccountTest.test_links", "tests.test_v2_9_79.StockAccountTest.test_year_end_variation_by_stock_account", "tests.test_v2_9_79.VatCheckAndSettlementTest.test_a_voucher_on_a_vat_account_is_reported", "tests.test_v2_9_79.VatCheckAndSettlementTest.test_credit_brought_forward_and_non_deductible_vat", "tests.test_v2_9_79.VatCheckAndSettlementTest.test_return_agrees_with_the_books", "tests.test_v2_9_79.VatCheckAndSettlementTest.test_roles", "tests.test_v2_9_79.VatCheckAndSettlementTest.test_settlement_needs_a_saved_return_then_closes_the_vat_accounts", "tests.test_v2_9_79.WindowTest.test_item_stock_account_fills_its_cost_account", "tests.test_v2_9_79.WindowTest.test_receipt_shows_its_accounts_and_journal_preview", "tests.test_v2_9_79.WindowTest.test_vat_check_tab_and_budget_tools"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 5.57}

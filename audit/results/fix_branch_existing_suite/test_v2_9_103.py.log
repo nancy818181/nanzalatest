@@ -1,0 +1,17 @@
+test_every_admin_check_is_in_the_central_list (tests.test_v2_9_103.AdminChecksInOnePlaceTest.test_every_admin_check_is_in_the_central_list) ... ok
+test_non_admin_is_refused_by_the_central_check (tests.test_v2_9_103.AdminChecksInOnePlaceTest.test_non_admin_is_refused_by_the_central_check) ... ok
+test_sessions_last_12_hours (tests.test_v2_9_103.AdminChecksInOnePlaceTest.test_sessions_last_12_hours) ... ok
+test_date_turned_back_is_refused (tests.test_v2_9_103.ClockTurnedBackTest.test_date_turned_back_is_refused) ... ok
+test_same_supplier_and_number_warns (tests.test_v2_9_103.DuplicateWarningTest.test_same_supplier_and_number_warns) ... ok
+test_upgrade_switches_off_the_hidden_account (tests.test_v2_9_103.OldHiddenAccountTest.test_upgrade_switches_off_the_hidden_account) ... ok
+test_seller_key_password_can_be_changed (tests.test_v2_9_103.SignedLicenceTest.test_seller_key_password_can_be_changed) ... ok
+test_trial_code_expiry_and_no_hidden_account (tests.test_v2_9_103.SignedLicenceTest.test_trial_code_expiry_and_no_hidden_account) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 1.349s
+
+OK
+
+Nanza Accounting server running at http://127.0.0.1:52543
+Nanza Accounting server running at http://127.0.0.1:51147
+@@RESULT@@{"run": 8, "passed": ["tests.test_v2_9_103.AdminChecksInOnePlaceTest.test_every_admin_check_is_in_the_central_list", "tests.test_v2_9_103.AdminChecksInOnePlaceTest.test_non_admin_is_refused_by_the_central_check", "tests.test_v2_9_103.AdminChecksInOnePlaceTest.test_sessions_last_12_hours", "tests.test_v2_9_103.ClockTurnedBackTest.test_date_turned_back_is_refused", "tests.test_v2_9_103.DuplicateWarningTest.test_same_supplier_and_number_warns", "tests.test_v2_9_103.OldHiddenAccountTest.test_upgrade_switches_off_the_hidden_account", "tests.test_v2_9_103.SignedLicenceTest.test_seller_key_password_can_be_changed", "tests.test_v2_9_103.SignedLicenceTest.test_trial_code_expiry_and_no_hidden_account"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 1.35}

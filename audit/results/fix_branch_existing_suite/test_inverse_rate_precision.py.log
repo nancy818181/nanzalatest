@@ -1,0 +1,10 @@
+test_business_converter_uses_the_same_exact_inverse (tests.test_inverse_rate_precision.InverseRatePrecisionTest.test_business_converter_uses_the_same_exact_inverse) ... ok
+test_inverse_conversion_retains_exact_half_cent_before_display_rounding (tests.test_inverse_rate_precision.InverseRatePrecisionTest.test_inverse_conversion_retains_exact_half_cent_before_display_rounding) ... ok
+test_trial_balance_and_ledger_use_amount_before_inverse_division (tests.test_inverse_rate_precision.InverseRatePrecisionTest.test_trial_balance_and_ledger_use_amount_before_inverse_division) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.717s
+
+OK
+
+@@RESULT@@{"run": 3, "passed": ["tests.test_inverse_rate_precision.InverseRatePrecisionTest.test_business_converter_uses_the_same_exact_inverse", "tests.test_inverse_rate_precision.InverseRatePrecisionTest.test_inverse_conversion_retains_exact_half_cent_before_display_rounding", "tests.test_inverse_rate_precision.InverseRatePrecisionTest.test_trial_balance_and_ledger_use_amount_before_inverse_division"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.72}

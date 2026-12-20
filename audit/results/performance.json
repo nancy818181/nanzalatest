@@ -137,6 +137,102 @@
    "done": 30000,
    "batch_seconds": 247.41,
    "per_second": 20.2
+  },
+  {
+   "phase": "customer_receipts",
+   "done": 35000,
+   "batch_seconds": 274.84,
+   "per_second": 18.2
+  },
+  {
+   "phase": "customer_receipts",
+   "done": 40000,
+   "batch_seconds": 308.16,
+   "per_second": 16.2
+  },
+  {
+   "phase": "customer_receipts",
+   "done": 45000,
+   "batch_seconds": 329.96,
+   "per_second": 15.2
+  },
+  {
+   "phase": "customer_receipts",
+   "done": 50000,
+   "batch_seconds": 362.64,
+   "per_second": 13.8
+  },
+  {
+   "phase": "customer_receipts",
+   "done": 55000,
+   "batch_seconds": 382.52,
+   "per_second": 13.1
+  },
+  {
+   "phase": "customer_receipts",
+   "done": 60000,
+   "batch_seconds": 408.26,
+   "per_second": 12.2
+  },
+  {
+   "phase": "customer_receipts",
+   "done": 65000,
+   "batch_seconds": 428.79,
+   "per_second": 11.7
+  },
+  {
+   "phase": "customer_receipts",
+   "done": 70000,
+   "batch_seconds": 450.72,
+   "per_second": 11.1
+  },
+  {
+   "phase": "customer_receipts",
+   "done": 75000,
+   "batch_seconds": 475.44,
+   "per_second": 10.5
+  },
+  {
+   "phase": "customer_receipts",
+   "done": 80000,
+   "batch_seconds": 491.8,
+   "per_second": 10.2
+  },
+  {
+   "phase": "purchase_invoices",
+   "done": 5000,
+   "batch_seconds": 171.9,
+   "per_second": 29.1
+  },
+  {
+   "phase": "purchase_invoices",
+   "done": 10000,
+   "batch_seconds": 170.71,
+   "per_second": 29.3
+  },
+  {
+   "phase": "purchase_invoices",
+   "done": 15000,
+   "batch_seconds": 172.8,
+   "per_second": 28.9
+  },
+  {
+   "phase": "purchase_invoices",
+   "done": 20000,
+   "batch_seconds": 175.13,
+   "per_second": 28.6
+  },
+  {
+   "phase": "purchase_invoices",
+   "done": 25000,
+   "batch_seconds": 184.81,
+   "per_second": 27.1
+  },
+  {
+   "phase": "supplier_payments",
+   "done": 5000,
+   "batch_seconds": 254.29,
+   "per_second": 19.7
   }
  ],
  "reports": {},

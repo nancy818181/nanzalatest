@@ -1,0 +1,23 @@
+test_api_rejects_oversized_body_before_reading_it (tests.test_regressions.DataSafetyTest.test_api_rejects_oversized_body_before_reading_it) ... ok
+test_background_backup_runs_without_application (tests.test_regressions.DataSafetyTest.test_background_backup_runs_without_application) ... ok
+test_failed_payment_edit_preserves_existing_record (tests.test_regressions.DataSafetyTest.test_failed_payment_edit_preserves_existing_record) ... ok
+test_fixed_asset_rollforward_api_returns_fiscal_year (tests.test_regressions.DataSafetyTest.test_fixed_asset_rollforward_api_returns_fiscal_year) ... ok
+test_invalid_company_rejected_and_user_can_export_backup (tests.test_regressions.DataSafetyTest.test_invalid_company_rejected_and_user_can_export_backup) ... ok
+test_invoice_arrows_follow_order_and_keep_selection_on_cancel (tests.test_regressions.DataSafetyTest.test_invoice_arrows_follow_order_and_keep_selection_on_cancel) ... ok
+test_invoice_category_selects_requested_posting_account (tests.test_regressions.DataSafetyTest.test_invoice_category_selects_requested_posting_account) ... ok
+test_invoice_customer_and_account_match_both_ways (tests.test_regressions.DataSafetyTest.test_invoice_customer_and_account_match_both_ways) ... ok
+test_invoice_find_filters_by_number_without_customer_data (tests.test_regressions.DataSafetyTest.test_invoice_find_filters_by_number_without_customer_data) ... ok
+test_invoice_vat_lbp_uses_rate_as_of_invoice_date (tests.test_regressions.DataSafetyTest.test_invoice_vat_lbp_uses_rate_as_of_invoice_date) ... ok
+test_pdf_pages_make_distinct_invoices_and_keep_scans_visible (tests.test_regressions.DataSafetyTest.test_pdf_pages_make_distinct_invoices_and_keep_scans_visible) ... ok
+test_replacement_failure_preserves_invoice_and_journal (tests.test_regressions.DataSafetyTest.test_replacement_failure_preserves_invoice_and_journal) ... ok
+test_replacement_rejects_allocated_invoices (tests.test_regressions.DataSafetyTest.test_replacement_rejects_allocated_invoices) ... ok
+test_viewer_cannot_export_database_backups (tests.test_regressions.DataSafetyTest.test_viewer_cannot_export_database_backups) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 2.147s
+
+OK
+
+Nanza Accounting server running at http://127.0.0.1:49295
+Chart found at: /home/claude/nancy818181/nanza-fix/nanza/accounting/lebanese_accounts.py
+@@RESULT@@{"run": 14, "passed": ["tests.test_regressions.DataSafetyTest.test_api_rejects_oversized_body_before_reading_it", "tests.test_regressions.DataSafetyTest.test_background_backup_runs_without_application", "tests.test_regressions.DataSafetyTest.test_failed_payment_edit_preserves_existing_record", "tests.test_regressions.DataSafetyTest.test_fixed_asset_rollforward_api_returns_fiscal_year", "tests.test_regressions.DataSafetyTest.test_invalid_company_rejected_and_user_can_export_backup", "tests.test_regressions.DataSafetyTest.test_invoice_arrows_follow_order_and_keep_selection_on_cancel", "tests.test_regressions.DataSafetyTest.test_invoice_category_selects_requested_posting_account", "tests.test_regressions.DataSafetyTest.test_invoice_customer_and_account_match_both_ways", "tests.test_regressions.DataSafetyTest.test_invoice_find_filters_by_number_without_customer_data", "tests.test_regressions.DataSafetyTest.test_invoice_vat_lbp_uses_rate_as_of_invoice_date", "tests.test_regressions.DataSafetyTest.test_pdf_pages_make_distinct_invoices_and_keep_scans_visible", "tests.test_regressions.DataSafetyTest.test_replacement_failure_preserves_invoice_and_journal", "tests.test_regressions.DataSafetyTest.test_replacement_rejects_allocated_invoices", "tests.test_regressions.DataSafetyTest.test_viewer_cannot_export_database_backups"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 2.15}

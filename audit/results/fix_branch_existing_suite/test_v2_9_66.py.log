@@ -1,0 +1,26 @@
+test_move_and_merge (tests.test_v2_9_66.AccountToolsTest.test_move_and_merge) ... ok
+test_transfer_balance (tests.test_v2_9_66.AccountToolsTest.test_transfer_balance) ... ok
+test_unused_accounts_and_delete (tests.test_v2_9_66.AccountToolsTest.test_unused_accounts_and_delete) ... ok
+test_financial_reports_first_and_switching_company (tests.test_v2_9_66.PagesOrderTest.test_financial_reports_first_and_switching_company) ... Comparative trial balance failed
+Traceback (most recent call last):
+  File "/home/claude/nancy818181/nanza-fix/nanza/ui/desktop_reports.py", line 874, in fetch
+    try: ctb=client.comparative_trial_balance(dates[0],dates[1],currency)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 398, in comparative_trial_balance
+    result=self.request("GET",f"/api/comparative-trial-balance?{query}")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 158, in request
+    raise RuntimeError(message)
+RuntimeError: Historical data for FY 2025 unavailable - cannot compare
+ok
+test_totals_and_drag (tests.test_v2_9_66.SelectionTest.test_totals_and_drag) ... ok
+test_flags (tests.test_v2_9_66.WithoutOpeningClosingTest.test_flags) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 2.229s
+
+OK
+
+Nanza Accounting server running at http://127.0.0.1:34865
+Chart found at: /home/claude/nancy818181/nanza-fix/nanza/accounting/lebanese_accounts.py
+@@RESULT@@{"run": 6, "passed": ["tests.test_v2_9_66.AccountToolsTest.test_move_and_merge", "tests.test_v2_9_66.AccountToolsTest.test_transfer_balance", "tests.test_v2_9_66.AccountToolsTest.test_unused_accounts_and_delete", "tests.test_v2_9_66.PagesOrderTest.test_financial_reports_first_and_switching_company", "tests.test_v2_9_66.SelectionTest.test_totals_and_drag", "tests.test_v2_9_66.WithoutOpeningClosingTest.test_flags"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 2.23}

@@ -1,0 +1,10 @@
+test_actual_days_across_28_29_30_and_31_day_months (tests.test_payroll_partial_month.PartialMonthPayrollTest.test_actual_days_across_28_29_30_and_31_day_months) ... ok
+test_leave_date_and_month_without_employment (tests.test_payroll_partial_month.PartialMonthPayrollTest.test_leave_date_and_month_without_employment) ... ok
+test_may_hire_prorates_base_salary_and_income_tax (tests.test_payroll_partial_month.PartialMonthPayrollTest.test_may_hire_prorates_base_salary_and_income_tax) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.848s
+
+OK
+
+@@RESULT@@{"run": 3, "passed": ["tests.test_payroll_partial_month.PartialMonthPayrollTest.test_actual_days_across_28_29_30_and_31_day_months", "tests.test_payroll_partial_month.PartialMonthPayrollTest.test_leave_date_and_month_without_employment", "tests.test_payroll_partial_month.PartialMonthPayrollTest.test_may_hire_prorates_base_salary_and_income_tax"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.85}

@@ -1,0 +1,18 @@
+test_admin_void (tests.test_f1_payment_void.PaymentVoidRulesTest.test_admin_void) ... ok
+test_books_lock (tests.test_f1_payment_void.PaymentVoidRulesTest.test_books_lock) ... ok
+test_closed_year (tests.test_f1_payment_void.PaymentVoidRulesTest.test_closed_year) ... ok
+test_edit_reverses (tests.test_f1_payment_void.PaymentVoidRulesTest.test_edit_reverses) ... ok
+test_fingerprint_tuples (tests.test_f1_payment_void.PaymentVoidRulesTest.test_fingerprint_tuples) ... ok
+test_full_void_audit_snapshot (tests.test_f1_payment_void.PaymentVoidRulesTest.test_full_void_audit_snapshot) ... ok
+test_http_void_role_and_reason (tests.test_f1_payment_void.PaymentVoidRulesTest.test_http_void_role_and_reason) ... ok
+test_migration (tests.test_f1_payment_void.PaymentVoidRulesTest.test_migration) ... ok
+test_multicurrency_reversal (tests.test_f1_payment_void.PaymentVoidRulesTest.test_multicurrency_reversal) ... ok
+test_non_admin_refused (tests.test_f1_payment_void.PaymentVoidRulesTest.test_non_admin_refused) ... ok
+test_old_file_upgraded (tests.test_f1_payment_void.PaymentVoidRulesTest.test_old_file_upgraded) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 3.276s
+
+OK
+
+@@RESULT@@{"run": 11, "passed": ["tests.test_f1_payment_void.PaymentVoidRulesTest.test_admin_void", "tests.test_f1_payment_void.PaymentVoidRulesTest.test_books_lock", "tests.test_f1_payment_void.PaymentVoidRulesTest.test_closed_year", "tests.test_f1_payment_void.PaymentVoidRulesTest.test_edit_reverses", "tests.test_f1_payment_void.PaymentVoidRulesTest.test_fingerprint_tuples", "tests.test_f1_payment_void.PaymentVoidRulesTest.test_full_void_audit_snapshot", "tests.test_f1_payment_void.PaymentVoidRulesTest.test_http_void_role_and_reason", "tests.test_f1_payment_void.PaymentVoidRulesTest.test_migration", "tests.test_f1_payment_void.PaymentVoidRulesTest.test_multicurrency_reversal", "tests.test_f1_payment_void.PaymentVoidRulesTest.test_non_admin_refused", "tests.test_f1_payment_void.PaymentVoidRulesTest.test_old_file_upgraded"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 3.28}

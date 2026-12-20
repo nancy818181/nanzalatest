@@ -1,0 +1,12 @@
+test_report_dates_accept_both_formats (tests.test_v2_9_63.DatesTest.test_report_dates_accept_both_formats) ... ok
+test_financial_reports_do_not_ask_vat_without_the_right (tests.test_v2_9_63.NoVatRightTest.test_financial_reports_do_not_ask_vat_without_the_right) ... ok
+test_kept_rates_give_the_same_answer_as_the_database (tests.test_v2_9_63.RatesTest.test_kept_rates_give_the_same_answer_as_the_database) ... ok
+test_database_is_still_one_class (tests.test_v2_9_63.SplitTest.test_database_is_still_one_class) ... ok
+test_editing_a_payment_still_uses_a_safe_copy (tests.test_v2_9_63.SplitTest.test_editing_a_payment_still_uses_a_safe_copy) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 2.224s
+
+OK
+
+@@RESULT@@{"run": 5, "passed": ["tests.test_v2_9_63.DatesTest.test_report_dates_accept_both_formats", "tests.test_v2_9_63.NoVatRightTest.test_financial_reports_do_not_ask_vat_without_the_right", "tests.test_v2_9_63.RatesTest.test_kept_rates_give_the_same_answer_as_the_database", "tests.test_v2_9_63.SplitTest.test_database_is_still_one_class", "tests.test_v2_9_63.SplitTest.test_editing_a_payment_still_uses_a_safe_copy"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 2.22}

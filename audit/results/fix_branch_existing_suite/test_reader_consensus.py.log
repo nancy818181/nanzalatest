@@ -1,0 +1,13 @@
+test_agreement_and_explicit_zero_still_require_review (tests.test_reader_consensus.ReaderConsensusTest.test_agreement_and_explicit_zero_still_require_review) ... ok
+test_boolean_and_nonfinite_values_are_not_agreements (tests.test_reader_consensus.ReaderConsensusTest.test_boolean_and_nonfinite_values_are_not_agreements) ... ok
+test_cancel_between_readers_does_not_start_the_second_model (tests.test_reader_consensus.ReaderConsensusTest.test_cancel_between_readers_does_not_start_the_second_model) ... ok
+test_disputed_and_single_reader_amounts_are_withheld (tests.test_reader_consensus.ReaderConsensusTest.test_disputed_and_single_reader_amounts_are_withheld) ... ok
+test_reordered_or_unmatched_items_are_not_positionally_combined (tests.test_reader_consensus.ReaderConsensusTest.test_reordered_or_unmatched_items_are_not_positionally_combined) ... ok
+test_the_two_readers_are_independent_and_their_conflict_reaches_the_result (tests.test_reader_consensus.ReaderConsensusTest.test_the_two_readers_are_independent_and_their_conflict_reaches_the_result) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.012s
+
+OK
+
+@@RESULT@@{"run": 6, "passed": ["tests.test_reader_consensus.ReaderConsensusTest.test_agreement_and_explicit_zero_still_require_review", "tests.test_reader_consensus.ReaderConsensusTest.test_boolean_and_nonfinite_values_are_not_agreements", "tests.test_reader_consensus.ReaderConsensusTest.test_cancel_between_readers_does_not_start_the_second_model", "tests.test_reader_consensus.ReaderConsensusTest.test_disputed_and_single_reader_amounts_are_withheld", "tests.test_reader_consensus.ReaderConsensusTest.test_reordered_or_unmatched_items_are_not_positionally_combined", "tests.test_reader_consensus.ReaderConsensusTest.test_the_two_readers_are_independent_and_their_conflict_reaches_the_result"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.01}

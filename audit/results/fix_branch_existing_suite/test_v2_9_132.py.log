@@ -1,0 +1,21 @@
+test_assets_invoice_without_class_2_account_is_refused (tests.test_v2_9_132.AssetsAccountTest.test_assets_invoice_without_class_2_account_is_refused) ... ok
+test_overdraft_is_net_cash (tests.test_v2_9_132.CashFlowOverdraftTest.test_overdraft_is_net_cash) ... ok
+test_reversal_frees_the_period_and_it_can_be_posted_again (tests.test_v2_9_132.DepreciationReversalTest.test_reversal_frees_the_period_and_it_can_be_posted_again) ... ok
+test_dispose_after_three_months (tests.test_v2_9_132.DisposalAndReconciliationTest.test_dispose_after_three_months) ... ok
+test_register_without_purchase_entry_is_a_difference (tests.test_v2_9_132.DisposalAndReconciliationTest.test_register_without_purchase_entry_is_a_difference) ... ok
+test_reversal_frees_the_period_and_it_can_be_posted_again (tests.test_v2_9_132.DisposalAndReconciliationTest.test_reversal_frees_the_period_and_it_can_be_posted_again) ... ok
+test_last_day_of_the_month_after_the_quarter_from_2026 (tests.test_v2_9_132.DueDateTest.test_last_day_of_the_month_after_the_quarter_from_2026) ... ok
+test_posted_invoice_with_a_wrong_total_is_refused (tests.test_v2_9_132.GuardsTest.test_posted_invoice_with_a_wrong_total_is_refused) ... ok
+test_ratio_is_between_0_and_1 (tests.test_v2_9_132.GuardsTest.test_ratio_is_between_0_and_1) ... ok
+test_depreciation_keeps_the_purchase_rate (tests.test_v2_9_132.HistoricalRateTest.test_depreciation_keeps_the_purchase_rate) ... ok
+test_reversal_frees_the_period_and_it_can_be_posted_again (tests.test_v2_9_132.HistoricalRateTest.test_reversal_frees_the_period_and_it_can_be_posted_again) ... ok
+test_trial_balance_layout (tests.test_v2_9_132.ReportLayoutTest.test_trial_balance_layout) ... ok
+test_q1_return_in_whole_pounds_and_agreed_with_the_books (tests.test_v2_9_132.VatQuarterEndToEndTest.test_q1_return_in_whole_pounds_and_agreed_with_the_books) ... ok
+test_q2_uses_the_credit_and_rounds_up (tests.test_v2_9_132.VatQuarterEndToEndTest.test_q2_uses_the_credit_and_rounds_up) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 3.751s
+
+OK
+
+@@RESULT@@{"run": 14, "passed": ["tests.test_v2_9_132.AssetsAccountTest.test_assets_invoice_without_class_2_account_is_refused", "tests.test_v2_9_132.CashFlowOverdraftTest.test_overdraft_is_net_cash", "tests.test_v2_9_132.DepreciationReversalTest.test_reversal_frees_the_period_and_it_can_be_posted_again", "tests.test_v2_9_132.DisposalAndReconciliationTest.test_dispose_after_three_months", "tests.test_v2_9_132.DisposalAndReconciliationTest.test_register_without_purchase_entry_is_a_difference", "tests.test_v2_9_132.DisposalAndReconciliationTest.test_reversal_frees_the_period_and_it_can_be_posted_again", "tests.test_v2_9_132.DueDateTest.test_last_day_of_the_month_after_the_quarter_from_2026", "tests.test_v2_9_132.GuardsTest.test_posted_invoice_with_a_wrong_total_is_refused", "tests.test_v2_9_132.GuardsTest.test_ratio_is_between_0_and_1", "tests.test_v2_9_132.HistoricalRateTest.test_depreciation_keeps_the_purchase_rate", "tests.test_v2_9_132.HistoricalRateTest.test_reversal_frees_the_period_and_it_can_be_posted_again", "tests.test_v2_9_132.ReportLayoutTest.test_trial_balance_layout", "tests.test_v2_9_132.VatQuarterEndToEndTest.test_q1_return_in_whole_pounds_and_agreed_with_the_books", "tests.test_v2_9_132.VatQuarterEndToEndTest.test_q2_uses_the_credit_and_rounds_up"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 3.75}

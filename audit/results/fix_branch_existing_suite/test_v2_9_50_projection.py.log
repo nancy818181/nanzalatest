@@ -1,0 +1,17 @@
+test_base_and_balances_from_a_company (tests.test_v2_9_50_projection.FromTheBooksTest.test_base_and_balances_from_a_company) ... ok
+test_chart_geometry (tests.test_v2_9_50_projection.ModelTest.test_chart_geometry) ... ok
+test_lines_and_growth_per_year (tests.test_v2_9_50_projection.ModelTest.test_lines_and_growth_per_year) ... ok
+test_monthly_budget_keeps_seasonality_and_totals (tests.test_v2_9_50_projection.ModelTest.test_monthly_budget_keeps_seasonality_and_totals) ... ok
+test_partial_year_is_annualised (tests.test_v2_9_50_projection.ModelTest.test_partial_year_is_annualised) ... ok
+test_reports_and_exports_with_3d_charts (tests.test_v2_9_50_projection.ModelTest.test_reports_and_exports_with_3d_charts) ... ok
+test_scenarios_move_revenue_by_the_spread (tests.test_v2_9_50_projection.ModelTest.test_scenarios_move_revenue_by_the_spread) ... ok
+test_projection_screen_end_to_end (tests.test_v2_9_50_projection.ScreenTest.test_projection_screen_end_to_end) ... ok
+test_tab_builds_and_draws (tests.test_v2_9_50_projection.ScreenTest.test_tab_builds_and_draws) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.848s
+
+OK
+
+Chart found at: /home/claude/nancy818181/nanza-fix/nanza/accounting/lebanese_accounts.py
+@@RESULT@@{"run": 9, "passed": ["tests.test_v2_9_50_projection.FromTheBooksTest.test_base_and_balances_from_a_company", "tests.test_v2_9_50_projection.ModelTest.test_chart_geometry", "tests.test_v2_9_50_projection.ModelTest.test_lines_and_growth_per_year", "tests.test_v2_9_50_projection.ModelTest.test_monthly_budget_keeps_seasonality_and_totals", "tests.test_v2_9_50_projection.ModelTest.test_partial_year_is_annualised", "tests.test_v2_9_50_projection.ModelTest.test_reports_and_exports_with_3d_charts", "tests.test_v2_9_50_projection.ModelTest.test_scenarios_move_revenue_by_the_spread", "tests.test_v2_9_50_projection.ScreenTest.test_projection_screen_end_to_end", "tests.test_v2_9_50_projection.ScreenTest.test_tab_builds_and_draws"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.85}

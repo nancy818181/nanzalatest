@@ -1,0 +1,13 @@
+test_automatic_number_uses_all_years (tests.test_company_account_sharing.CompanyAccountSharingTest.test_automatic_number_uses_all_years) ... ok
+test_create_shares_exact_names_and_parent_codes_and_keeps_other_company_isolated (tests.test_company_account_sharing.CompanyAccountSharingTest.test_create_shares_exact_names_and_parent_codes_and_keeps_other_company_isolated) ... ok
+test_existing_other_year_gives_year_and_does_not_create_a_duplicate (tests.test_company_account_sharing.CompanyAccountSharingTest.test_existing_other_year_gives_year_and_does_not_create_a_duplicate) ... ok
+test_failed_second_year_write_rolls_back_first_year_and_audit (tests.test_company_account_sharing.CompanyAccountSharingTest.test_failed_second_year_write_rolls_back_first_year_and_audit) ... ok
+test_http_creation_and_other_year_duplicate_note_respect_viewer_permission (tests.test_company_account_sharing.CompanyAccountSharingTest.test_http_creation_and_other_year_duplicate_note_respect_viewer_permission) ... ok
+test_new_year_creation_keeps_the_shared_account (tests.test_company_account_sharing.CompanyAccountSharingTest.test_new_year_creation_keeps_the_shared_account) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 6.272s
+
+OK
+
+@@RESULT@@{"run": 6, "passed": ["tests.test_company_account_sharing.CompanyAccountSharingTest.test_automatic_number_uses_all_years", "tests.test_company_account_sharing.CompanyAccountSharingTest.test_create_shares_exact_names_and_parent_codes_and_keeps_other_company_isolated", "tests.test_company_account_sharing.CompanyAccountSharingTest.test_existing_other_year_gives_year_and_does_not_create_a_duplicate", "tests.test_company_account_sharing.CompanyAccountSharingTest.test_failed_second_year_write_rolls_back_first_year_and_audit", "tests.test_company_account_sharing.CompanyAccountSharingTest.test_http_creation_and_other_year_duplicate_note_respect_viewer_permission", "tests.test_company_account_sharing.CompanyAccountSharingTest.test_new_year_creation_keeps_the_shared_account"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 6.27}

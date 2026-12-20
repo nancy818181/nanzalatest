@@ -1,0 +1,28 @@
+test_cross_reference_signed_components_are_subsets (tests.test_advanced_reporting.LayoutTests.test_cross_reference_signed_components_are_subsets) ... ok
+test_desktop_numeric_columns_follow_dynamic_layout (tests.test_advanced_reporting.LayoutTests.test_desktop_numeric_columns_follow_dynamic_layout) ... ok
+test_drag_order_preserved_and_input_unchanged (tests.test_advanced_reporting.LayoutTests.test_drag_order_preserved_and_input_unchanged) ... ok
+test_missing_equivalent_is_never_treated_as_zero (tests.test_advanced_reporting.LayoutTests.test_missing_equivalent_is_never_treated_as_zero) ... ok
+test_nonposted_analytic_rows_are_excluded (tests.test_advanced_reporting.LayoutTests.test_nonposted_analytic_rows_are_excluded) ... ok
+test_schema_rejects_sql_and_invalid_codes_or_currencies (tests.test_advanced_reporting.LayoutTests.test_schema_rejects_sql_and_invalid_codes_or_currencies) ... ok
+test_all_four_vat_categories_are_expanded (tests.test_advanced_reporting.LedgerReportingTests.test_all_four_vat_categories_are_expanded) ... ok
+test_balance_as_at_keeps_earlier_movements (tests.test_advanced_reporting.LedgerReportingTests.test_balance_as_at_keeps_earlier_movements) ... ok
+test_custom_balance_keeps_void_and_reversal_lines_equal_to_trial_balance (tests.test_advanced_reporting.LedgerReportingTests.test_custom_balance_keeps_void_and_reversal_lines_equal_to_trial_balance) ... ok
+test_custom_balance_reconciles_to_trial_balance_with_reversal_draft_and_books_lock (tests.test_advanced_reporting.LedgerReportingTests.test_custom_balance_reconciles_to_trial_balance_with_reversal_draft_and_books_lock) ... ok
+test_custom_ledger_account_filter_selects_exact_three_accounts (tests.test_advanced_reporting.LedgerReportingTests.test_custom_ledger_account_filter_selects_exact_three_accounts) ... ok
+test_legacy_codes_disclosed_without_renumbering (tests.test_advanced_reporting.LedgerReportingTests.test_legacy_codes_disclosed_without_renumbering) ... ok
+test_multi_currency_separation_and_conversion (tests.test_advanced_reporting.LedgerReportingTests.test_multi_currency_separation_and_conversion) ... ok
+test_multiple_dimensions_are_not_guessed (tests.test_advanced_reporting.LedgerReportingTests.test_multiple_dimensions_are_not_guessed) ... ok
+test_pnl_and_layout_read_only_native_totals (tests.test_advanced_reporting.LedgerReportingTests.test_pnl_and_layout_read_only_native_totals) ... ok
+test_rejected_and_draft_do_not_leak (tests.test_advanced_reporting.LedgerReportingTests.test_rejected_and_draft_do_not_leak) ... ok
+test_reporting_currency_columns_use_explicit_rates (tests.test_advanced_reporting.LedgerReportingTests.test_reporting_currency_columns_use_explicit_rates) ... ok
+test_template_api_dispatch_paging_and_export (tests.test_advanced_reporting.LedgerReportingTests.test_template_api_dispatch_paging_and_export) ... ok
+test_unknown_account_and_bad_currency_rejected (tests.test_advanced_reporting.LedgerReportingTests.test_unknown_account_and_bad_currency_rejected) ... ok
+test_vat_reclass_inherits_document_dimensions_without_double_count (tests.test_advanced_reporting.LedgerReportingTests.test_vat_reclass_inherits_document_dimensions_without_double_count) ... ok
+test_vat_reversal_removes_identified_component (tests.test_advanced_reporting.LedgerReportingTests.test_vat_reversal_removes_identified_component) ... ok
+
+----------------------------------------------------------------------
+Ran 21 tests in 3.693s
+
+OK
+
+@@RESULT@@{"run": 21, "passed": ["tests.test_advanced_reporting.LayoutTests.test_cross_reference_signed_components_are_subsets", "tests.test_advanced_reporting.LayoutTests.test_desktop_numeric_columns_follow_dynamic_layout", "tests.test_advanced_reporting.LayoutTests.test_drag_order_preserved_and_input_unchanged", "tests.test_advanced_reporting.LayoutTests.test_missing_equivalent_is_never_treated_as_zero", "tests.test_advanced_reporting.LayoutTests.test_nonposted_analytic_rows_are_excluded", "tests.test_advanced_reporting.LayoutTests.test_schema_rejects_sql_and_invalid_codes_or_currencies", "tests.test_advanced_reporting.LedgerReportingTests.test_all_four_vat_categories_are_expanded", "tests.test_advanced_reporting.LedgerReportingTests.test_balance_as_at_keeps_earlier_movements", "tests.test_advanced_reporting.LedgerReportingTests.test_custom_balance_keeps_void_and_reversal_lines_equal_to_trial_balance", "tests.test_advanced_reporting.LedgerReportingTests.test_custom_balance_reconciles_to_trial_balance_with_reversal_draft_and_books_lock", "tests.test_advanced_reporting.LedgerReportingTests.test_custom_ledger_account_filter_selects_exact_three_accounts", "tests.test_advanced_reporting.LedgerReportingTests.test_legacy_codes_disclosed_without_renumbering", "tests.test_advanced_reporting.LedgerReportingTests.test_multi_currency_separation_and_conversion", "tests.test_advanced_reporting.LedgerReportingTests.test_multiple_dimensions_are_not_guessed", "tests.test_advanced_reporting.LedgerReportingTests.test_pnl_and_layout_read_only_native_totals", "tests.test_advanced_reporting.LedgerReportingTests.test_rejected_and_draft_do_not_leak", "tests.test_advanced_reporting.LedgerReportingTests.test_reporting_currency_columns_use_explicit_rates", "tests.test_advanced_reporting.LedgerReportingTests.test_template_api_dispatch_paging_and_export", "tests.test_advanced_reporting.LedgerReportingTests.test_unknown_account_and_bad_currency_rejected", "tests.test_advanced_reporting.LedgerReportingTests.test_vat_reclass_inherits_document_dimensions_without_double_count", "tests.test_advanced_reporting.LedgerReportingTests.test_vat_reversal_removes_identified_component"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 3.69}

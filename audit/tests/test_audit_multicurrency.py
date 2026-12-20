@@ -88,7 +88,8 @@ class AuditMultiCurrency(SyntheticCompanyTest):
                              "currency": "LBP", "amount": "8950000", "allocations": [{"invoice_id": inv, "amount": "8950000"}]}, self.uid)
         tb = self.db.trial_balance()
         ar = [r for r in tb if r["code"].startswith("411")]
-        self.assertEqual(sum((D(r["balance"]) for r in ar), ZERO), ZERO)
+        # native balances are compared per currency (never added across currencies)
+        self.assertEqual(sum((D(r["balance"]) for r in ar if r["currency"] == "LBP"), ZERO), ZERO)
         self.assertEqual(sum((D(r["usd_balance"]) for r in ar), ZERO), ZERO)
         loss = sum((D(r["usd_balance"]) for r in tb if r["code"] == "675100000"), ZERO)
         expected = Decimal("100.00") - (Decimal("8950000") / Decimal("90000")).quantize(CENT, rounding=ROUND_HALF_UP)

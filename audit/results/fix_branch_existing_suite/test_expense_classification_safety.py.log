@@ -1,0 +1,16 @@
+test_accepted_suggestion_updates_the_no_vat_account_used_by_the_amount (tests.test_expense_classification_safety.ExpenseClassificationSafetyTest.test_accepted_suggestion_updates_the_no_vat_account_used_by_the_amount) ... ok
+test_clear_arabic_expenses_have_visible_evidence (tests.test_expense_classification_safety.ExpenseClassificationSafetyTest.test_clear_arabic_expenses_have_visible_evidence) ... ok
+test_conflicting_supplier_memory_does_not_replace_form_values (tests.test_expense_classification_safety.ExpenseClassificationSafetyTest.test_conflicting_supplier_memory_does_not_replace_form_values) ... ok
+test_equal_evidence_requires_manual_choice (tests.test_expense_classification_safety.ExpenseClassificationSafetyTest.test_equal_evidence_requires_manual_choice) ... ok
+test_keyword_conflict_does_not_fall_back_to_chart_name_guess (tests.test_expense_classification_safety.ExpenseClassificationSafetyTest.test_keyword_conflict_does_not_fall_back_to_chart_name_guess) ... ok
+test_matching_expense_parent_and_subaccount_keep_the_saved_rule (tests.test_expense_classification_safety.ExpenseClassificationSafetyTest.test_matching_expense_parent_and_subaccount_keep_the_saved_rule) ... ok
+test_repeated_headers_do_not_outvote_another_expense (tests.test_expense_classification_safety.ExpenseClassificationSafetyTest.test_repeated_headers_do_not_outvote_another_expense) ... ok
+test_supplier_memory_does_not_override_a_different_current_expense (tests.test_expense_classification_safety.ExpenseClassificationSafetyTest.test_supplier_memory_does_not_override_a_different_current_expense) ... ok
+test_unknown_text_stays_unknown (tests.test_expense_classification_safety.ExpenseClassificationSafetyTest.test_unknown_text_stays_unknown) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.039s
+
+OK
+
+@@RESULT@@{"run": 9, "passed": ["tests.test_expense_classification_safety.ExpenseClassificationSafetyTest.test_accepted_suggestion_updates_the_no_vat_account_used_by_the_amount", "tests.test_expense_classification_safety.ExpenseClassificationSafetyTest.test_clear_arabic_expenses_have_visible_evidence", "tests.test_expense_classification_safety.ExpenseClassificationSafetyTest.test_conflicting_supplier_memory_does_not_replace_form_values", "tests.test_expense_classification_safety.ExpenseClassificationSafetyTest.test_equal_evidence_requires_manual_choice", "tests.test_expense_classification_safety.ExpenseClassificationSafetyTest.test_keyword_conflict_does_not_fall_back_to_chart_name_guess", "tests.test_expense_classification_safety.ExpenseClassificationSafetyTest.test_matching_expense_parent_and_subaccount_keep_the_saved_rule", "tests.test_expense_classification_safety.ExpenseClassificationSafetyTest.test_repeated_headers_do_not_outvote_another_expense", "tests.test_expense_classification_safety.ExpenseClassificationSafetyTest.test_supplier_memory_does_not_override_a_different_current_expense", "tests.test_expense_classification_safety.ExpenseClassificationSafetyTest.test_unknown_text_stays_unknown"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.04}

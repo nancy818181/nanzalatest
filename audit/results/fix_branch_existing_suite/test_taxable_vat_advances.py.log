@@ -1,0 +1,20 @@
+test_admin_void_reverses_recognition_and_application_without_erasing_history (tests.test_taxable_vat_advances.TaxableAdvanceTest.test_admin_void_reverses_recognition_and_application_without_erasing_history) ... ok
+test_advance_rounded_to_zero_is_rejected_without_partial_records (tests.test_taxable_vat_advances.TaxableAdvanceTest.test_advance_rounded_to_zero_is_rejected_without_partial_records) ... ok
+test_approval_cannot_bypass_a_saved_vat_quarter (tests.test_taxable_vat_advances.TaxableAdvanceTest.test_approval_cannot_bypass_a_saved_vat_quarter) ... ok
+test_box_110_separates_base_from_tax_and_final_box_100_is_net (tests.test_taxable_vat_advances.TaxableAdvanceTest.test_box_110_separates_base_from_tax_and_final_box_100_is_net) ... ok
+test_draft_is_excluded_and_failed_vat_lock_application_is_atomic (tests.test_taxable_vat_advances.TaxableAdvanceTest.test_draft_is_excluded_and_failed_vat_lock_application_is_atomic) ... ok
+test_edit_allocation_keeps_receipt_identity_and_rejects_financial_rewrite (tests.test_taxable_vat_advances.TaxableAdvanceTest.test_edit_allocation_keeps_receipt_identity_and_rejects_financial_rewrite) ... ok
+test_full_application_and_repeat_have_owner_quarter_totals (tests.test_taxable_vat_advances.TaxableAdvanceTest.test_full_application_and_repeat_have_owner_quarter_totals) ... ok
+test_historical_aging_and_vat_ledger_match_after_application (tests.test_taxable_vat_advances.TaxableAdvanceTest.test_historical_aging_and_vat_ledger_match_after_application) ... ok
+test_ordinary_receipt_is_not_reinterpreted (tests.test_taxable_vat_advances.TaxableAdvanceTest.test_ordinary_receipt_is_not_reinterpreted) ... ok
+test_overallocation_rolls_back_all_changes_after_reopen (tests.test_taxable_vat_advances.TaxableAdvanceTest.test_overallocation_rolls_back_all_changes_after_reopen) ... ok
+test_partial_then_remaining_and_undo_preserve_traceable_entries (tests.test_taxable_vat_advances.TaxableAdvanceTest.test_partial_then_remaining_and_undo_preserve_traceable_entries) ... ok
+test_party_vat_configuration_is_preserved (tests.test_taxable_vat_advances.TaxableAdvanceTest.test_party_vat_configuration_is_preserved) ... ok
+test_refunded_advance_credit_is_not_lost_in_next_year_preview (tests.test_taxable_vat_advances.TaxableAdvanceTest.test_refunded_advance_credit_is_not_lost_in_next_year_preview) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 3.330s
+
+OK
+
+@@RESULT@@{"run": 13, "passed": ["tests.test_taxable_vat_advances.TaxableAdvanceTest.test_admin_void_reverses_recognition_and_application_without_erasing_history", "tests.test_taxable_vat_advances.TaxableAdvanceTest.test_advance_rounded_to_zero_is_rejected_without_partial_records", "tests.test_taxable_vat_advances.TaxableAdvanceTest.test_approval_cannot_bypass_a_saved_vat_quarter", "tests.test_taxable_vat_advances.TaxableAdvanceTest.test_box_110_separates_base_from_tax_and_final_box_100_is_net", "tests.test_taxable_vat_advances.TaxableAdvanceTest.test_draft_is_excluded_and_failed_vat_lock_application_is_atomic", "tests.test_taxable_vat_advances.TaxableAdvanceTest.test_edit_allocation_keeps_receipt_identity_and_rejects_financial_rewrite", "tests.test_taxable_vat_advances.TaxableAdvanceTest.test_full_application_and_repeat_have_owner_quarter_totals", "tests.test_taxable_vat_advances.TaxableAdvanceTest.test_historical_aging_and_vat_ledger_match_after_application", "tests.test_taxable_vat_advances.TaxableAdvanceTest.test_ordinary_receipt_is_not_reinterpreted", "tests.test_taxable_vat_advances.TaxableAdvanceTest.test_overallocation_rolls_back_all_changes_after_reopen", "tests.test_taxable_vat_advances.TaxableAdvanceTest.test_partial_then_remaining_and_undo_preserve_traceable_entries", "tests.test_taxable_vat_advances.TaxableAdvanceTest.test_party_vat_configuration_is_preserved", "tests.test_taxable_vat_advances.TaxableAdvanceTest.test_refunded_advance_credit_is_not_lost_in_next_year_preview"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 3.33}

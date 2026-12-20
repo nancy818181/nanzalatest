@@ -1,0 +1,15 @@
+test_date_ambiguity_does_not_depend_on_the_model_admitting_uncertainty (tests.test_invoice_evidence.InvoiceEvidenceTest.test_date_ambiguity_does_not_depend_on_the_model_admitting_uncertainty) ... ok
+test_item_evidence_never_becomes_an_accounting_line_without_review (tests.test_invoice_evidence.InvoiceEvidenceTest.test_item_evidence_never_becomes_an_accounting_line_without_review) ... ok
+test_partial_rows_never_masquerade_as_complete_item_extraction (tests.test_invoice_evidence.InvoiceEvidenceTest.test_partial_rows_never_masquerade_as_complete_item_extraction) ... ok
+test_schema_marker_tracks_salary_payment_migrations (tests.test_invoice_evidence.InvoiceEvidenceTest.test_schema_marker_tracks_salary_payment_migrations) ... ok
+test_secondary_reader_warning_is_not_lost (tests.test_invoice_evidence.InvoiceEvidenceTest.test_secondary_reader_warning_is_not_lost) ... ok
+test_uncertain_header_values_never_enter_consensus_even_if_both_readers_agree (tests.test_invoice_evidence.InvoiceEvidenceTest.test_uncertain_header_values_never_enter_consensus_even_if_both_readers_agree) ... ok
+test_uncertain_item_amount_is_not_used_for_arithmetic (tests.test_invoice_evidence.InvoiceEvidenceTest.test_uncertain_item_amount_is_not_used_for_arithmetic) ... ok
+test_wrong_line_arithmetic_is_flagged_without_repairing_written_numbers (tests.test_invoice_evidence.InvoiceEvidenceTest.test_wrong_line_arithmetic_is_flagged_without_repairing_written_numbers) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.027s
+
+OK
+
+@@RESULT@@{"run": 8, "passed": ["tests.test_invoice_evidence.InvoiceEvidenceTest.test_date_ambiguity_does_not_depend_on_the_model_admitting_uncertainty", "tests.test_invoice_evidence.InvoiceEvidenceTest.test_item_evidence_never_becomes_an_accounting_line_without_review", "tests.test_invoice_evidence.InvoiceEvidenceTest.test_partial_rows_never_masquerade_as_complete_item_extraction", "tests.test_invoice_evidence.InvoiceEvidenceTest.test_schema_marker_tracks_salary_payment_migrations", "tests.test_invoice_evidence.InvoiceEvidenceTest.test_secondary_reader_warning_is_not_lost", "tests.test_invoice_evidence.InvoiceEvidenceTest.test_uncertain_header_values_never_enter_consensus_even_if_both_readers_agree", "tests.test_invoice_evidence.InvoiceEvidenceTest.test_uncertain_item_amount_is_not_used_for_arithmetic", "tests.test_invoice_evidence.InvoiceEvidenceTest.test_wrong_line_arithmetic_is_flagged_without_repairing_written_numbers"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.03}

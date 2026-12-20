@@ -1,0 +1,9 @@
+test_layouts (tests.test_pdf_formats.PdfFormatsTest.test_layouts) ... ok
+test_normalization (tests.test_pdf_formats.PdfFormatsTest.test_normalization) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.250s
+
+OK
+
+@@RESULT@@{"run": 2, "passed": ["tests.test_pdf_formats.PdfFormatsTest.test_layouts", "tests.test_pdf_formats.PdfFormatsTest.test_normalization"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.25}

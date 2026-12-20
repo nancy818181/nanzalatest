@@ -166,14 +166,34 @@ class AuditNonDeductibleVat(SyntheticCompanyTest):
         self.assertEqual(self.raw_balance("44210"), ZERO, "utilities VAT sits in deductible VAT 44210 until the settlement")
         self.assertEqual(self.raw_balance("601100000"), Decimal("111.00"))
 
-    def test_15_utilities_settlement_moves_vat_to_the_expense_side(self):
+    def test_15_utilities_settlement_does_not_book_the_vat_twice(self):
+        """Approved policy (F-07): utilities VAT is in the expense when posted, so the quarter settlement adds no 6459 line
+        for it, the VAT ledger agrees with the return, and the payable is unaffected by the utilities purchase."""
+        self.sale("S-1", "15-02-2026", "Audit VAT Customer", [{"description": "x", "quantity": "1", "unit_price": "1000", "vat_rate": "11"}])
         self.purchase("EDL-3", "20-02-2026", "EDL", [{"description": "electricity", "quantity": "1", "unit_price": "100", "vat_rate": "11"}],
                       vat_use="utilities")
-        plan = vat_return.settlement_lines(self.db, vat_return.build_vat_return(self.db, 2026, 1))
-        expense_lines = [l for l in plan["lines"] if l["account_code"].startswith("6") and l["side"] == "D"]
-        self.assertEqual(sum((D(l["amount"]) for l in expense_lines), ZERO), Decimal("11.00") * RATE)
-        self.assertEqual({l["account_code"] for l in expense_lines}, {"6459"},
-                         "documents where the settlement books utilities VAT")
+        result = vat_return.build_vat_return(self.db, 2026, 1)
+        plan = vat_return.settlement_lines(self.db, result)
+        expense_lines = [l for l in plan["lines"] if l["account_code"].startswith("6") and "utilities" in l["description"]]
+        self.assertEqual(expense_lines, [])
+        self.assertTrue(vat_return.ledger_check(self.db, result)["agreed"])
+        self.assertEqual(plan["payable"], result["payable_lbp"])
+        self.assertEqual(result["payable_lbp"], Decimal("9850000"))      # 110.00 x 89,500 = 9,845,000 rounded up to 10,000
+
+    def test_15b_utilities_return_and_change_of_use_keep_cost_and_vat_consistent(self):
+        inv = self.purchase("EDL-4", "20-02-2026", "EDL", [{"description": "electricity", "quantity": "4", "unit_price": "25", "vat_rate": "11"}],
+                            vat_use="utilities", expense_account="601100000")
+        with self.db.connect() as c:
+            item_id = c.execute("SELECT id FROM invoice_items WHERE invoice_id=?", (inv,)).fetchone()[0]
+        self.db.create_invoice_return(inv, [{"invoice_item_id": item_id, "item_id": item_id, "quantity": "1"}], "25-02-2026", self.uid, "audit-edl-ret")
+        # 3 of 4 kept: cost 75.00 + VAT 8.25 ; no utilities VAT left in deductible VAT
+        self.assertEqual(self.raw_balance("44210"), ZERO)
+        self.assertEqual(self.raw_balance("601100000"), Decimal("83.25"))
+        self.db.set_vat_classification("invoice", inv, use="taxable", user_id=self.uid)
+        # the original becomes deductible again: its 11.00 returns to 44210; the return is still a utilities document, so its
+        # 2.75 VAT credit and the reversal of its reclassification cancel out in 44210
+        self.assertEqual(self.raw_balance("44210"), Decimal("11.00"))
+        self.assert_every_entry_balances()
 
     def test_16_taxable_advance_splits_vat_out_of_the_receipt(self):
         party = self.db.save_party({"name": "Audit Advance Customer", "kind": "customer", "currency": "USD"}, self.uid)["id"]
