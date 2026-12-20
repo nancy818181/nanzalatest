@@ -84,11 +84,13 @@ class ReportsStore:
         for row in self._converted_lines(currency, from_date, to_date, without_opening=True):
             digits = "".join(ch for ch in str(row["code"]) if ch.isdigit())
             if not digits.startswith(("51", "53")) or row.get("source_type") == "opening": continue
-            value = float(row["signed"].get(currency) or 0); category = categories.get(row.get("source_type"), "Other Cash Movement")
-            item = grouped.setdefault(category, {"currency": currency, "category": category, "inflow": 0.0, "outflow": 0.0, "net": 0.0})
+            value = Decimal(str(row["signed"].get(currency) or 0)); category = categories.get(row.get("source_type"), "Other Cash Movement")  # Audit F-12
+            item = grouped.setdefault(category, {"currency": currency, "category": category, "inflow": Decimal("0"), "outflow": Decimal("0"), "net": Decimal("0")})
             if value > 0: item["inflow"] += value
             else: item["outflow"] -= value
             item["net"] = item["inflow"] - item["outflow"]
+        for item in grouped.values():
+            for field in ("inflow", "outflow", "net"): item[field] = _report_number(item[field])
         return sorted(grouped.values(), key=lambda r: r["category"])
 
     def cash_flow_monthly(self, from_date=None, to_date=None, currency=None, convert=False):
@@ -141,11 +143,14 @@ class ReportsStore:
         totals = {}
         for row in self._converted_lines(currency, None, to_date):
             if row["account_type"] not in ("asset", "liability", "equity"): continue
-            value = float(row["signed"].get(currency) or 0)
-            item = totals.setdefault(row["code"], {"currency": currency, "code": row["code"], "name_en": row["name_en"], "type": row["account_type"], "debit": 0.0, "credit": 0.0, "balance": 0.0})
+            value = Decimal(str(row["signed"].get(currency) or 0))  # Audit F-12: exact Decimals, numbers once at the end
+            item = totals.setdefault(row["code"], {"currency": currency, "code": row["code"], "name_en": row["name_en"], "type": row["account_type"],
+                                                   "debit": Decimal("0"), "credit": Decimal("0"), "balance": Decimal("0")})
             if value >= 0: item["debit"] += value
             else: item["credit"] -= value
             item["balance"] += value
+        for item in totals.values():
+            for field in ("debit", "credit", "balance"): item[field] = _report_number(item[field])
         return _present_class4_by_sign(sorted(totals.values(), key=lambda r: r["code"]))
 
     def profit_and_loss(self, from_date=None, to_date=None, currency=None, department_id=None, project_id=None):

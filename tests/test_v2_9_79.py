@@ -170,7 +170,8 @@ class VatCheckAndSettlementTest(unittest.TestCase):
         vat_return.save_return(self.db, 2026, 1, 1)
         posted = vat_return.post_settlement(self.db, 2026, 1, 1)
         lines = sorted((l["account_code"], l["side"], l["amount"]) for l in posted["lines"])
-        self.assertEqual(lines, sorted([("4425", "C", "1039500"), ("4427", "D", "1094500"), ("44210", "C", "55000")]))
+        # Audit F-06 (owner approved 18-12-2026): 4425 = the payable filed (rounded up to LBP 10,000), the 500 rounding to 6459
+        self.assertEqual(lines, sorted([("4425", "C", "1040000"), ("4427", "D", "1094500"), ("44210", "C", "55000"), ("6459", "D", "500")]))
         self.assertEqual(posted["return_payable"], Decimal("1040000"))  # the return rounds up to LBP 10,000
         vat_return.post_settlement(self.db, 2026, 1, 1)  # posting again replaces the voucher
         entries = {r["entry_number"] for r in self.db.journal() if (r["description"] or "").startswith(vat_return.SETTLEMENT_PREFIX)}

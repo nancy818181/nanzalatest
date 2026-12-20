@@ -63,6 +63,8 @@ class Database(InvoicesStore, JournalStore, DocumentsStore, PaymentsStore, Rates
         connection.row_factory = sqlite3.Row
         register_money_functions(connection)  # 2.9.97: DSUM(x) adds money exactly
         import audit_chain; audit_chain.register(connection)  # 2.9.97: fingerprints of the audit trail
+        # Audit F-01: only the program's own connections may change posted system entries (see _install_accounting_controls)
+        connection.create_function("nanza_ledger_writer", 0, lambda: 1, deterministic=True)
         connection.execute("PRAGMA busy_timeout=30000")
         connection.execute("PRAGMA foreign_keys=ON")
         # Performance PRAGMAs: WAL keeps reads fast while writing, NORMAL
@@ -159,7 +161,8 @@ class Database(InvoicesStore, JournalStore, DocumentsStore, PaymentsStore, Rates
         connection.execute(f"RELEASE {name}")
 
     # ------------------------------------------------------------ every journal entry must balance (2.9.43)
-    BALANCE_TOLERANCE = Decimal("0.01")
+    # Audit F-04: debits must equal credits exactly; a 0.01 tolerance let an entry out by one cent be saved.
+    BALANCE_TOLERANCE = Decimal("0")
     _balance_check_paused = False  # only while initialize() repairs entries written by older versions
 
     @staticmethod
@@ -185,8 +188,10 @@ class Database(InvoicesStore, JournalStore, DocumentsStore, PaymentsStore, Rates
         import or upgrade path wrote it. Otherwise nothing of the change is saved."""
         if not connection.execute("SELECT 1 FROM sqlite_temp_master WHERE type='table' AND name='saber_touched_entries'").fetchone():
             return
+        # Audit F-09: CROSS JOIN fixes the join order (touched entries first, then their lines by index). With a plain JOIN
+        # SQLite scanned every journal line at each commit, so saving slowed down as the books grew.
         rows = connection.execute("""SELECT e.id, e.entry_number, l.debit, l.credit FROM temp.saber_touched_entries t
-            JOIN main.journal_entries e ON e.id=t.entry_id JOIN main.journal_lines l ON l.entry_id=e.id""").fetchall()
+            CROSS JOIN main.journal_entries e CROSS JOIN main.journal_lines l WHERE e.id=t.entry_id AND l.entry_id=e.id""").fetchall()
         connection.execute("DELETE FROM temp.saber_touched_entries")
         if self._balance_check_paused or not rows: return
         totals = {}
@@ -195,7 +200,7 @@ class Database(InvoicesStore, JournalStore, DocumentsStore, PaymentsStore, Rates
             try: entry[1] += Decimal(str(row[2] or 0)); entry[2] += Decimal(str(row[3] or 0))
             except (InvalidOperation, ValueError): raise ValueError(f"Journal entry {row[1]} has an amount that is not a number")
         for number, debit, credit in totals.values():
-            if abs(debit - credit) > self.BALANCE_TOLERANCE:
+            if abs(debit - credit) > self.BALANCE_TOLERANCE:  # exact (F-04)
                 logging.getLogger("saber.database").warning("Unbalanced entry %s refused: debit %s, credit %s", number, debit, credit)
                 raise ValueError(f"Journal entry {number} is not balanced: total Debit {debit:,.2f}, total Credit {credit:,.2f}, "
                                  f"difference {abs(debit - credit):,.2f}. Nothing was saved.")
@@ -687,6 +692,38 @@ class Database(InvoicesStore, JournalStore, DocumentsStore, PaymentsStore, Rates
             WHEN EXISTS(SELECT 1 FROM journal_entries e WHERE e.id=OLD.entry_id
                         AND e.source_type='journal_voucher' AND e.source_id IS NULL AND e.posting_status='posted')
             BEGIN SELECT RAISE(ABORT,'POSTED JOURNAL ENTRIES ARE IMMUTABLE; create a reversal'); END;
+
+            -- Audit F-01 (owner approved 18-12-2026): posted entries of EVERY source (invoices, receipts / payments, payroll, VAT
+            -- reclassifications, exchange differences ...) are protected against changes made outside the program (a SQLite
+            -- tool or script on the company file). The program's own connections register nanza_ledger_writer(); its changes
+            -- keep going through the program's rules (administrator, reason, reversal, audit trail). Manual vouchers keep the
+            -- stricter triggers above, which refuse every change.
+            DROP TRIGGER IF EXISTS posted_system_entry_update;
+            CREATE TRIGGER posted_system_entry_update BEFORE UPDATE ON journal_entries
+            WHEN OLD.posting_status='posted' AND NOT (OLD.source_type='journal_voucher' AND OLD.source_id IS NULL)
+              AND nanza_ledger_writer() IS NOT 1
+            BEGIN SELECT RAISE(ABORT,'POSTED JOURNAL ENTRIES ARE IMMUTABLE outside the program'); END;
+            DROP TRIGGER IF EXISTS posted_system_entry_delete;
+            CREATE TRIGGER posted_system_entry_delete BEFORE DELETE ON journal_entries
+            WHEN OLD.posting_status='posted' AND NOT (OLD.source_type='journal_voucher' AND OLD.source_id IS NULL)
+              AND nanza_ledger_writer() IS NOT 1
+            BEGIN SELECT RAISE(ABORT,'POSTED JOURNAL ENTRIES ARE IMMUTABLE outside the program'); END;
+            DROP TRIGGER IF EXISTS posted_system_line_insert;
+            CREATE TRIGGER posted_system_line_insert BEFORE INSERT ON journal_lines
+            WHEN EXISTS(SELECT 1 FROM journal_entries e WHERE e.id=NEW.entry_id AND e.posting_status='posted')
+              AND nanza_ledger_writer() IS NOT 1
+            BEGIN SELECT RAISE(ABORT,'POSTED JOURNAL ENTRIES ARE IMMUTABLE outside the program'); END;
+            DROP TRIGGER IF EXISTS posted_system_line_update;
+            CREATE TRIGGER posted_system_line_update BEFORE UPDATE ON journal_lines
+            WHEN (EXISTS(SELECT 1 FROM journal_entries e WHERE e.id=OLD.entry_id AND e.posting_status='posted')
+               OR EXISTS(SELECT 1 FROM journal_entries e WHERE e.id=NEW.entry_id AND e.posting_status='posted'))
+              AND nanza_ledger_writer() IS NOT 1
+            BEGIN SELECT RAISE(ABORT,'POSTED JOURNAL ENTRIES ARE IMMUTABLE outside the program'); END;
+            DROP TRIGGER IF EXISTS posted_system_line_delete;
+            CREATE TRIGGER posted_system_line_delete BEFORE DELETE ON journal_lines
+            WHEN EXISTS(SELECT 1 FROM journal_entries e WHERE e.id=OLD.entry_id AND e.posting_status='posted')
+              AND nanza_ledger_writer() IS NOT 1
+            BEGIN SELECT RAISE(ABORT,'POSTED JOURNAL ENTRIES ARE IMMUTABLE outside the program'); END;
 
             DROP TRIGGER IF EXISTS closed_year_entry_insert;
             CREATE TRIGGER closed_year_entry_insert BEFORE INSERT ON journal_entries

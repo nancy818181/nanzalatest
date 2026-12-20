@@ -1002,7 +1002,10 @@ class ApiHandler(BaseHTTPRequestHandler):
         try:
             import approvals
             return kind in approvals.types_on(self.db)  # 2.9.100: chosen per company and per kind of document
-        except Exception: return False
+        except Exception:
+            # Audit F-08: fail closed - when the setting cannot be read, the document waits for approval instead of posting
+            log.warning("Approval setting not readable - %s held for approval", kind, exc_info=True)
+            return True
 
     def _hold_for_approval(self, user, kind, result):
         """2.9.100: a voucher / payment / expense of a kind that needs approval, saved by a user without 'Can approve', waits."""

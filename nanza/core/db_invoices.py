@@ -220,6 +220,7 @@ class InvoicesStore(InvoiceReturnsStore, InvoiceAttachmentsStore, InvoiceNumbers
             db.execute("INSERT INTO audit_log(user_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?)", (user_id, "import", "invoice",
                     invoice_id, json.dumps({"source_file": item.get("source_file"), "source_row": item.get("source_row")}), utcnow()))
             self._post_invoice_payment(db, invoice_id, user_id, item.get("cash_account"))
+            self.sync_utilities_vat_cost("invoice", invoice_id, user_id)  # Audit F-07
             return invoice_id
 
     # 2.9.47: an invoice paid on the spot (Cash, Bank Transfer, Cheque, Card ...) gets its settlement entry:
@@ -343,6 +344,18 @@ class InvoicesStore(InvoiceReturnsStore, InvoiceAttachmentsStore, InvoiceNumbers
             if line_expense_account and deductible:
                 expense_splits[line_expense_account]=expense_splits.get(line_expense_account,Decimal("0"))+deductible
         invoice = dict(item)
+        # Audit F-05: a credit note is booked as a credit note whatever client sends it. Without side fields it used to be
+        # booked like an invoice (GL up, while the VAT return, ageing and statements count it as a reduction).
+        if str(invoice.get("doc_subtype") or "").strip().lower() == "credit_note":
+            sales = self._entry_type(invoice) == "sales"
+            wanted = ({"supplier_side": "C", "vat_side": "D", "expense_side": "D", "expense_no_vat_side": "D"} if sales else
+                      {"supplier_side": "D", "vat_side": "C", "expense_side": "C", "expense_no_vat_side": "C"})
+            for key, side in wanted.items():
+                given = str(invoice.get(key) or "").strip().upper()[:1]
+                if not given: invoice[key] = side
+                elif key == "supplier_side" and given != side:
+                    raise ValueError("A credit note must reduce the " + ("customer" if sales else "supplier")
+                                     + f" balance: the {'customer' if sales else 'supplier'} account side must be {side}")
         if self._entry_type(invoice)=="sales" and not str(invoice.get("expense_account") or "").strip() and any(line[9] for line in normalized):
             invoice["expense_account"]=self.default_account("sales_goods")  # 2.9.77: items from stock -> sales of goods (2.9.81: Accounting Settings)
         if not str(invoice.get("invoice_number") or "").strip():
@@ -405,6 +418,43 @@ class InvoicesStore(InvoiceReturnsStore, InvoiceAttachmentsStore, InvoiceNumbers
         if self._entry_type(invoice) != "sales" and invoice.get("vat_use") == "exempt" and vat_total and not invoice.get("skip_vat_reclass"):
             self.set_vat_recoverable("invoice", invoice_id, False, user_id)
         return invoice_id
+
+    def _void_replaced_invoice(self, db, invoice_id, new_id, user_id):
+        """Audit F-02 (owner approved 18-12-2026): a posted invoice that is edited keeps its original posting. Each of its posted
+        entries (invoice, paid-on-the-spot settlement, non-deductible VAT reclass) gets an opposite entry on the same date,
+        linked with reversal_of; the original invoice stays, marked void and pointing to its replacement; its payment
+        allocations move to the replacement. Before, the original invoice and its journal entry were physically deleted."""
+        number_of_vat = f"VATND-INV-{invoice_id}"
+        entries = [dict(row) for row in db.execute("""SELECT * FROM journal_entries WHERE posting_status='posted' AND
+            ((source_id=? AND source_type IN ('invoice','invoice_payment')) OR (source_type='vat_reclass' AND entry_number=?)) ORDER BY id""",
+            (invoice_id, number_of_vat))]
+        line_columns = [row["name"] for row in db.execute("PRAGMA table_info(journal_lines)") if row["name"] not in ("id", "entry_id")]
+        entry_columns = [row["name"] for row in db.execute("PRAGMA table_info(journal_entries)") if row["name"] != "id"]
+        reversals = []
+        for entry in entries:
+            number = f"EDIT-INV-{invoice_id}-{entry['id']}"
+            if db.execute("SELECT 1 FROM journal_entries WHERE entry_number=?", (number,)).fetchone():
+                raise ValueError(f"Edit reversal {number} already exists")
+            reversal = dict(entry)
+            reversal.update(entry_number=number, description=f"Edit of {entry.get('entry_number')}: replaced by invoice #{new_id}",
+                            source_type="invoice_void", source_id=invoice_id, reversal_of=entry["id"], posting_status="posted",
+                            posted_at=utcnow(), posted_by=user_id, rejection_reason=None, created_by=user_id, created_at=utcnow())
+            db.execute(f"INSERT INTO journal_entries({','.join(entry_columns)}) VALUES({','.join('?' for _ in entry_columns)})",
+                       [reversal.get(name) for name in entry_columns])
+            reversal_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+            for line in [dict(r) for r in db.execute("SELECT * FROM journal_lines WHERE entry_id=? ORDER BY id", (entry["id"],))]:
+                values = {name: line.get(name) for name in line_columns}
+                values["debit"], values["credit"] = line.get("credit"), line.get("debit")
+                self._reverse_equivalent_values(values)
+                db.execute(f"INSERT INTO journal_lines(entry_id,{','.join(line_columns)}) VALUES(?,{','.join('?' for _ in line_columns)})",
+                           [reversal_id] + [values.get(name) for name in line_columns])
+            reversals.append(number)
+        moved = db.execute("UPDATE payment_allocations SET invoice_id=? WHERE invoice_id=?", (int(new_id), invoice_id)).rowcount
+        db.execute("UPDATE invoices SET status='void',voided_at=?,voided_by=?,void_reason=? WHERE id=?",
+                   (utcnow(), user_id, f"Edited: replaced by invoice #{new_id}", invoice_id))
+        db.execute("INSERT INTO audit_log(user_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?)",
+                   (user_id, "replace_void", "invoice", invoice_id, json.dumps({"replaced_by": int(new_id), "reversals": reversals,
+                    "allocations_moved": moved}), utcnow()))
 
     @staticmethod
     def _assert_no_active_linked_assets(db, invoice_id, action):
@@ -613,6 +663,7 @@ class InvoicesStore(InvoiceReturnsStore, InvoiceAttachmentsStore, InvoiceNumbers
                 db.execute("INSERT INTO audit_log(user_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?)",
                            (user["id"], "approve", "invoice", invoice_id, json.dumps({"invoice_number": row["invoice_number"], "prepared_by": row["created_by"],
                                    "before": "review", "after": "posted"}), utcnow()))
+            self.sync_utilities_vat_cost("invoice", invoice_id, user["id"])  # Audit F-07
             approved.append(row["invoice_number"])
         return {"approved": approved, "skipped": skipped}
 
@@ -651,6 +702,8 @@ class InvoicesStore(InvoiceReturnsStore, InvoiceAttachmentsStore, InvoiceNumbers
             row=db.execute("SELECT kind,vat_recoverable,status FROM invoices WHERE id=?",(int(invoice_id),)).fetchone()
         if row and row["kind"]=="purchase" and not row["vat_recoverable"] and row["status"] not in ("cancelled","deleted","void"):
             self.set_vat_recoverable("invoice",invoice_id,False,user_id)
+        elif row and row["status"] not in ("cancelled","deleted","void"):
+            self.sync_utilities_vat_cost("invoice", invoice_id, user_id)  # Audit F-07
         return result
 
     def _update_invoice_base(self, invoice_id, item, user_id):
@@ -949,6 +1002,10 @@ class InvoicesStore(InvoiceReturnsStore, InvoiceAttachmentsStore, InvoiceNumbers
         if kind is not None:
             conditions.append("i.kind=?")
             parameters.append(kind)
+        if _invoice_id is None:
+            # Audit F-02: the original of an edited posted invoice stays in the books (void, reversed, in the audit trail) but is
+            # not listed next to its replacement; opening it by id (invoice_detail / get_invoice) still works.
+            conditions.append("NOT (i.status='void' AND COALESCE(i.void_reason,'') LIKE 'Edited: replaced by invoice #%')")
         invoice_filter = "WHERE " + " AND ".join(conditions) if conditions else ""
         parameters.append(limit)
         with self.connect() as db:
@@ -1018,7 +1075,10 @@ class InvoicesStore(InvoiceReturnsStore, InvoiceAttachmentsStore, InvoiceNumbers
             if not old["vat_recoverable"] and old["vat_use"] != "exempt" and item.get("vat_use") != "exempt":
                 self.set_vat_recoverable("invoice", new_id, False, user_id)
             before = {k: old[k] for k in self.SNAPSHOT_FIELDS}
-            self._delete_invoice_physical(invoice_id, user_id)
+            if old["status"] == "posted":
+                self._void_replaced_invoice(db, int(invoice_id), new_id, user_id)  # Audit F-02: history kept in the ledger
+            else:
+                self._delete_invoice_physical(invoice_id, user_id)
             try: self._log_change(user_id, invoice_id, before, self._invoice_snapshot(new_id), new_id)  # 2.9.93
             except (sqlite3.Error, ValueError, KeyError, TypeError):
                 logging.getLogger("saber").warning("Change of invoice %s not written to the audit trail", invoice_id, exc_info=True)

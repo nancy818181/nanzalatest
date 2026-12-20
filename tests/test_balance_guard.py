@@ -63,10 +63,16 @@ class BalanceGuardTest(unittest.TestCase):
             db.execute("DELETE FROM journal_entries WHERE id=?", (entry,))  # whole entry removed: allowed
         self.assertEqual(self._count("T-4"), 0)
 
-    def test_rounding_up_to_one_cent_is_accepted(self):
+    def test_a_one_cent_difference_is_refused(self):
+        # Audit F-04 (owner approved 18-12-2026): debits must equal credits exactly. Every path of the program stores amounts
+        # with 2 decimals (vouchers, invoice_calc, payments), so the former 0.01 tolerance only let unbalanced entries through.
+        with self.assertRaises(ValueError):
+            with self.db.connect() as db:
+                entry = self._entry(db, "T-5"); self._line(db, entry, self.cash, "33.34", 0); self._line(db, entry, self.sales, 0, "33.333")
+        self.assertEqual(self._count("T-5"), 0)
         with self.db.connect() as db:
-            entry = self._entry(db, "T-5"); self._line(db, entry, self.cash, "33.34", 0); self._line(db, entry, self.sales, 0, "33.333")
-        self.assertEqual(self._count("T-5"), 1)
+            entry = self._entry(db, "T-6"); self._line(db, entry, self.cash, "33.34", 0); self._line(db, entry, self.sales, 0, "33.340")
+        self.assertEqual(self._count("T-6"), 1)  # equal amounts written with a different number of decimals stay accepted
 
     def test_entries_saved_by_older_versions_are_listed_for_review(self):
         self.db._balance_check_paused = True  # as an older version would have written it

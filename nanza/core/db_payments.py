@@ -94,6 +94,10 @@ class PaymentsStore:
         try: amount=Decimal(str(item.get("amount") or 0))
         except (ArithmeticError, ValueError, TypeError, KeyError) as exc: raise ValueError("Invalid payment amount") from exc
         if amount<=0: raise ValueError("Payment amount must be above zero")
+        # Audit F-11: every journal amount has 2 decimals (owner rule 2.9.132), as on vouchers and invoices
+        from decimal import ROUND_HALF_UP as _HALF_UP
+        if amount.is_finite(): amount=amount.quantize(Decimal("0.01"),rounding=_HALF_UP)
+        if amount<=0: raise ValueError("Payment amount must be above zero after rounding")
         if item.get('taxable_advance') is True:
             from decimal import ROUND_HALF_UP
             amount=amount.quantize(Decimal('.01'),rounding=ROUND_HALF_UP)
@@ -107,6 +111,8 @@ class PaymentsStore:
         if commission<0: raise ValueError("Bank commission cannot be negative")
         try: exchange_diff=Decimal(str(item.get("exchange_difference") or 0))
         except (ArithmeticError, ValueError, TypeError, KeyError) as exc: raise ValueError("Invalid exchange difference amount") from exc
+        if commission.is_finite(): commission=commission.quantize(Decimal("0.01"),rounding=_HALF_UP)  # F-11
+        if exchange_diff.is_finite(): exchange_diff=exchange_diff.quantize(Decimal("0.01"),rounding=_HALF_UP)  # F-11
         import chart_extra
         # 2.9.79: the bank commission and the exchange gain / loss go to the accounts chosen on the receipt / payment
         # (673900000 / 775100000 / 675100000 when none is chosen).
@@ -260,6 +266,8 @@ class PaymentsStore:
                 (user_id,"create","expense",expense_id,json.dumps({"total":str(total),"currency":currency}),utcnow()))
         if str(item.get("vat_recoverable",True)).strip().lower() in ("0","false","no"):
             self.set_vat_recoverable("expense",expense_id,False,user_id)
+        else:
+            self.sync_utilities_vat_cost("expense", expense_id, user_id)  # Audit F-07
         deductible=0 if str(item.get("tax_deductible",True)).strip().lower() in ("0","false","no") else 1  # 2.9.110
         with self.connect() as db: db.execute("UPDATE expenses SET tax_deductible=? WHERE id=?",(deductible,expense_id))
         return expense_id
@@ -313,7 +321,9 @@ class PaymentsStore:
                     for r in db.execute("""SELECT e.entry_number,e.entry_date,e.description,a.code,e.currency,
                         SUM(CAST(j.credit AS REAL)-CAST(j.debit AS REAL)),x.reason FROM journal_entries e JOIN journal_lines j ON j.entry_id=e.id
                         JOIN accounts a ON a.id=j.account_id JOIN income_exemptions x ON x.source_type='invoice' AND x.source_id=e.source_id
-                        WHERE e.source_type='invoice' AND substr(a.code,1,1)='7' GROUP BY e.id,a.code ORDER BY e.entry_date,e.id""")]
+                        WHERE e.source_type IN ('invoice','invoice_void') AND substr(a.code,1,1)='7' GROUP BY e.id,a.code ORDER BY e.entry_date,e.id""")]
+        # Audit F-02 / exemptions: an exempt invoice that is voided or edited is reversed by an 'invoice_void' entry (same
+        # source_id); the reversal is listed too, so the schedule nets to what is really in the books.
         if year: rows = [r for r in rows if str(r["date"])[:4] == str(year) or str(r["date"])[6:10] == str(year)]
         return rows
 
