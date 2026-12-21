@@ -1,0 +1,14 @@
+test_asset_validation_and_configured_currency (tests.test_asset_depreciation.AssetDepreciationTest.test_asset_validation_and_configured_currency) ... ok
+test_depreciation_voucher_cannot_be_changed_independently_of_the_asset (tests.test_asset_depreciation.AssetDepreciationTest.test_depreciation_voucher_cannot_be_changed_independently_of_the_asset) ... ok
+test_linked_asset_purchase_cannot_disappear_from_the_books (tests.test_asset_depreciation.AssetDepreciationTest.test_linked_asset_purchase_cannot_disappear_from_the_books) ... ok
+test_monthly_table_and_one_entry_per_account (tests.test_asset_depreciation.AssetDepreciationTest.test_monthly_table_and_one_entry_per_account) ... ok
+test_net_value_never_negative_and_validation (tests.test_asset_depreciation.AssetDepreciationTest.test_net_value_never_negative_and_validation) ... ok
+test_posting_link_failure_rolls_back_the_journal_voucher (tests.test_asset_depreciation.AssetDepreciationTest.test_posting_link_failure_rolls_back_the_journal_voucher) ... ok
+test_same_asset_account_keeps_currencies_and_posting_accounts_separate (tests.test_asset_depreciation.AssetDepreciationTest.test_same_asset_account_keeps_currencies_and_posting_accounts_separate) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 1.374s
+
+OK
+
+@@RESULT@@{"run": 7, "passed": ["tests.test_asset_depreciation.AssetDepreciationTest.test_asset_validation_and_configured_currency", "tests.test_asset_depreciation.AssetDepreciationTest.test_depreciation_voucher_cannot_be_changed_independently_of_the_asset", "tests.test_asset_depreciation.AssetDepreciationTest.test_linked_asset_purchase_cannot_disappear_from_the_books", "tests.test_asset_depreciation.AssetDepreciationTest.test_monthly_table_and_one_entry_per_account", "tests.test_asset_depreciation.AssetDepreciationTest.test_net_value_never_negative_and_validation", "tests.test_asset_depreciation.AssetDepreciationTest.test_posting_link_failure_rolls_back_the_journal_voucher", "tests.test_asset_depreciation.AssetDepreciationTest.test_same_asset_account_keeps_currencies_and_posting_accounts_separate"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 1.37}

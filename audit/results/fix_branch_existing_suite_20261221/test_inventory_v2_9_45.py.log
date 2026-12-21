@@ -1,0 +1,21 @@
+test_brand_saved_listed_filtered_and_reported (tests.test_inventory_v2_9_45.BrandAndFiltersTest.test_brand_saved_listed_filtered_and_reported) ... ok
+test_project_and_branch_on_stock_documents_filter_movements (tests.test_inventory_v2_9_45.BrandAndFiltersTest.test_project_and_branch_on_stock_documents_filter_movements) ... ok
+test_screens_show_only_the_ticked_fields (tests.test_inventory_v2_9_45.BrandAndFiltersTest.test_screens_show_only_the_ticked_fields) ... ok
+test_api_asks_through_the_client_and_resends (tests.test_inventory_v2_9_45.NegativeStockTest.test_api_asks_through_the_client_and_resends) ... Negative stock confirmed by the user: Stock movement GIN-2026-000001 on 05-03-2026 would make later stock negative (ITM-00001 in MAIN: -2.000)
+ok
+test_fifo_negative_stock_values_and_settles (tests.test_inventory_v2_9_45.NegativeStockTest.test_fifo_negative_stock_values_and_settles) ... Negative stock confirmed by the user: Stock movement GIN-2026-000001 on 02-03-2026 would make later stock negative (ITM-00001 in MAIN: -2.000)
+ok
+test_sale_invoice_shortage_alert_and_confirm (tests.test_inventory_v2_9_45.NegativeStockTest.test_sale_invoice_shortage_alert_and_confirm) ... Negative stock confirmed by the user: Stock movement GIN-2026-000001 on 05-03-2026 would make later stock negative (ITM-00001 in MAIN: -4.000)
+ok
+test_shortage_asks_first_then_saves_when_confirmed (tests.test_inventory_v2_9_45.NegativeStockTest.test_shortage_asks_first_then_saves_when_confirmed) ... Negative stock confirmed by the user: Stock movement GIN-2026-000001 on 02-03-2026 would make later stock negative (ITM-00001 in MAIN: -3.000)
+ok
+test_return_brings_goods_back_but_credit_and_debit_notes_do_not (tests.test_inventory_v2_9_45.ReturnsAndNotesTest.test_return_brings_goods_back_but_credit_and_debit_notes_do_not) ... ok
+test_empty_and_zero_columns_are_left_out_except_fixed_layouts (tests.test_inventory_v2_9_45.TidyReportsTest.test_empty_and_zero_columns_are_left_out_except_fixed_layouts) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 2.357s
+
+OK
+
+Nanza Accounting server running at http://127.0.0.1:39929
+@@RESULT@@{"run": 9, "passed": ["tests.test_inventory_v2_9_45.BrandAndFiltersTest.test_brand_saved_listed_filtered_and_reported", "tests.test_inventory_v2_9_45.BrandAndFiltersTest.test_project_and_branch_on_stock_documents_filter_movements", "tests.test_inventory_v2_9_45.BrandAndFiltersTest.test_screens_show_only_the_ticked_fields", "tests.test_inventory_v2_9_45.NegativeStockTest.test_api_asks_through_the_client_and_resends", "tests.test_inventory_v2_9_45.NegativeStockTest.test_fifo_negative_stock_values_and_settles", "tests.test_inventory_v2_9_45.NegativeStockTest.test_sale_invoice_shortage_alert_and_confirm", "tests.test_inventory_v2_9_45.NegativeStockTest.test_shortage_asks_first_then_saves_when_confirmed", "tests.test_inventory_v2_9_45.ReturnsAndNotesTest.test_return_brings_goods_back_but_credit_and_debit_notes_do_not", "tests.test_inventory_v2_9_45.TidyReportsTest.test_empty_and_zero_columns_are_left_out_except_fixed_layouts"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 2.36}

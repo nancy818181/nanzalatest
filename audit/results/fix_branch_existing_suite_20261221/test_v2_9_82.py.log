@@ -1,0 +1,27 @@
+test_pack_balances_and_budget_alerts (tests.test_v2_9_82.ManagementPackTest.test_pack_balances_and_budget_alerts) ... ok
+test_end_of_service_provision_and_its_entry (tests.test_v2_9_82.PayrollExtrasTest.test_end_of_service_provision_and_its_entry) ... ok
+test_leave_balance (tests.test_v2_9_82.PayrollExtrasTest.test_leave_balance) ... ok
+test_payslips_of_the_month (tests.test_v2_9_82.PayrollExtrasTest.test_payslips_of_the_month) ... ok
+test_landed_cost_goes_into_the_item_cost_by_value (tests.test_v2_9_82.StockTest.test_landed_cost_goes_into_the_item_cost_by_value) ... ok
+test_monthly_variation_and_stock_vs_ledger (tests.test_v2_9_82.StockTest.test_monthly_variation_and_stock_vs_ledger) ... ok
+test_new_screens (tests.test_v2_9_82.WindowTest.test_new_screens) ... Comparative trial balance failed
+Traceback (most recent call last):
+  File "/home/claude/nancy818181/nanza-fix/nanza/ui/desktop_reports.py", line 874, in fetch
+    try: ctb=client.comparative_trial_balance(dates[0],dates[1],currency)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 398, in comparative_trial_balance
+    result=self.request("GET",f"/api/comparative-trial-balance?{query}")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 158, in request
+    raise RuntimeError(message)
+RuntimeError: Historical data for FY 2025 unavailable - cannot compare
+ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 3.348s
+
+OK
+
+Nanza Accounting server running at http://127.0.0.1:47489
+Chart found at: /home/claude/nancy818181/nanza-fix/nanza/accounting/lebanese_accounts.py
+@@RESULT@@{"run": 7, "passed": ["tests.test_v2_9_82.ManagementPackTest.test_pack_balances_and_budget_alerts", "tests.test_v2_9_82.PayrollExtrasTest.test_end_of_service_provision_and_its_entry", "tests.test_v2_9_82.PayrollExtrasTest.test_leave_balance", "tests.test_v2_9_82.PayrollExtrasTest.test_payslips_of_the_month", "tests.test_v2_9_82.StockTest.test_landed_cost_goes_into_the_item_cost_by_value", "tests.test_v2_9_82.StockTest.test_monthly_variation_and_stock_vs_ledger", "tests.test_v2_9_82.WindowTest.test_new_screens"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 3.35}

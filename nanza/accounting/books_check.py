@@ -96,9 +96,10 @@ def _entries(db, connection, add):
             + _quote(unbalanced, "entry_number"), "General Journal: open each entry and correct it (Reports > Check Balance lists them)",
             [{"number": u["entry_number"], "difference": u.get("difference")} for u in unbalanced])
     else: add(OK, "Every entry balanced", "Debit = credit in every journal entry")
-    totals = connection.execute("""SELECT e.currency, SUM(CAST(l.debit AS REAL)) debit, SUM(CAST(l.credit AS REAL)) credit
+    # Audit F-12: added exactly from the stored text (REAL could hide or invent a cent difference on large LBP totals)
+    totals = connection.execute("""SELECT e.currency, DSUM_EXACT(l.debit) debit, DSUM_EXACT(l.credit) credit
         FROM journal_lines l JOIN journal_entries e ON e.id=l.entry_id GROUP BY e.currency""").fetchall()
-    off = [(r["currency"], round((r["debit"] or 0) - (r["credit"] or 0), 2)) for r in totals if abs((r["debit"] or 0) - (r["credit"] or 0)) > 0.01]
+    off = [(r["currency"], float(_d(r["debit"]) - _d(r["credit"]))) for r in totals if abs(_d(r["debit"]) - _d(r["credit"])) > TOLERANCE]
     if off: add(ERROR, "Trial balance in each currency", "Debit and credit differ: " + ", ".join(f"{c} {v:,.2f}" for c, v in off),
                 "Correct the unbalanced entries above", [{"number": c, "difference": v} for c, v in off])
     else: add(OK, "Trial balance in each currency", "Total debit = total credit in " + (", ".join(r["currency"] for r in totals) or "every currency"))
@@ -158,7 +159,7 @@ def _invoice_arithmetic(connection, add):
     invoices = [dict(r) for r in connection.execute("""SELECT id, invoice_number number, currency, subtotal, vat, total FROM invoices
         WHERE status='posted'""")]
     sums = {r["invoice_id"]: (_d(r["subtotal"]), r["lines"]) for r in connection.execute(
-        "SELECT invoice_id, SUM(CAST(subtotal AS REAL)) subtotal, COUNT(*) lines FROM invoice_items GROUP BY invoice_id")}
+        "SELECT invoice_id, DSUM_EXACT(subtotal) subtotal, COUNT(*) lines FROM invoice_items GROUP BY invoice_id")}  # Audit F-12
     wrong_total, wrong_lines = [], []
     for invoice in invoices:
         subtotal, vat, total = _d(invoice["subtotal"]), _d(invoice["vat"]), _d(invoice["total"])
@@ -174,15 +175,15 @@ def _invoice_arithmetic(connection, add):
                         "Open each invoice: a line or the discount was changed without the totals", wrong_lines)
     else: add(OK, "Invoices: lines = subtotal", "The lines add up to the subtotal")
     entries = {}
-    for r in connection.execute("""SELECT e.source_id, e.id, e.currency, SUM(CAST(l.debit AS REAL)) debit FROM journal_entries e
+    for r in connection.execute("""SELECT e.source_id, e.id, e.currency, DSUM_EXACT(l.debit) debit FROM journal_entries e  -- Audit F-12
             JOIN journal_lines l ON l.entry_id=e.id WHERE e.source_type='invoice' GROUP BY e.id"""):
         entries.setdefault(r["source_id"], []).append(r)
     differ = []
     for invoice in invoices:
         found = entries.get(invoice["id"]) or []
         if len(found) != 1 or found[0]["currency"] != invoice["currency"] or invoice["total"] in (None, ""): continue
-        if abs(_d(round(found[0]["debit"] or 0, 2)) - abs(_d(invoice["total"]))) > TOLERANCE:
-            differ.append({**invoice, "entry": str(round(found[0]["debit"] or 0, 2))})
+        if abs(_d(found[0]["debit"]) - abs(_d(invoice["total"]))) > TOLERANCE:
+            differ.append({**invoice, "entry": str(_d(found[0]["debit"]))})
     if differ: add(WARNING, "Invoices equal their entries", f"{len(differ)} invoice(s) whose entry does not carry the invoice total: " + _quote(differ),
                    "Open each invoice and save it again so the entry is written from the invoice", differ)
     else: add(OK, "Invoices equal their entries", "Each invoice entry carries the invoice total")

@@ -32,14 +32,8 @@ class InvoicesStore(InvoiceReturnsStore, InvoiceAttachmentsStore, InvoiceNumbers
             year = year[-4:] if year[:4].isdigit() is False else year[:4]
         if not year.isdigit() or len(year) != 4:
             year = str(datetime.now().year)
-        pattern = f"{prefix}-{year}-%"
-        with self.connect() as db:
-            values = [row["invoice_number"] for row in db.execute(
-                "SELECT invoice_number FROM invoices WHERE invoice_number LIKE ?", (pattern,))]
-        sequence = 1
-        for value in values:
-            try: sequence = max(sequence, int(value.rsplit("-", 1)[-1]) + 1)
-            except (TypeError, ValueError): pass
+        with self.connect() as db:  # Audit F-17: the highest number is found through an index, not by reading every invoice
+            sequence = max(1, self._highest_sequence(db, "invoices", "invoice_number", f"{prefix}-{year}-") + 1)
         return f"{prefix}-{year}-{sequence:06d}"
 
     def clear_invoices(self, user_id, make_backup=True):
@@ -840,7 +834,12 @@ class InvoicesStore(InvoiceReturnsStore, InvoiceAttachmentsStore, InvoiceNumbers
                 CAST(i.total AS REAL)-CAST(i.amount_paid AS REAL) outstanding
                 FROM invoices i LEFT JOIN parties p ON p.id=i.party_id WHERE i.id=?""",
                 (invoice_id,)).fetchone()
-            return dict(row)
+            row = dict(row)
+            try:  # Audit F-12: total - paid in Decimal from the stored text (REAL lost cents on large LBP invoices)
+                from db_reports import _report_number
+                row["outstanding"] = _report_number(Decimal(str(row["total"] or 0)) - Decimal(str(row["amount_paid"] or 0)))
+            except ArithmeticError: pass  # unusual stored text: keep SQLite's reading, as before
+            return row
 
     @atomic  # 2.9.121
     def add_invoice_item(self, invoice_id, line, user_id):
@@ -967,10 +966,10 @@ class InvoicesStore(InvoiceReturnsStore, InvoiceAttachmentsStore, InvoiceNumbers
         with self.connect() as db:
             items=[dict(row) for row in db.execute("""WITH returned AS (
                 SELECT ret.origin_item_id,
-                    DSUM(CAST(ret.quantity AS REAL)) quantity,
-                    DSUM(CAST(ret.deductible_subtotal AS REAL)) deductible_subtotal,
-                    DSUM(CAST(ret.non_deductible_subtotal AS REAL)) non_deductible_subtotal,
-                    DSUM(CAST(ret.vat AS REAL)) vat
+                    DSUM(ret.quantity) quantity,
+                    DSUM(ret.deductible_subtotal) deductible_subtotal,
+                    DSUM(ret.non_deductible_subtotal) non_deductible_subtotal,
+                    DSUM(ret.vat) vat
                 FROM invoice_items ret JOIN invoices ri ON ri.id=ret.invoice_id
                 WHERE ri.linked_invoice_id=? AND ri.status NOT IN ('cancelled','deleted','void')
                 GROUP BY ret.origin_item_id)
@@ -1009,7 +1008,7 @@ class InvoicesStore(InvoiceReturnsStore, InvoiceAttachmentsStore, InvoiceNumbers
         invoice_filter = "WHERE " + " AND ".join(conditions) if conditions else ""
         parameters.append(limit)
         with self.connect() as db:
-            return [dict(r) for r in db.execute(f"""SELECT i.id,i.org,i.invoice_number,i.invoice_date,p.name party_name,
+            rows = [dict(r) for r in db.execute(f"""SELECT i.id,i.org,i.invoice_number,i.invoice_date,p.name party_name,
                 i.kind,i.entry_type,i.currency,i.exchange_rate,
                 CASE WHEN i.status IN ('deleted','void') THEN '0' ELSE i.subtotal END subtotal,
                 CASE WHEN i.status IN ('deleted','void') THEN '0' ELSE i.deductible_subtotal END deductible_subtotal,
@@ -1029,11 +1028,47 @@ class InvoicesStore(InvoiceReturnsStore, InvoiceAttachmentsStore, InvoiceNumbers
                 i.payment_method,i.description,i.branch_id,COALESCE(b.name,'Head Office') branch_name,
                 CASE WHEN i.status IN ('deleted','void') THEN 0 ELSE (CASE WHEN i.doc_subtype='credit_note' THEN -1 ELSE 1 END)*(CAST(i.total AS REAL)-CAST(i.amount_paid AS REAL)-COALESCE(s.allocated,0)) END outstanding,i.cancelled_at,i.cancellation_reason,
                 (SELECT COUNT(*) FROM invoice_attachments x WHERE x.invoice_id=i.id) attachment_count,i.vat_recoverable,i.department_id,i.project_id,i.vat_treatment,i.vat_use,
-                i.doc_subtype,i.invoice_discount_percent,i.invoice_discount_amount,i.notes,i.linked_invoice_id,COALESCE(i.is_return,0) is_return,i.payment_account
+                i.doc_subtype,i.invoice_discount_percent,i.invoice_discount_amount,i.notes,i.linked_invoice_id,COALESCE(i.is_return,0) is_return,i.payment_account,
+                i.total _total_text,CAST(i.total AS REAL) _total_real,i.amount_paid _paid_text,CAST(i.amount_paid AS REAL) _paid_real,
+                i.debit_override _debit_text,CAST(i.debit_override AS REAL) _debit_real,i.credit_override _credit_text,CAST(i.credit_override AS REAL) _credit_real,
+                s.allocated_exact _allocated_text
                 FROM invoices i LEFT JOIN parties p ON p.id=i.party_id LEFT JOIN branches b ON b.id=i.branch_id
-                LEFT JOIN (SELECT a.invoice_id,DSUM(a.amount) allocated FROM payment_allocations a JOIN payments x ON x.id=a.payment_id
+                LEFT JOIN (SELECT a.invoice_id,DSUM(a.amount) allocated,DSUM_EXACT(a.amount) allocated_exact FROM payment_allocations a JOIN payments x ON x.id=a.payment_id
                            WHERE {posted_payment_sql()}{allocation_invoice_filter} GROUP BY a.invoice_id) s ON s.invoice_id=i.id
                 {invoice_filter} ORDER BY i.id DESC LIMIT ?""", parameters)]
+        for row in rows: self._exact_invoice_amounts(row)
+        return rows
+
+    @staticmethod
+    def _exact_invoice_amounts(row):
+        """Audit F-12: paid, allocated, settled and outstanding amounts (and the debit / credit columns) of the invoice list
+        are worked out in Decimal from the stored text, as the ledger is, instead of in floating point (REAL). Same rules and
+        same values as before for ordinary amounts; returned as numbers when that keeps them exact (as the reports do)."""
+        from db_reports import _report_number
+        def amount(text_key, real_key):
+            text, real = row.pop(text_key, None), row.pop(real_key, None)
+            if text is None: return None
+            try:
+                value = Decimal(str(text).strip())
+                if value.is_finite(): return value
+            except ArithmeticError: pass
+            return Decimal(repr(float(real or 0)))  # unusual text: the number SQLite reads from it, as CAST did
+        total, paid = amount("_total_text", "_total_real"), amount("_paid_text", "_paid_real")
+        debit, credit = amount("_debit_text", "_debit_real"), amount("_credit_text", "_credit_real")
+        allocated_text = row.pop("_allocated_text", None)
+        allocated = Decimal(allocated_text) if allocated_text is not None else Decimal("0")
+        total = total or Decimal("0"); paid = paid or Decimal("0"); zero = Decimal("0")
+        settled = paid + allocated
+        row["payment_status"] = "paid" if total > 0 and settled >= total - Decimal("0.005") else "partial" if settled > 0 else "unpaid"
+        gone = row["status"] in ("deleted", "void")
+        sign = -1 if row.get("doc_subtype") == "credit_note" else 1
+        row["amount_paid"] = _report_number(zero if gone else paid)
+        row["allocated_amount"] = _report_number(zero if gone else allocated)
+        row["settled_amount"] = _report_number(zero if gone else settled)
+        row["outstanding"] = _report_number(zero if gone else sign * (total - paid - allocated))
+        row["debit"] = _report_number(zero if gone else debit if debit is not None else total if row["kind"] == "sale" else zero)
+        row["credit"] = _report_number(zero if gone else credit if credit is not None else total if row["kind"] == "purchase" else zero)
+        return row
 
     def sales_invoice_choices(self):
         with self.connect() as db:

@@ -1,0 +1,11 @@
+test_multiple_currencies_expenses_and_overdue_exclude_cancelled (tests.test_dashboard_aggregation.DashboardAggregationTest.test_multiple_currencies_expenses_and_overdue_exclude_cancelled) ... ok
+test_posted_ledger_profit_allocations_returns_and_draft_exclusion (tests.test_dashboard_aggregation.DashboardAggregationTest.test_posted_ledger_profit_allocations_returns_and_draft_exclusion) ... ok
+test_selecting_one_tab_does_not_build_every_pending_page (tests.test_dashboard_aggregation.TabLoadingTest.test_selecting_one_tab_does_not_build_every_pending_page) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.559s
+
+OK
+
+Chart found at: /home/claude/nancy818181/nanza-fix/nanza/accounting/lebanese_accounts.py
+@@RESULT@@{"run": 3, "passed": ["tests.test_dashboard_aggregation.DashboardAggregationTest.test_multiple_currencies_expenses_and_overdue_exclude_cancelled", "tests.test_dashboard_aggregation.DashboardAggregationTest.test_posted_ledger_profit_allocations_returns_and_draft_exclusion", "tests.test_dashboard_aggregation.TabLoadingTest.test_selecting_one_tab_does_not_build_every_pending_page"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.56}

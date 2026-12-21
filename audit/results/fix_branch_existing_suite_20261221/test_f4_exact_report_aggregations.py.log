@@ -1,0 +1,11 @@
+test_balance_sheet_uses_exact_decimal_journal_totals (tests.test_f4_exact_report_aggregations.ExactReportAggregationTest.test_balance_sheet_uses_exact_decimal_journal_totals) ... ok
+test_profit_and_loss_preserves_large_decimal_values (tests.test_f4_exact_report_aggregations.ExactReportAggregationTest.test_profit_and_loss_preserves_large_decimal_values) ... ok
+test_statement_and_ageing_keep_large_invoice_cents (tests.test_f4_exact_report_aggregations.ExactReportAggregationTest.test_statement_and_ageing_keep_large_invoice_cents) ... ok
+test_trial_balance_preserves_lbp_cents_above_float_precision (tests.test_f4_exact_report_aggregations.ExactReportAggregationTest.test_trial_balance_preserves_lbp_cents_above_float_precision) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.740s
+
+OK
+
+@@RESULT@@{"run": 4, "passed": ["tests.test_f4_exact_report_aggregations.ExactReportAggregationTest.test_balance_sheet_uses_exact_decimal_journal_totals", "tests.test_f4_exact_report_aggregations.ExactReportAggregationTest.test_profit_and_loss_preserves_large_decimal_values", "tests.test_f4_exact_report_aggregations.ExactReportAggregationTest.test_statement_and_ageing_keep_large_invoice_cents", "tests.test_f4_exact_report_aggregations.ExactReportAggregationTest.test_trial_balance_preserves_lbp_cents_above_float_precision"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.74}

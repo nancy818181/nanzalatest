@@ -176,11 +176,37 @@ class AuditGeneralLedgerReconciliation(SyntheticCompanyTest):
         self.assertEqual(checks, {k: ZERO for k in checks}, checks)
 
     def test_14_invoice_amount_paid_field_is_consistent_with_settlement(self):
-        """The invoices table carries both amount_paid and settled/outstanding figures; they must not disagree."""
-        a = self.db.get_invoice(self.s1)
-        self.assertEqual(D(a["amount_paid"]), D("400.00"),
-                         "amount_paid on the invoice record does not reflect the allocated receipt")
+        """F-13 (owner approved 21-12-2026). amount_paid is the amount paid WITH the invoice (it drives the invoice's own cash
+        entry, so it is not overwritten); receipts allocated later are in settled_amount. The invoice list and its Excel
+        export must show the settled amount: 400.00 here, not 0."""
+        import tempfile, os
+        from openpyxl import load_workbook
+        from report_export import INVOICE_EXPORT_HEADERS, invoice_export_rows, export_excel
+        self.assertEqual(D(self.db.get_invoice(self.s1)["amount_paid"]), ZERO)
+        listed = next(r for r in self.db.list_invoices() if r["id"] == self.s1)
+        self.assertEqual(D(listed["settled_amount"]), D("400.00"))
+        self.assertEqual(D(listed["outstanding"]), D("709.99"))
+        self.assertEqual(listed["payment_status"], "partial")
+        column = INVOICE_EXPORT_HEADERS.index("Paid Amount")
+        row = next(r for r in invoice_export_rows(self.db.list_invoices()) if r[0] == "S-1")
+        self.assertEqual(D(row[column]), D("400.00"))
+        path = os.path.join(tempfile.mkdtemp(prefix="audit-export-"), "invoices.xlsx")
+        export_excel(path, "Invoices", INVOICE_EXPORT_HEADERS, [row])
+        sheet = load_workbook(path).active
+        self.assertEqual(sheet.cell(4, column + 1).value, "Paid Amount")
+        self.assertEqual(D(sheet.cell(5, column + 1).value), D("400.00"))
 
+    def test_14b_invoice_list_amounts_are_exact_for_large_lbp(self):
+        """F-12: settled / outstanding of the invoice list are added in Decimal (REAL lost cents above ~10^14 LBP)."""
+        inv = self.sale("S-BIG", "10-03-2026", "Audit Big LBP",
+                        [{"description": "x", "quantity": "1", "unit_price": "377593196874477.61", "vat_rate": "0"}], currency="LBP")
+        party = self.invoice_party(inv)
+        self.db.add_payment({"kind": "customer_receipt", "party_id": party, "payment_date": "11-03-2026", "currency": "LBP",
+                             "amount": "1236.47", "allocations": [{"invoice_id": inv, "amount": "1236.47"}]}, self.uid)
+        listed = next(r for r in self.db.list_invoices() if r["id"] == inv)
+        self.assertEqual(D(listed["total"]), D("377593196874477.61"))
+        self.assertEqual(D(listed["settled_amount"]), D("1236.47"))
+        self.assertEqual(D(listed["outstanding"]), D("377593196873241.14"))
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,9 @@
+test_exempt_income_needs_a_legal_reason_and_is_scheduled (tests.test_v2_9_113.TaxFlagEverywhereTest.test_exempt_income_needs_a_legal_reason_and_is_scheduled) ... ok
+test_ticked_voucher_is_added_back_and_left_out_of_the_tax_basis_only (tests.test_v2_9_113.TaxFlagEverywhereTest.test_ticked_voucher_is_added_back_and_left_out_of_the_tax_basis_only) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.470s
+
+OK
+
+@@RESULT@@{"run": 2, "passed": ["tests.test_v2_9_113.TaxFlagEverywhereTest.test_exempt_income_needs_a_legal_reason_and_is_scheduled", "tests.test_v2_9_113.TaxFlagEverywhereTest.test_ticked_voucher_is_added_back_and_left_out_of_the_tax_basis_only"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.47}

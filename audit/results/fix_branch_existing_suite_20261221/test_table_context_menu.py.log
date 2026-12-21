@@ -1,0 +1,12 @@
+test_context_menu_has_search_and_clear_entries (tests.test_table_context_menu.TableContextMenuTests.test_context_menu_has_search_and_clear_entries) ... ok
+test_context_menu_is_created (tests.test_table_context_menu.TableContextMenuTests.test_context_menu_is_created) ... ok
+test_right_click_bindings_are_wired (tests.test_table_context_menu.TableContextMenuTests.test_right_click_bindings_are_wired) ... ok
+test_search_entry_focus_helper_present (tests.test_table_context_menu.TableContextMenuTests.test_search_entry_focus_helper_present) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.008s
+
+OK
+
+Chart found at: /home/claude/nancy818181/nanza-fix/nanza/accounting/lebanese_accounts.py
+@@RESULT@@{"run": 4, "passed": ["tests.test_table_context_menu.TableContextMenuTests.test_context_menu_has_search_and_clear_entries", "tests.test_table_context_menu.TableContextMenuTests.test_context_menu_is_created", "tests.test_table_context_menu.TableContextMenuTests.test_right_click_bindings_are_wired", "tests.test_table_context_menu.TableContextMenuTests.test_search_entry_focus_helper_present"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.01}

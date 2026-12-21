@@ -1,0 +1,11 @@
+test_paid_invoices_move_to_the_new_cash_account_unpaid_ones_are_listed (tests.test_v2_9_78.CashAccountForSelectedTest.test_paid_invoices_move_to_the_new_cash_account_unpaid_ones_are_listed) ... ok
+test_aed_and_sar_have_a_rate_every_day (tests.test_v2_9_78.DailyGulfRatesTest.test_aed_and_sar_have_a_rate_every_day) ... ok
+test_doe_in_eur_moves_only_the_eur_value (tests.test_v2_9_78.EuroDoeTest.test_doe_in_eur_moves_only_the_eur_value) ... ok
+test_retro_is_taxed_with_the_pay_of_its_month_less_the_tax_already_withheld (tests.test_v2_9_78.RetroTaxTest.test_retro_is_taxed_with_the_pay_of_its_month_less_the_tax_already_withheld) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.797s
+
+OK
+
+@@RESULT@@{"run": 4, "passed": ["tests.test_v2_9_78.CashAccountForSelectedTest.test_paid_invoices_move_to_the_new_cash_account_unpaid_ones_are_listed", "tests.test_v2_9_78.DailyGulfRatesTest.test_aed_and_sar_have_a_rate_every_day", "tests.test_v2_9_78.EuroDoeTest.test_doe_in_eur_moves_only_the_eur_value", "tests.test_v2_9_78.RetroTaxTest.test_retro_is_taxed_with_the_pay_of_its_month_less_the_tax_already_withheld"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.8}

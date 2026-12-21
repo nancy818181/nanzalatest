@@ -634,6 +634,13 @@ class Database(InvoicesStore, JournalStore, DocumentsStore, PaymentsStore, Rates
                 "CREATE INDEX IF NOT EXISTS idx_stock_movements_source ON stock_movements(source_type,source_id)",
                 "CREATE INDEX IF NOT EXISTS idx_payments_party ON payments(party_id)",
                 "CREATE INDEX IF NOT EXISTS idx_payments_date ON payments(payment_date)",
+                # Audit F-17: the number of a payment is looked up by its own index (the "already used" check), and the highest
+                # PREFIX-YEAR-000000 number of each document is found by an index range, so saving stays as fast at 80,000
+                "CREATE INDEX IF NOT EXISTS idx_payments_number ON payments(payment_number)",
+                "CREATE INDEX IF NOT EXISTS idx_payments_number_sequence ON payments(length(payment_number),upper(payment_number))",
+                "CREATE INDEX IF NOT EXISTS idx_expenses_number_sequence ON expenses(length(expense_number),upper(expense_number))",
+                "CREATE INDEX IF NOT EXISTS idx_journal_entries_number_sequence ON journal_entries(length(entry_number),upper(entry_number))",
+                "CREATE INDEX IF NOT EXISTS idx_invoices_number_sequence ON invoices(length(invoice_number),upper(invoice_number))",
                 "CREATE INDEX IF NOT EXISTS idx_payment_allocations_payment ON payment_allocations(payment_id)",
                 "CREATE INDEX IF NOT EXISTS idx_payment_allocations_invoice ON payment_allocations(invoice_id)",
                 "CREATE INDEX IF NOT EXISTS idx_expenses_date ON expenses(expense_date)",
@@ -1350,13 +1357,29 @@ class Database(InvoicesStore, JournalStore, DocumentsStore, PaymentsStore, Rates
         return self.books_lock()
 
     # ---------------------------------------------------------------- numbering helpers
+    @staticmethod
+    def _highest_sequence(db, table, column, pattern):
+        """Audit F-17: the highest sequence among the numbers PREFIX-YEAR-<digits> (`pattern` = "PREFIX-YEAR-"). Upper and
+        lower case count alike, as LIKE did. For each length of number one index seek gives the largest one (same length =
+        same order as the value), so the time no longer grows with the file (80,000 receipts: 42 -> 10 per second before).
+        Only plain digits 0-9 after the pattern count; a hand-typed number with something else there (an extra '-',
+        another script's digits) is still saved and still checked for duplicates, it just does not move the sequence."""
+        key = str(pattern).upper()
+        low, high = key, key[:-1] + chr(ord(key[-1]) + 1)
+        longest = db.execute(f"SELECT MAX(length({column})) FROM {table}").fetchone()[0] or 0
+        best = 0
+        for size in range(len(key) + 1, int(longest) + 1):
+            row = db.execute(f"""SELECT substr({column},?) FROM {table} WHERE length({column})=? AND upper({column})>=? AND upper({column})<?
+                AND substr({column},?) NOT GLOB '*[^0-9]*' ORDER BY upper({column}) DESC LIMIT 1""",
+                (len(key) + 1, size, low, high, len(key) + 1)).fetchone()
+            if row: best = max(best, int(row[0]))
+        return best
+
     def _next_number(self, db, table, column, prefix, date):
         try: year = self._date_year(date)
         except ValueError: year = datetime.now().year
         pattern = f"{prefix}-{year}-"
-        numbers = [int(row["value"].rsplit("-", 1)[-1]) for row in db.execute(f"SELECT {column} value FROM {table} WHERE {column} LIKE ?", (pattern + "%",))
-                   if str(row["value"]).rsplit("-", 1)[-1].isdigit()]
-        return f"{pattern}{max(numbers, default=0) + 1:06d}"
+        return f"{pattern}{self._highest_sequence(db, table, column, pattern) + 1:06d}"
 
     def next_document_number(self, kind, date=None, branch=None):
         date = date or datetime.now().strftime("%d-%m-%Y")

@@ -1,0 +1,14 @@
+test_forty_one_cent_entries_leave_no_float_residue (tests.test_v2_9_133.ExactProfitAndLossTest.test_forty_one_cent_entries_leave_no_float_residue) ... ok
+test_void_of_a_posted_invoice_keeps_its_journal_lines_and_reverses_them (tests.test_v2_9_133.InvoiceDeleteAuditTest.test_void_of_a_posted_invoice_keeps_its_journal_lines_and_reverses_them) ... ok
+test_balance_sheet_shows_output_vat_under_liabilities (tests.test_v2_9_133.OutputVatLiabilityTest.test_balance_sheet_shows_output_vat_under_liabilities) ... ok
+test_chart_templates_type_output_vat_as_liability (tests.test_v2_9_133.OutputVatLiabilityTest.test_chart_templates_type_output_vat_as_liability) ... ok
+test_existing_file_is_migrated_once_and_no_entry_is_touched (tests.test_v2_9_133.OutputVatLiabilityTest.test_existing_file_is_migrated_once_and_no_entry_is_touched) ... ok
+test_new_company_types_output_vat_as_liability_and_input_vat_as_asset (tests.test_v2_9_133.OutputVatLiabilityTest.test_new_company_types_output_vat_as_liability_and_input_vat_as_asset) ... ok
+test_core_checks_and_controls_pass_and_open_gaps_are_the_documented_ones (tests.test_v2_9_133.TrialSimulationTest.test_core_checks_and_controls_pass_and_open_gaps_are_the_documented_ones) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 1.885s
+
+OK
+
+@@RESULT@@{"run": 7, "passed": ["tests.test_v2_9_133.ExactProfitAndLossTest.test_forty_one_cent_entries_leave_no_float_residue", "tests.test_v2_9_133.InvoiceDeleteAuditTest.test_void_of_a_posted_invoice_keeps_its_journal_lines_and_reverses_them", "tests.test_v2_9_133.OutputVatLiabilityTest.test_balance_sheet_shows_output_vat_under_liabilities", "tests.test_v2_9_133.OutputVatLiabilityTest.test_chart_templates_type_output_vat_as_liability", "tests.test_v2_9_133.OutputVatLiabilityTest.test_existing_file_is_migrated_once_and_no_entry_is_touched", "tests.test_v2_9_133.OutputVatLiabilityTest.test_new_company_types_output_vat_as_liability_and_input_vat_as_asset", "tests.test_v2_9_133.TrialSimulationTest.test_core_checks_and_controls_pass_and_open_gaps_are_the_documented_ones"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 1.89}

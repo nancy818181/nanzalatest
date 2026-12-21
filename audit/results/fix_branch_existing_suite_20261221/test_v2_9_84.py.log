@@ -1,0 +1,31 @@
+test_depreciation_booked_before_saber (tests.test_v2_9_84.AssetBeforeSaberTest.test_depreciation_booked_before_saber) ... ok
+test_provisions_are_operating_not_financing (tests.test_v2_9_84.CashFlowTest.test_provisions_are_operating_not_financing) ... ok
+test_statements_in_euro (tests.test_v2_9_84.CashFlowTest.test_statements_in_euro) ... ok
+test_close_and_next_year_opening (tests.test_v2_9_84.DoeOpeningTest.test_close_and_next_year_opening) ... ok
+test_close_and_open_carries_employees_assets_and_rates (tests.test_v2_9_84.DoeOpeningTest.test_close_and_open_carries_employees_assets_and_rates) ... ok
+test_year_end_check_doe_in_the_main_currency (tests.test_v2_9_84.DoeOpeningTest.test_year_end_check_doe_in_the_main_currency) ... ok
+test_usd_salary_tax_is_booked_in_exact_lbp (tests.test_v2_9_84.PayrollTaxTest.test_usd_salary_tax_is_booked_in_exact_lbp) ... ok
+test_audit_trail_and_cash_check (tests.test_v2_9_84.StatementAuditCashTest.test_audit_trail_and_cash_check) ... ok
+test_statement_of_account_with_receipts (tests.test_v2_9_84.StatementAuditCashTest.test_statement_of_account_with_receipts) ... ok
+test_saved_quarter_refuses_document_changes (tests.test_v2_9_84.VatLockTest.test_saved_quarter_refuses_document_changes) ... ok
+test_audit_trail_tab_and_cash_warning (tests.test_v2_9_84.WindowTest.test_audit_trail_tab_and_cash_warning) ... Comparative trial balance failed
+Traceback (most recent call last):
+  File "/home/claude/nancy818181/nanza-fix/nanza/ui/desktop_reports.py", line 874, in fetch
+    try: ctb=client.comparative_trial_balance(dates[0],dates[1],currency)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 398, in comparative_trial_balance
+    result=self.request("GET",f"/api/comparative-trial-balance?{query}")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 158, in request
+    raise RuntimeError(message)
+RuntimeError: Historical data for FY 2025 unavailable - cannot compare
+ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 6.082s
+
+OK
+
+Nanza Accounting server running at http://127.0.0.1:55329
+Chart found at: /home/claude/nancy818181/nanza-fix/nanza/accounting/lebanese_accounts.py
+@@RESULT@@{"run": 11, "passed": ["tests.test_v2_9_84.AssetBeforeSaberTest.test_depreciation_booked_before_saber", "tests.test_v2_9_84.CashFlowTest.test_provisions_are_operating_not_financing", "tests.test_v2_9_84.CashFlowTest.test_statements_in_euro", "tests.test_v2_9_84.DoeOpeningTest.test_close_and_next_year_opening", "tests.test_v2_9_84.DoeOpeningTest.test_close_and_open_carries_employees_assets_and_rates", "tests.test_v2_9_84.DoeOpeningTest.test_year_end_check_doe_in_the_main_currency", "tests.test_v2_9_84.PayrollTaxTest.test_usd_salary_tax_is_booked_in_exact_lbp", "tests.test_v2_9_84.StatementAuditCashTest.test_audit_trail_and_cash_check", "tests.test_v2_9_84.StatementAuditCashTest.test_statement_of_account_with_receipts", "tests.test_v2_9_84.VatLockTest.test_saved_quarter_refuses_document_changes", "tests.test_v2_9_84.WindowTest.test_audit_trail_tab_and_cash_warning"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 6.08}

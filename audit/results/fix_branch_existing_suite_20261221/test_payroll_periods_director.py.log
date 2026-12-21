@@ -1,0 +1,12 @@
+test_change_date_from_and_date_to_of_an_existing_period (tests.test_payroll_periods_director.PayrollPeriodsDirectorTest.test_change_date_from_and_date_to_of_an_existing_period) ... ok
+test_director_remuneration_is_not_taxed_and_posts_to_its_account (tests.test_payroll_periods_director.PayrollPeriodsDirectorTest.test_director_remuneration_is_not_taxed_and_posts_to_its_account) ... ok
+test_family_allocation_manual_amount_and_own_account (tests.test_payroll_periods_director.PayrollPeriodsDirectorTest.test_family_allocation_manual_amount_and_own_account) ... ok
+test_overlaps_and_gaps_are_refused_and_nothing_is_saved (tests.test_payroll_periods_director.PayrollPeriodsDirectorTest.test_overlaps_and_gaps_are_refused_and_nothing_is_saved) ... ok
+test_split_a_period_for_may_june_2025 (tests.test_payroll_periods_director.PayrollPeriodsDirectorTest.test_split_a_period_for_may_june_2025) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 1.081s
+
+OK
+
+@@RESULT@@{"run": 5, "passed": ["tests.test_payroll_periods_director.PayrollPeriodsDirectorTest.test_change_date_from_and_date_to_of_an_existing_period", "tests.test_payroll_periods_director.PayrollPeriodsDirectorTest.test_director_remuneration_is_not_taxed_and_posts_to_its_account", "tests.test_payroll_periods_director.PayrollPeriodsDirectorTest.test_family_allocation_manual_amount_and_own_account", "tests.test_payroll_periods_director.PayrollPeriodsDirectorTest.test_overlaps_and_gaps_are_refused_and_nothing_is_saved", "tests.test_payroll_periods_director.PayrollPeriodsDirectorTest.test_split_a_period_for_may_june_2025"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 1.08}

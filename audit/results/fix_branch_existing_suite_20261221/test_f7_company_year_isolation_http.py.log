@@ -1,0 +1,15 @@
+test_historical_journal_and_statement_dialog_are_read_only (tests.test_f7_company_year_isolation_http.CompanyYearHttpIsolationTest.test_historical_journal_and_statement_dialog_are_read_only) ... ok
+test_historical_statement_and_entry_from_current_books (tests.test_f7_company_year_isolation_http.CompanyYearHttpIsolationTest.test_historical_statement_and_entry_from_current_books) ... ok
+test_journal_voucher_can_be_saved_as_a_draft (tests.test_f7_company_year_isolation_http.CompanyYearHttpIsolationTest.test_journal_voucher_can_be_saved_as_a_draft) ... ok
+test_journal_voucher_outside_selected_year_is_rejected (tests.test_f7_company_year_isolation_http.CompanyYearHttpIsolationTest.test_journal_voucher_outside_selected_year_is_rejected) ... ok
+test_mismatched_company_is_denied_on_current_and_multi_year_routes (tests.test_f7_company_year_isolation_http.CompanyYearHttpIsolationTest.test_mismatched_company_is_denied_on_current_and_multi_year_routes) ... ok
+test_missing_or_malformed_fiscal_year_does_not_fall_through_to_another_company (tests.test_f7_company_year_isolation_http.CompanyYearHttpIsolationTest.test_missing_or_malformed_fiscal_year_does_not_fall_through_to_another_company) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 2.416s
+
+OK
+
+Nanza Accounting server running at http://127.0.0.1:40005
+Chart found at: /home/claude/nancy818181/nanza-fix/nanza/accounting/lebanese_accounts.py
+@@RESULT@@{"run": 6, "passed": ["tests.test_f7_company_year_isolation_http.CompanyYearHttpIsolationTest.test_historical_journal_and_statement_dialog_are_read_only", "tests.test_f7_company_year_isolation_http.CompanyYearHttpIsolationTest.test_historical_statement_and_entry_from_current_books", "tests.test_f7_company_year_isolation_http.CompanyYearHttpIsolationTest.test_journal_voucher_can_be_saved_as_a_draft", "tests.test_f7_company_year_isolation_http.CompanyYearHttpIsolationTest.test_journal_voucher_outside_selected_year_is_rejected", "tests.test_f7_company_year_isolation_http.CompanyYearHttpIsolationTest.test_mismatched_company_is_denied_on_current_and_multi_year_routes", "tests.test_f7_company_year_isolation_http.CompanyYearHttpIsolationTest.test_missing_or_malformed_fiscal_year_does_not_fall_through_to_another_company"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 2.42}

@@ -1,0 +1,14 @@
+test_01_schema_integrity_and_foreign_keys (test_audit_database_integrity.AuditDatabaseIntegrity.test_01_schema_integrity_and_foreign_keys) ... ok
+test_02_invoice_save_is_atomic_when_a_late_step_fails (test_audit_database_integrity.AuditDatabaseIntegrity.test_02_invoice_save_is_atomic_when_a_late_step_fails)
+Force a failure after the journal entry is written (the audit-log insert of the invoice): nothing may remain. ... ok
+test_03_payment_save_is_atomic_when_allocation_fails (test_audit_database_integrity.AuditDatabaseIntegrity.test_03_payment_save_is_atomic_when_allocation_fails) ... ok
+test_04_two_writers_on_the_same_file_lose_nothing (test_audit_database_integrity.AuditDatabaseIntegrity.test_04_two_writers_on_the_same_file_lose_nothing) ... ok
+test_05_backup_and_restore_reproduce_the_books_exactly (test_audit_database_integrity.AuditDatabaseIntegrity.test_05_backup_and_restore_reproduce_the_books_exactly) ... ok
+test_06_backup_file_is_a_valid_independent_copy (test_audit_database_integrity.AuditDatabaseIntegrity.test_06_backup_file_is_a_valid_independent_copy) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 6.178s
+
+OK
+
+@@RESULT@@{"run": 6, "passed": ["test_audit_database_integrity.AuditDatabaseIntegrity.test_01_schema_integrity_and_foreign_keys", "test_audit_database_integrity.AuditDatabaseIntegrity.test_02_invoice_save_is_atomic_when_a_late_step_fails", "test_audit_database_integrity.AuditDatabaseIntegrity.test_03_payment_save_is_atomic_when_allocation_fails", "test_audit_database_integrity.AuditDatabaseIntegrity.test_04_two_writers_on_the_same_file_lose_nothing", "test_audit_database_integrity.AuditDatabaseIntegrity.test_05_backup_and_restore_reproduce_the_books_exactly", "test_audit_database_integrity.AuditDatabaseIntegrity.test_06_backup_file_is_a_valid_independent_copy"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 6.18}

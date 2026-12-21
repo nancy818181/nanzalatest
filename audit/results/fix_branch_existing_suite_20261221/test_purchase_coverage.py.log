@@ -1,0 +1,13 @@
+test_inactive_and_parent_accounts_from_list_accounts_are_never_suggested (tests.test_purchase_coverage.ChartSuggestionUsesCompanyListTest.test_inactive_and_parent_accounts_from_list_accounts_are_never_suggested) ... ok
+test_real_company_chart_only_gives_active_posting_accounts (tests.test_purchase_coverage.ChartSuggestionUsesCompanyListTest.test_real_company_chart_only_gives_active_posting_accounts) ... ok
+test_below_threshold_empty_and_incomplete_readings_warn (tests.test_purchase_coverage.PurchaseCoverageNoticeTest.test_below_threshold_empty_and_incomplete_readings_warn) ... ok
+test_enrich_marks_item_suggestions_and_adds_the_notice (tests.test_purchase_coverage.PurchaseCoverageNoticeTest.test_enrich_marks_item_suggestions_and_adds_the_notice) ... ok
+test_nine_of_ten_is_a_success_notice_that_never_allows_posting (tests.test_purchase_coverage.PurchaseCoverageNoticeTest.test_nine_of_ten_is_a_success_notice_that_never_allows_posting) ... ok
+test_purchase_pdf_label_shows_the_coverage_notice_and_still_needs_save (tests.test_purchase_coverage.PurchaseScreenShowsNoticeTest.test_purchase_pdf_label_shows_the_coverage_notice_and_still_needs_save) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.520s
+
+OK
+
+@@RESULT@@{"run": 6, "passed": ["tests.test_purchase_coverage.ChartSuggestionUsesCompanyListTest.test_inactive_and_parent_accounts_from_list_accounts_are_never_suggested", "tests.test_purchase_coverage.ChartSuggestionUsesCompanyListTest.test_real_company_chart_only_gives_active_posting_accounts", "tests.test_purchase_coverage.PurchaseCoverageNoticeTest.test_below_threshold_empty_and_incomplete_readings_warn", "tests.test_purchase_coverage.PurchaseCoverageNoticeTest.test_enrich_marks_item_suggestions_and_adds_the_notice", "tests.test_purchase_coverage.PurchaseCoverageNoticeTest.test_nine_of_ten_is_a_success_notice_that_never_allows_posting", "tests.test_purchase_coverage.PurchaseScreenShowsNoticeTest.test_purchase_pdf_label_shows_the_coverage_notice_and_still_needs_save"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.52}

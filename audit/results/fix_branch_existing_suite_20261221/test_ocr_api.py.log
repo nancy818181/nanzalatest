@@ -1,0 +1,9 @@
+test_rejects_unsupported_file_types_and_company_paths (tests.test_ocr_api.OcrQueueTests.test_rejects_unsupported_file_types_and_company_paths) ... ok
+test_upload_is_stored_and_scoped_to_company (tests.test_ocr_api.OcrQueueTests.test_upload_is_stored_and_scoped_to_company) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.396s
+
+OK
+
+@@RESULT@@{"run": 2, "passed": ["tests.test_ocr_api.OcrQueueTests.test_rejects_unsupported_file_types_and_company_paths", "tests.test_ocr_api.OcrQueueTests.test_upload_is_stored_and_scoped_to_company"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.4}

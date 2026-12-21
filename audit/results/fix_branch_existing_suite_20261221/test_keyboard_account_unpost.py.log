@@ -1,0 +1,14 @@
+test_prefix_and_names_only_return_complete_accounts (tests.test_keyboard_account_unpost.AccountSuggestionTests.test_prefix_and_names_only_return_complete_accounts) ... ok
+test_delete_unposted_admin_draft_cannot_be_reposted (tests.test_keyboard_account_unpost.ManualUnpostTests.test_delete_unposted_admin_draft_cannot_be_reposted) ... ok
+test_delete_waiting_approval_voucher_purges_held_lines (tests.test_keyboard_account_unpost.ManualUnpostTests.test_delete_waiting_approval_voucher_purges_held_lines) ... ok
+test_failed_audit_write_rolls_back_lines_and_state (tests.test_keyboard_account_unpost.ManualUnpostTests.test_failed_audit_write_rolls_back_lines_and_state) ... ok
+test_period_preview_includes_sources_and_requires_same_year (tests.test_keyboard_account_unpost.ManualUnpostTests.test_period_preview_includes_sources_and_requires_same_year) ... ok
+test_period_rolls_back_every_voucher_on_second_failure (tests.test_keyboard_account_unpost.ManualUnpostTests.test_period_rolls_back_every_voucher_on_second_failure) ... ok
+test_unpost_requires_reason_and_is_audited_once (tests.test_keyboard_account_unpost.ManualUnpostTests.test_unpost_requires_reason_and_is_audited_once) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 1.464s
+
+OK
+
+@@RESULT@@{"run": 7, "passed": ["tests.test_keyboard_account_unpost.AccountSuggestionTests.test_prefix_and_names_only_return_complete_accounts", "tests.test_keyboard_account_unpost.ManualUnpostTests.test_delete_unposted_admin_draft_cannot_be_reposted", "tests.test_keyboard_account_unpost.ManualUnpostTests.test_delete_waiting_approval_voucher_purges_held_lines", "tests.test_keyboard_account_unpost.ManualUnpostTests.test_failed_audit_write_rolls_back_lines_and_state", "tests.test_keyboard_account_unpost.ManualUnpostTests.test_period_preview_includes_sources_and_requires_same_year", "tests.test_keyboard_account_unpost.ManualUnpostTests.test_period_rolls_back_every_voucher_on_second_failure", "tests.test_keyboard_account_unpost.ManualUnpostTests.test_unpost_requires_reason_and_is_audited_once"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 1.46}

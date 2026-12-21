@@ -111,7 +111,10 @@ def _load_lines(db, options):
         if bilan and not result and first not in "12345": continue
         if result and not bilan and first not in "67": continue
         row["account_currency"] = (row.get("line_currency") or row["currency"] or "USD").upper()
-        if currencies and row["account_currency"] not in currencies: continue
+        if currencies and row["account_currency"] not in currencies:
+            # Audit F-03: the settlement memo line of a chosen currency needs the party lines kept in another currency
+            if not (options.get("_settlement_memo") and _settlement_fx_line(row) and row["currency"].upper() in currencies): continue
+            row["_memo_only"] = True
         for field in ("debit", "credit", "amount", "amount_lbp", "amount_usd", "revalue_amount"):
             value = row.get(field)
             if value in (None, ""): continue
@@ -161,6 +164,15 @@ def _load_lines(db, options):
     return kept
 
 
+def _settlement_fx_line(row):
+    """Audit F-03: a customer / supplier line of an automatic settlement exchange difference, kept in the party's own
+    currency (native amount 0) while the entry is in another currency."""
+    return row.get("source_type") in ("payment_fx", "payment_fx_reversal") and row["account_currency"] != (row["currency"] or "USD").upper()
+
+
+SETTLEMENT_FX_CODE = "FX-SETTLE"
+
+
 def _column_value(row, column):
     return row["signed"]["account"] if column == "account" else row["signed"][column]
 
@@ -190,6 +202,9 @@ def build_account_report(db, options):
     # The statement's opening balance needs every eligible entry before date_from.
     # _load_lines otherwise applies date_from in SQL and leaves the opening at zero.
     line_options = {**options, "date_from": None} if carry else options
+    # Audit F-03 (owner's choice 1): settlement memo line per currency - not in a report of chosen accounts (From / To)
+    memo = first == "account" and not detailed and not _digits(options.get("account_from")) and not _digits(options.get("account_to"))
+    if memo: line_options = {**line_options, "_settlement_memo": True}
     lines = _load_lines(db, line_options)
     # When the 1st column is the account currency each currency is reported separately.
     def group_currency(row):
@@ -198,8 +213,37 @@ def build_account_report(db, options):
         if split_projects: currency += " | Project " + (f"{row['project_code']} {row['project_name']}" if row["project_code"] else "(none)")
         return currency
     accounts = {}
+    shown = {c.upper() for c in (options.get("currencies") or []) if c}
+    def settlement_memo(row):
+        """Audit F-03: the entry-currency side of a payment_fx party line (amount and equivalents) on a memo line of the
+        entry currency, and the opposite equivalents on a memo line of the party currency (native 0), so each currency
+        balances on its own. No account row changes; nothing is written to the books."""
+        entry_currency = (row["currency"] or "USD").upper(); party_currency = row["account_currency"]
+        for currency, sign, name in ((entry_currency, 1, f"Settlement exchange differences (party lines kept in {party_currency})"),
+                                     (party_currency, -1, f"Settlement exchange differences (booked in {entry_currency})")):
+            if shown and currency not in shown: continue
+            group = currency
+            if split: group += " | Department " + (f"{row['department_code']} {row['department_name']}" if row["department_code"] else "(none)")
+            if split_projects: group += " | Project " + (f"{row['project_code']} {row['project_name']}" if row["project_code"] else "(none)")
+            item = accounts.setdefault((group, SETTLEMENT_FX_CODE + name), {"currency": group, "code": SETTLEMENT_FX_CODE, "name": name, "memo": True,
+                "opening": {c: ZERO for c in columns}, "debit": {c: ZERO for c in columns}, "credit": {c: ZERO for c in columns}, "lines": [], "months": {}})
+            values = {c: (row["signed"]["entry"] if sign > 0 else ZERO) if c == "account" else sign * _column_value(row, c) for c in columns}
+            if row["iso_date"] < date_from:
+                for c in columns: item["opening"][c] += values[c]
+                continue
+            for c in columns:
+                if values[c] >= 0: item["debit"][c] += values[c]
+                else: item["credit"][c] += -values[c]
+            item["lines"].append(row)
+            if monthly:
+                month = item["months"].setdefault(row["iso_date"][:7], {"debit": {c: ZERO for c in columns}, "credit": {c: ZERO for c in columns}})
+                for c in columns:
+                    if values[c] >= 0: month["debit"][c] += values[c]
+                    else: month["credit"][c] += -values[c]
     for row in lines:
         if row["iso_date"] > date_to: continue
+        if memo and _settlement_fx_line(row): settlement_memo(row)
+        if row.get("_memo_only"): continue
         code = row["code"] if not summary else _digits(row["code"])[:summary_digits] or row["code"]
         key = (group_currency(row), code)
         account = accounts.setdefault(key, {"currency": key[0], "code": code, "name": row["name_en"], "opening": {c: ZERO for c in columns},
@@ -224,8 +268,9 @@ def build_account_report(db, options):
     for account in accounts.values():
         account["closing"] = {c: account["opening"][c] + account["debit"][c] - account["credit"][c] for c in columns}
     items = [a for a in accounts.values() if not (non_zero and all(abs(a["closing"][c]) < Decimal("0.005") for c in columns))
-             and (a["lines"] or any(a["opening"][c] for c in columns))]
-    items.sort(key=lambda a: (a["currency"], a["name"].casefold()) if by_description else (a["currency"], _key(a["code"])))
+             and (a["lines"] or any(a["opening"][c] for c in columns))
+             and not (a.get("memo") and not any(a[k][c] for k in ("opening", "debit", "credit") for c in columns))]
+    items.sort(key=lambda a: (a["currency"], bool(a.get("memo")), a["name"].casefold()) if by_description else (a["currency"], bool(a.get("memo")), _key(a["code"])))
     label = {"account": "", **{code:f" ({code})" for code in db.currency_codes()}}
     def money_headers(prefix=""):
         result = []
@@ -372,6 +417,8 @@ def build_account_report(db, options):
             rows.append([account["code"], account["name"]] + currency_cells(account["opening"], account["debit"], account["credit"]) + budget_cells([account]))
             if monthly: totals.append(len(rows) - 1)
             next_code = _digits(group[index + 1]["code"]) if index + 1 < len(group) and not by_description else None
+            if account.get("memo"): continue  # Audit F-03: no chapter subtotal for the settlement memo line
+            if next_code is not None and group[index + 1].get("memo"): next_code = None
             for level in sorted(chapter_levels, reverse=True):
                 prefix = _digits(account["code"])[:level]
                 if next_code is None or next_code[:level] != prefix:
@@ -379,7 +426,7 @@ def build_account_report(db, options):
                     rows.append(subtotal_row(prefix, members)); totals.append(len(rows) - 1)
         record_usd_totals(group)
         grand_opening, grand_debit, grand_credit = sums(group)
-        rows.append(["GRAND TOTAL", f"{sum(1 for a in group if not a.get('budget_group'))} account(s)"]
+        rows.append(["GRAND TOTAL", f"{sum(1 for a in group if not a.get('budget_group') and not a.get('memo'))} account(s)"]
                     + currency_cells(grand_opening, grand_debit, grand_credit, [a["closing"] for a in group]) + (["", "", "", ""] if with_budget else []))
         totals.append(len(rows) - 1)
         if with_budget:
@@ -417,7 +464,7 @@ def build_account_report(db, options):
             (f"Filters: {options['filter_text']}   " if options.get("filter_text") else "Department / project filter applied   " if options.get("department_id") or \
                 options.get("project_id") or options.get("department_ids") or options.get("project_ids") else "") + \
                     f"Printed: {display_date(options.get('print_date')) if options.get('print_date') else datetime.now().strftime('%d-%m-%Y')}"]
-    return {"title": title, "meta": meta, "sections": sections, "account_count": len(items)}
+    return {"title": title, "meta": meta, "sections": sections, "account_count": sum(1 for a in items if not a.get("memo"))}
 
 
 def _parent_name(db, code):

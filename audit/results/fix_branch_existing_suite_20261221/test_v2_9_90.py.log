@@ -1,0 +1,12 @@
+test_accounts_of_new_items_and_sales_routing (tests.test_v2_9_90.ItemAccountsTest.test_accounts_of_new_items_and_sales_routing) ... ok
+test_new_company_has_the_standard_chart_only (tests.test_v2_9_90.NewCompanyTest.test_new_company_has_the_standard_chart_only) ... ok
+test_amount_in_words_is_not_the_vat (tests.test_v2_9_90.PdfTotalsTest.test_amount_in_words_is_not_the_vat) ... ok
+test_auto_calculate (tests.test_v2_9_90.PurchaseScreenTest.test_auto_calculate) ... ok
+test_partial_pdf_keeps_the_invoice_amounts (tests.test_v2_9_90.PurchaseScreenTest.test_partial_pdf_keeps_the_invoice_amounts) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.647s
+
+OK
+
+@@RESULT@@{"run": 5, "passed": ["tests.test_v2_9_90.ItemAccountsTest.test_accounts_of_new_items_and_sales_routing", "tests.test_v2_9_90.NewCompanyTest.test_new_company_has_the_standard_chart_only", "tests.test_v2_9_90.PdfTotalsTest.test_amount_in_words_is_not_the_vat", "tests.test_v2_9_90.PurchaseScreenTest.test_auto_calculate", "tests.test_v2_9_90.PurchaseScreenTest.test_partial_pdf_keeps_the_invoice_amounts"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.65}

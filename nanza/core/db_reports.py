@@ -7,6 +7,7 @@ from database_common import (  # 2.9.102: the names this module uses (no more 'i
     datetime, Decimal, json, utcnow
 )
 from database_common import _soft_iso  # noqa: F401
+from decimal import ROUND_HALF_UP  # Audit F-12
 from settlements import posted_payment_sql, invoice_kind as payment_invoice_kind, settlement_sign
 
 # 2.9.132 (H-01): the statements read POSTED entries only - the same rule as the trial balance (a draft voucher or the
@@ -33,6 +34,25 @@ def _exact_amount(positive, negative):
     """2.9.133 (MONEY-FLOAT-001): positive - negative worked out as exact Decimals, then turned into a number once.
     Subtracting two floats gave 110.47999999999999 instead of 110.48; both inputs are already exact to 6 decimals (DSUM)."""
     return _report_number(Decimal(str(positive or 0)) - Decimal(str(negative or 0)))
+
+
+# Audit F-12: cash in / out of each line added exactly from the stored text (the side is still chosen by comparing the
+# amounts; a line normally has one side). Was DSUM(CAST(debit AS REAL)-CAST(credit AS REAL)), which lost cents in REAL.
+EXACT_CASH_SIDES = """DSUM_EXACT(CASE WHEN CAST(j.debit AS REAL)>CAST(j.credit AS REAL) THEN j.debit END) in_debit,
+    DSUM_EXACT(CASE WHEN CAST(j.debit AS REAL)>CAST(j.credit AS REAL) THEN j.credit END) in_credit,
+    DSUM_EXACT(CASE WHEN CAST(j.debit AS REAL)<CAST(j.credit AS REAL) THEN j.credit END) out_credit,
+    DSUM_EXACT(CASE WHEN CAST(j.debit AS REAL)<CAST(j.credit AS REAL) THEN j.debit END) out_debit"""
+
+
+def _exact_side(row, side):
+    def value(key):
+        try: return Decimal(str(row[key] or 0))
+        except ArithmeticError: return Decimal("0")
+    return value("in_debit") - value("in_credit") if side == "in" else value("out_credit") - value("out_debit")
+
+
+def _cents(value):
+    return _report_number(Decimal(str(value)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
 
 def _report_number(value):
@@ -105,9 +125,9 @@ class ReportsStore:
                 digits = "".join(ch for ch in str(row.get("code") or "") if ch.isdigit())
                 if not digits.startswith(("51", "53")) or row.get("source_type") in ("opening", "year_close"):
                     continue
-                value = float(row["signed"].get(currency) or 0)
+                value = Decimal(str(row["signed"].get(currency) or 0))  # Audit F-12: Decimal, not float
                 key = (row["iso_date"][:7], currency, row.get("source_type") or "other")
-                item = grouped.setdefault(key, {"inflow": 0.0, "outflow": 0.0})
+                item = grouped.setdefault(key, {"inflow": Decimal("0"), "outflow": Decimal("0")})
                 if value > 0: item["inflow"] += value
                 else: item["outflow"] -= value
         else:
@@ -123,19 +143,18 @@ class ReportsStore:
             with self.connect() as db:
                 rows = db.execute(f"""SELECT substr({normalized_date},1,7) month,e.currency,
                     COALESCE(e.source_type,'other') source,
-                    DSUM(CASE WHEN CAST(j.debit AS REAL)-CAST(j.credit AS REAL)>0 THEN CAST(j.debit AS REAL)-CAST(j.credit AS REAL) ELSE 0 END) inflow,
-                    DSUM(CASE WHEN CAST(j.debit AS REAL)-CAST(j.credit AS REAL)<0 THEN CAST(j.credit AS REAL)-CAST(j.debit AS REAL) ELSE 0 END) outflow
+                    {EXACT_CASH_SIDES}
                     FROM journal_lines j JOIN journal_entries e ON e.id=j.entry_id JOIN accounts a ON a.id=j.account_id
                     WHERE {' AND '.join(conditions)} GROUP BY month,e.currency,source ORDER BY month,e.currency,source""", parameters)
                 for row in rows:
                     grouped[(row["month"], row["currency"], row["source"])] = {
-                        "inflow": float(row["inflow"] or 0), "outflow": float(row["outflow"] or 0)}
+                        "inflow": _exact_side(row, "in"), "outflow": _exact_side(row, "out")}
         result = []
         for (month, code, source), values in sorted(grouped.items()):
             result.append({"month": month, "currency": code, "source": source,
                            "category": categories.get(source, "Other Cash Movement"),
-                           "inflow": round(values["inflow"], 2), "outflow": round(values["outflow"], 2),
-                           "net": round(values["inflow"] - values["outflow"], 2)})
+                           "inflow": _cents(values["inflow"]), "outflow": _cents(values["outflow"]),
+                           "net": _cents(values["inflow"] - values["outflow"])})
         return result
 
     def balance_sheet_converted(self, to_date=None, currency="USD"):
@@ -211,7 +230,7 @@ class ReportsStore:
                 DSUM(({document_sign})*(CAST(total AS REAL)-CAST(COALESCE(amount_paid,'0') AS REAL))) outstanding
                 FROM invoices WHERE status='posted'
                 GROUP BY kind,currency""").fetchall()
-            expense_rows=db.execute("""SELECT currency,DSUM(CAST(subtotal AS REAL)) subtotal
+            expense_rows=db.execute("""SELECT currency,DSUM(subtotal) subtotal
                 FROM expenses GROUP BY currency""").fetchall()
             # Preserve the existing DD-MM-YYYY due date interpretation.
             overdue_rows=db.execute("""SELECT currency,COUNT(*) overdue FROM invoices
@@ -400,8 +419,8 @@ class ReportsStore:
 
     def dashboard(self):
         with self.connect() as db:
-            rows = db.execute("""SELECT kind,currency,DSUM(CAST(subtotal AS REAL)) subtotal,
-                DSUM(CAST(vat AS REAL)) vat,DSUM(CAST(total AS REAL)) total,COUNT(*) count,
+            rows = db.execute("""SELECT kind,currency,DSUM(subtotal) subtotal,
+                DSUM(vat) vat,DSUM(total) total,COUNT(*) count,
                 DSUM(CASE WHEN kind='sale' THEN CAST(total AS REAL) ELSE 0 END) debit,
                 DSUM(CASE WHEN kind='purchase' THEN CAST(total AS REAL) ELSE 0 END) credit
                 FROM invoices WHERE status NOT IN ('cancelled','deleted','void') AND COALESCE(source_file,'')<>'Opening balances' GROUP BY kind,currency""").fetchall()
@@ -542,6 +561,8 @@ class ReportsStore:
                 item["opening"]+=debit-credit; item["usd_opening"]+=usd_d-usd_c; item["lbp_opening"]+=lbp_d-lbp_c  # already exact Decimals
                 continue
             for field,value in (("debit",debit),("credit",credit),("usd_debit",usd_d),("usd_credit",usd_c),("lbp_debit",lbp_d),("lbp_credit",lbp_c)): item[field]+=value
+        if not (account_code or account_from or account_to):  # a trial balance of chosen accounts shows only those accounts
+            self._settlement_fx_memo_rows(where_clause,parameters,from_date,totals,iso_day)
         for item in totals.values():
             item["balance"]=item["debit"]-item["credit"]
             item["usd_balance"]=item["usd_debit"]-item["usd_credit"]
@@ -552,6 +573,53 @@ class ReportsStore:
             for field,value in list(item.items()):
                 if isinstance(value,Decimal): item[field]=_report_number(value)
         return list(totals.values())
+
+    SETTLEMENT_FX_CODE="FX-SETTLE"  # Audit F-03 (owner's choice 1, 21-12-2026): not an account, a memo line of the trial balance
+
+    def _settlement_fx_memo_rows(self,where_clause,parameters,from_date,totals,iso_day):
+        """Audit F-03 (owner's choice 1): an automatic settlement exchange difference ('payment_fx') is booked in the entry
+        currency (USD: 0.01 loss), but its customer / supplier line is kept in the party's own currency with native amount 0,
+        so the party balance stays free of FX cents (design kept). The native trial balance of the entry currency therefore
+        lacked one side. One memo line per currency, 'Settlement exchange differences', shows that side: in the entry
+        currency the party lines' amount (and equivalents); in the party currency only the opposite equivalents (native 0).
+        Each currency then balances on its own, natively and in equivalents; the grand totals of the equivalents and every
+        account row are unchanged, nothing is written to the books."""
+        fx="e.source_type IN ('payment_fx','payment_fx_reversal') AND COALESCE(j.line_currency,e.currency)<>e.currency"
+        where=(where_clause+" AND " if where_clause else " WHERE ")+fx
+        signed_usd="(CASE WHEN CAST(j.credit AS REAL)>0 THEN -1 ELSE 1 END)*CAST(j.amount_usd AS REAL)"
+        signed_lbp="(CASE WHEN CAST(j.credit AS REAL)>0 THEN -1 ELSE 1 END)*CAST(j.amount_lbp AS REAL)"
+        with self.connect() as db:
+            rows=[dict(r) for r in db.execute(f"""SELECT e.currency entry_currency,COALESCE(j.line_currency,e.currency) party_currency,e.entry_date,
+                DSUM_EXACT(j.debit) debit,DSUM_EXACT(j.credit) credit,
+                DSUM_EXACT(CASE WHEN {signed_usd}>0 THEN ltrim(j.amount_usd,'-+') ELSE '0' END) usd_debit,
+                DSUM_EXACT(CASE WHEN {signed_usd}<0 THEN ltrim(j.amount_usd,'-+') ELSE '0' END) usd_credit,
+                DSUM_EXACT(CASE WHEN {signed_lbp}>0 THEN ltrim(j.amount_lbp,'-+') ELSE '0' END) lbp_debit,
+                DSUM_EXACT(CASE WHEN {signed_lbp}<0 THEN ltrim(j.amount_lbp,'-+') ELSE '0' END) lbp_credit
+                FROM journal_lines j JOIN accounts a ON a.id=j.account_id JOIN journal_entries e ON e.id=j.entry_id
+                LEFT JOIN invoices i ON e.source_type='invoice' AND i.id=e.source_id
+                {where} GROUP BY e.currency,COALESCE(j.line_currency,e.currency),e.entry_date""",parameters)]
+        fields=("opening","debit","credit","balance","closing_balance","usd_opening","usd_debit","usd_credit","usd_balance",
+                "usd_closing_balance","lbp_opening","lbp_debit","lbp_credit","lbp_balance","lbp_closing_balance")
+        def memo(currency,name):
+            key=(self.SETTLEMENT_FX_CODE,name,currency)
+            if key not in totals:
+                totals[key]={"code":self.SETTLEMENT_FX_CODE,"name_en":name,"currency":currency,"memo":True,**{f:Decimal("0") for f in fields}}
+            return totals[key]
+        for row in rows:
+            value={k:Decimal(str(row[k] or 0)) for k in ("debit","credit","usd_debit","usd_credit","lbp_debit","lbp_credit")}
+            entry=memo(row["entry_currency"],f"Settlement exchange differences (party lines kept in {row['party_currency']})")
+            party=memo(row["party_currency"],f"Settlement exchange differences (booked in {row['entry_currency']})")
+            if from_date and iso_day(str(row["entry_date"] or ""))<from_date:
+                entry["opening"]+=value["debit"]-value["credit"]
+                for target in ("usd","lbp"):
+                    entry[f"{target}_opening"]+=value[f"{target}_debit"]-value[f"{target}_credit"]
+                    party[f"{target}_opening"]-=value[f"{target}_debit"]-value[f"{target}_credit"]
+                continue
+            entry["debit"]+=value["debit"]; entry["credit"]+=value["credit"]
+            for target in ("usd","lbp"):
+                entry[f"{target}_debit"]+=value[f"{target}_debit"]; entry[f"{target}_credit"]+=value[f"{target}_credit"]
+                party[f"{target}_debit"]+=value[f"{target}_credit"]; party[f"{target}_credit"]+=value[f"{target}_debit"]
+        for key in [k for k,v in totals.items() if v.get("memo") and not any(v[f] for f in fields)]: del totals[key]
 
     def general_ledger(self, account_code=None, from_date=None, to_date=None, currency=None):
         from_date=_soft_iso(from_date); to_date=_soft_iso(to_date)  # 2.9.63: DD-MM-YYYY or YYYY-MM-DD
@@ -614,8 +682,7 @@ class ReportsStore:
         if currency: conditions.append("e.currency=?"); parameters.append(currency)
         with self.connect() as db:
             lines=db.execute(f"""SELECT e.currency,COALESCE(e.source_type,'other') source,
-                DSUM(CASE WHEN CAST(j.debit AS REAL)-CAST(j.credit AS REAL)>0 THEN CAST(j.debit AS REAL)-CAST(j.credit AS REAL) ELSE 0 END) inflow,
-                DSUM(CASE WHEN CAST(j.debit AS REAL)-CAST(j.credit AS REAL)<0 THEN CAST(j.credit AS REAL)-CAST(j.debit AS REAL) ELSE 0 END) outflow
+                {EXACT_CASH_SIDES}
                 FROM journal_lines j JOIN journal_entries e ON e.id=j.entry_id JOIN accounts a ON a.id=j.account_id
                 WHERE {' AND '.join(conditions)} GROUP BY e.currency,COALESCE(e.source_type,'other')""",parameters).fetchall()
         grouped={}
@@ -623,9 +690,9 @@ class ReportsStore:
             category={"invoice":"Operating - Invoices","expense":"Operating - Expenses","payroll":"Operating - Payroll",
                 "payment":"Operating - Receipts / Payments","opening":"Opening Balance","year_close":"Year Closing"}.get(line["source"],"Other Cash Movement")
             item=grouped.setdefault((line["currency"],category),{"currency":line["currency"],"category":category,"inflow":Decimal("0"),"outflow":Decimal("0"),"net":Decimal("0")})
-            item["inflow"]+=Decimal(str(line["inflow"] or 0)); item["outflow"]+=Decimal(str(line["outflow"] or 0)); item["net"]=item["inflow"]-item["outflow"]
-        for item in grouped.values():  # 2.9.97: exact sums, numbers at the end
-            for field in ("inflow","outflow","net"): item[field]=float(item[field])
+            item["inflow"]+=_exact_side(line,"in"); item["outflow"]+=_exact_side(line,"out"); item["net"]=item["inflow"]-item["outflow"]
+        for item in grouped.values():  # 2.9.97: exact sums, numbers at the end (Audit F-12: kept exact when a float cannot hold them)
+            for field in ("inflow","outflow","net"): item[field]=_report_number(item[field])
         return sorted(grouped.values(),key=lambda row:(row["currency"],row["category"]))
 
     def aging_report(self,as_of_date=None,kind=None,currency=None):
@@ -832,8 +899,8 @@ class ReportsStore:
             if to_date: expense_conditions.append(f"{expense_date}<=?"); expense_parameters.append(to_date)
             if currency: expense_conditions.append("currency=?"); expense_parameters.append(currency)
             where=" WHERE "+" AND ".join(expense_conditions) if expense_conditions else ""
-            expenses=[dict(row) for row in db.execute(f"""SELECT currency,COUNT(*) invoices,DSUM(CAST(subtotal AS REAL)) subtotal,
-                DSUM(CAST(vat AS REAL)) vat,DSUM(CAST(total AS REAL)) total,
+            expenses=[dict(row) for row in db.execute(f"""SELECT currency,COUNT(*) invoices,DSUM(subtotal) subtotal,
+                DSUM(vat) vat,DSUM(total) total,
                 DSUM(CASE WHEN COALESCE(vat_recoverable,1)=1 AND COALESCE(vat_use,'mixed')<>'exempt'
                      THEN CAST(vat AS REAL) ELSE 0 END) eligible_vat FROM expenses{where} GROUP BY currency""",expense_parameters)]
         for row in expenses: invoice_rows.append({**row,"kind":"expense"})

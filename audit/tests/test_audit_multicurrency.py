@@ -157,6 +157,102 @@ class AuditMultiCurrency(SyntheticCompanyTest):
         for value in amounts:
             self.assertEqual(D(value), D(value).quantize(CENT), f"stored journal amount {value} has more than 2 decimals")
 
+    # ---- F-03, owner's choice 1 (21-12-2026): a "Settlement exchange differences" memo line per currency -------------
+    def _fx_scenario(self, supplier=False):
+        inv = self.sale("PS-000012", "25-07-2026", "Audit FX Rounding",
+                        [{"description": "x", "quantity": "1", "unit_price": "13212605.00", "vat_rate": "11"}], currency="LBP")
+        self.db.add_payment({"kind": "customer_receipt", "party_id": self.invoice_party(inv), "payment_date": "25-07-2026",
+                             "currency": "LBP", "amount": "7332995.78", "allocations": [{"invoice_id": inv, "amount": "7332995.78"}]}, self.uid)
+        if not supplier: return inv
+        pur = self.purchase("PP-000044", "02-08-2026", "Audit FX Supplier",
+                            [{"description": "x", "quantity": "1", "unit_price": "13212605.00", "vat_rate": "11"}], currency="LBP")
+        self.db.add_payment({"kind": "supplier_payment", "party_id": self.invoice_party(pur), "payment_date": "02-08-2026",
+                             "currency": "LBP", "amount": "7332995.78", "allocations": [{"invoice_id": pur, "amount": "7332995.78"}]}, self.uid)
+        with self.db.connect() as c:
+            fx = c.execute("SELECT COUNT(*) FROM journal_entries WHERE source_type='payment_fx'").fetchone()[0]
+        self.assertEqual(fx, 2, "the scenario must create an automatic settlement exchange difference on each side")
+        return inv
+
+    def test_13_each_currency_balances_natively_and_in_equivalents_with_the_memo_line(self):
+        self._fx_scenario(supplier=True); self.assert_every_entry_balances()
+        rows = self.db.trial_balance(to_date="31-12-2026")
+        for currency in ("USD", "LBP"):
+            group = [r for r in rows if r["currency"] == currency]
+            for left, right in (("debit", "credit"), ("usd_debit", "usd_credit"), ("lbp_debit", "lbp_credit")):
+                self.assertEqual(sum((D(r[left]) for r in group), ZERO), sum((D(r[right]) for r in group), ZERO), f"{currency} {left}/{right}")
+        memo = [r for r in rows if r.get("memo")]
+        self.assertTrue(memo and all(r["code"] == "FX-SETTLE" for r in memo))
+        # the memo lines move nothing between currencies: grand totals of the equivalents are unchanged
+        for field in ("usd", "lbp"):
+            net = sum((D(r[f"{field}_debit"]) - D(r[f"{field}_credit"]) for r in memo), ZERO)
+            self.assertEqual(net, ZERO)
+        # the customer keeps no FX cents in its own currency (developer design kept): native LBP balance = invoice - receipt
+        customer = [r for r in rows if r["currency"] == "LBP" and r["name_en"].startswith("Client - Audit FX Rounding")]
+        self.assertEqual(D(customer[0]["balance"]), Decimal("7332995.77"))
+
+    def test_14_account_currency_report_balances_per_currency_in_every_view(self):
+        self._fx_scenario()
+        import ledger_reports
+        for second in ("none", "USD", "LBP"):
+            for extra in ({}, {"currencies": ["USD"]}, {"date_from": "01-08-2026", "carry_forward": True}, {"chapters": True}):
+                options = {"first_column": "account", "second_column": second, "date_to": "31-12-2026", "carry_forward": False, **extra}
+                report = ledger_reports.build_account_report(self.db, options)
+                for section in report["sections"]:
+                    grand = section["rows"][-1] if section["rows"][-1][0] == "GRAND TOTAL" else next(r for r in section["rows"] if r[0] == "GRAND TOTAL")
+                    money = [D(v) for v in grand[2:]]
+                    step = 4 if options.get("carry_forward") else 3
+                    for start in range(0, len(money), step):
+                        balance = money[start + step - 1]
+                        self.assertEqual(balance, ZERO, f"{section['heading']} {options} not balanced: {grand}")
+                if extra.get("currencies") == ["USD"]:
+                    self.assertEqual([s["heading"] for s in report["sections"]], ["Trial balance - USD"])
+        usd_view = ledger_reports.build_account_report(self.db, {"first_column": "USD", "second_column": "LBP", "date_to": "31-12-2026", "carry_forward": False})
+        self.assertFalse(any(r[0] == "FX-SETTLE" for s in usd_view["sections"] for r in s["rows"]), "no memo line in the equivalent view")
+        grand = usd_view["sections"][0]["rows"][-1]
+        self.assertEqual((D(grand[4]), D(grand[7])), (ZERO, ZERO))
+
+    def test_15_memo_line_writes_nothing_and_follows_the_period(self):
+        self._fx_scenario()
+        with self.db.connect() as c:
+            before = c.execute("SELECT COUNT(*), (SELECT COUNT(*) FROM journal_lines), (SELECT COUNT(*) FROM accounts) FROM journal_entries").fetchone()
+        rows = self.db.trial_balance(from_date="01-09-2026", to_date="31-12-2026")
+        usd = [r for r in rows if r["currency"] == "USD"]
+        self.assertEqual(sum((D(r["opening"]) for r in usd), ZERO), ZERO, "USD opening balances after the memo line")
+        self.assertEqual(sum((D(r["closing_balance"]) for r in usd), ZERO), ZERO)
+        with self.db.connect() as c:
+            self.assertEqual(tuple(before), tuple(c.execute("SELECT COUNT(*), (SELECT COUNT(*) FROM journal_lines), (SELECT COUNT(*) FROM accounts) FROM journal_entries").fetchone()))
+            self.assertIsNone(c.execute("SELECT 1 FROM accounts WHERE code='FX-SETTLE'").fetchone())
+
+    # ---- F-12 (owner approved 21-12-2026): amounts that a float (REAL) cannot hold to the cent -------------------------
+    BIG = Decimal("377593196874477.61"); SMALL = Decimal("1236.47"); NET = Decimal("377593196873241.14")  # REAL gave ...241.10
+
+    def _big_lbp_cash(self):
+        self.voucher("JV-BIG-1", "10-03-2026", [("531", str(self.BIG), "0"), ("1013", "0", str(self.BIG))], currency="LBP")
+        self.voucher("JV-BIG-2", "11-03-2026", [("1013", str(self.SMALL), "0"), ("531", "0", str(self.SMALL))], currency="LBP")
+
+    def test_16_balance_transfer_moves_the_exact_balance(self):
+        self._big_lbp_cash()
+        self.db.transfer_balance("531", "5121", "31-03-2026", self.uid, "Audit transfer")
+        self.assertEqual(self.raw_balance("5121", "LBP"), self.NET)
+        self.assertEqual(self.raw_balance("531", "LBP"), ZERO)
+
+    def test_17_cash_flow_reports_are_exact(self):
+        self._big_lbp_cash()
+        rows = [r for r in self.db.cash_flow(currency="LBP")]
+        self.assertEqual(sum((D(r["inflow"]) for r in rows), ZERO), self.BIG)
+        self.assertEqual(sum((D(r["net"]) for r in rows), ZERO), self.NET)
+        monthly = [r for r in self.db.cash_flow_monthly(currency="LBP")]
+        self.assertEqual(sum((D(r["net"]) for r in monthly), ZERO), self.NET)
+
+    def test_18_open_documents_amount_is_exact(self):
+        inv = self.sale("S-BIG-OPEN", "10-03-2026", "Audit Big Open", [{"description": "x", "quantity": "1",
+                        "unit_price": str(self.BIG), "vat_rate": "0"}], currency="LBP")
+        party = self.invoice_party(inv)
+        self.db.add_payment({"kind": "customer_receipt", "party_id": party, "payment_date": "11-03-2026", "currency": "LBP",
+                             "amount": str(self.SMALL), "allocations": [{"invoice_id": inv, "amount": str(self.SMALL)}]}, self.uid)
+        row = next(r for r in self.db.open_documents(party) if r["id"] == inv)
+        self.assertEqual(D(row["open_amount"]), self.NET)
+
 
 if __name__ == "__main__":
     unittest.main()

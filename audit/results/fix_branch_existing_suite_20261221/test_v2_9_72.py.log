@@ -1,0 +1,15 @@
+test_purchases_expenses_and_payments_can_delete_several_rows (tests.test_v2_9_72.BulkDeleteImportTest.test_purchases_expenses_and_payments_can_delete_several_rows) ... ok
+test_invoice_line_without_rate_takes_the_company_rate (tests.test_v2_9_72.VatRateUsedTest.test_invoice_line_without_rate_takes_the_company_rate) ... ok
+test_item_standard_vat_is_the_company_rate (tests.test_v2_9_72.VatRateUsedTest.test_item_standard_vat_is_the_company_rate) ... ok
+test_lebanese_return_is_unchanged_in_lbp (tests.test_v2_9_72.VatReturnCurrencyTest.test_lebanese_return_is_unchanged_in_lbp) ... ok
+test_return_in_aed_at_5_percent_with_usd_next_to_it (tests.test_v2_9_72.VatReturnCurrencyTest.test_return_in_aed_at_5_percent_with_usd_next_to_it) ... ok
+test_company_is_created_with_its_vat (tests.test_v2_9_72.VatSettingsTest.test_company_is_created_with_its_vat) ... ok
+test_lebanese_defaults_and_settings_can_change_them (tests.test_v2_9_72.VatSettingsTest.test_lebanese_defaults_and_settings_can_change_them) ... ok
+test_rate_is_read_as_a_percentage (tests.test_v2_9_72.VatSettingsTest.test_rate_is_read_as_a_percentage) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 1.904s
+
+OK
+
+@@RESULT@@{"run": 8, "passed": ["tests.test_v2_9_72.BulkDeleteImportTest.test_purchases_expenses_and_payments_can_delete_several_rows", "tests.test_v2_9_72.VatRateUsedTest.test_invoice_line_without_rate_takes_the_company_rate", "tests.test_v2_9_72.VatRateUsedTest.test_item_standard_vat_is_the_company_rate", "tests.test_v2_9_72.VatReturnCurrencyTest.test_lebanese_return_is_unchanged_in_lbp", "tests.test_v2_9_72.VatReturnCurrencyTest.test_return_in_aed_at_5_percent_with_usd_next_to_it", "tests.test_v2_9_72.VatSettingsTest.test_company_is_created_with_its_vat", "tests.test_v2_9_72.VatSettingsTest.test_lebanese_defaults_and_settings_can_change_them", "tests.test_v2_9_72.VatSettingsTest.test_rate_is_read_as_a_percentage"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 1.9}

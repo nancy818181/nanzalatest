@@ -1,0 +1,14 @@
+test_01_payment_numbering_matches_the_former_rule (test_audit_numbering.AuditNumbering.test_01_payment_numbering_matches_the_former_rule) ... ok
+test_02_only_unusual_numbers (test_audit_numbering.AuditNumbering.test_02_only_unusual_numbers) ... ok
+test_03_invoice_numbering_matches_the_former_rule (test_audit_numbering.AuditNumbering.test_03_invoice_numbering_matches_the_former_rule) ... ok
+test_04_numbering_time_does_not_grow_with_the_file (test_audit_numbering.AuditNumbering.test_04_numbering_time_does_not_grow_with_the_file) ... ok
+test_05_accepted_differences_from_the_former_rule (test_audit_numbering.AuditNumbering.test_05_accepted_differences_from_the_former_rule) ... ok
+test_06_the_indexes_are_used (test_audit_numbering.AuditNumbering.test_06_the_indexes_are_used) ... ok
+test_07_expense_journal_and_branch_series (test_audit_numbering.AuditNumbering.test_07_expense_journal_and_branch_series) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 6.901s
+
+OK
+
+@@RESULT@@{"run": 7, "passed": ["test_audit_numbering.AuditNumbering.test_01_payment_numbering_matches_the_former_rule", "test_audit_numbering.AuditNumbering.test_02_only_unusual_numbers", "test_audit_numbering.AuditNumbering.test_03_invoice_numbering_matches_the_former_rule", "test_audit_numbering.AuditNumbering.test_04_numbering_time_does_not_grow_with_the_file", "test_audit_numbering.AuditNumbering.test_05_accepted_differences_from_the_former_rule", "test_audit_numbering.AuditNumbering.test_06_the_indexes_are_used", "test_audit_numbering.AuditNumbering.test_07_expense_journal_and_branch_series"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 6.9}

@@ -1,0 +1,10 @@
+test_before_and_after_in_the_audit_trail (tests.test_v2_9_93.ApprovalTest.test_before_and_after_in_the_audit_trail) ... ok
+test_maker_checker (tests.test_v2_9_93.ApprovalTest.test_maker_checker) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.496s
+
+OK
+
+Nanza Accounting server running at http://127.0.0.1:55491
+@@RESULT@@{"run": 2, "passed": ["tests.test_v2_9_93.ApprovalTest.test_before_and_after_in_the_audit_trail", "tests.test_v2_9_93.ApprovalTest.test_maker_checker"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.5}

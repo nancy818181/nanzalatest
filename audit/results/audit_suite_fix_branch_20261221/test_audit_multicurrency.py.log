@@ -1,0 +1,30 @@
+test_01_lbp_keeps_two_decimals_through_invoice_ledger_and_trial_balance (test_audit_multicurrency.AuditMultiCurrency.test_01_lbp_keeps_two_decimals_through_invoice_ledger_and_trial_balance) ... ok
+test_02_each_currency_balances_on_its_own (test_audit_multicurrency.AuditMultiCurrency.test_02_each_currency_balances_on_its_own) ... ok
+test_03_eur_requires_a_rate_and_converts_with_it (test_audit_multicurrency.AuditMultiCurrency.test_03_eur_requires_a_rate_and_converts_with_it) ... ok
+test_04_equivalent_rounding_is_booked_not_left_unexplained (test_audit_multicurrency.AuditMultiCurrency.test_04_equivalent_rounding_is_booked_not_left_unexplained)
+Per-line USD equivalents of an LBP invoice can round to 0.67 + 0.07 against a total of 0.75; the 0.01 must be ... ok
+test_05_usd_equivalent_trial_balance_balances_for_500_random_lbp_invoices (test_audit_multicurrency.AuditMultiCurrency.test_05_usd_equivalent_trial_balance_balances_for_500_random_lbp_invoices) ... ok
+test_06_large_lbp_totals_stay_exact (test_audit_multicurrency.AuditMultiCurrency.test_06_large_lbp_totals_stay_exact) ... ok
+test_07_realized_exchange_difference_on_settlement (test_audit_multicurrency.AuditMultiCurrency.test_07_realized_exchange_difference_on_settlement)
+LBP invoice 8,950,000 at 89,500 (= USD 100.00) received in full at 90,000 (= USD 99.44): the native LBP ... ok
+test_08_unrealized_difference_is_identified_for_doe (test_audit_multicurrency.AuditMultiCurrency.test_08_unrealized_difference_is_identified_for_doe) ... ok
+test_09_converted_balance_sheet_returns_exact_amounts (test_audit_multicurrency.AuditMultiCurrency.test_09_converted_balance_sheet_returns_exact_amounts)
+Decimal everywhere: a fully settled receivable must show exactly 0, not float residue. ... ok
+test_10_payment_amount_with_three_decimals_is_rounded_to_cents (test_audit_multicurrency.AuditMultiCurrency.test_10_payment_amount_with_three_decimals_is_rounded_to_cents)
+Owner rule (2.9.132): every journal amount has 2 decimals. Checked on the receipt path. ... ok
+test_11_native_usd_trial_balance_balances_after_partial_lbp_receipt (test_audit_multicurrency.AuditMultiCurrency.test_11_native_usd_trial_balance_balances_after_partial_lbp_receipt)
+Found by the volume benchmark. LBP invoice 14,665,991.55 half-paid the same day (7,332,995.78 LBP): the receipt's ... ok
+test_12_year_end_close_works_and_usd_trial_balance_still_balances (test_audit_multicurrency.AuditMultiCurrency.test_12_year_end_close_works_and_usd_trial_balance_still_balances) ... ok
+test_13_each_currency_balances_natively_and_in_equivalents_with_the_memo_line (test_audit_multicurrency.AuditMultiCurrency.test_13_each_currency_balances_natively_and_in_equivalents_with_the_memo_line) ... ok
+test_14_account_currency_report_balances_per_currency_in_every_view (test_audit_multicurrency.AuditMultiCurrency.test_14_account_currency_report_balances_per_currency_in_every_view) ... ok
+test_15_memo_line_writes_nothing_and_follows_the_period (test_audit_multicurrency.AuditMultiCurrency.test_15_memo_line_writes_nothing_and_follows_the_period) ... ok
+test_16_balance_transfer_moves_the_exact_balance (test_audit_multicurrency.AuditMultiCurrency.test_16_balance_transfer_moves_the_exact_balance) ... ok
+test_17_cash_flow_reports_are_exact (test_audit_multicurrency.AuditMultiCurrency.test_17_cash_flow_reports_are_exact) ... ok
+test_18_open_documents_amount_is_exact (test_audit_multicurrency.AuditMultiCurrency.test_18_open_documents_amount_is_exact) ... ok
+
+----------------------------------------------------------------------
+Ran 18 tests in 20.404s
+
+OK
+
+@@RESULT@@{"run": 18, "passed": ["test_audit_multicurrency.AuditMultiCurrency.test_01_lbp_keeps_two_decimals_through_invoice_ledger_and_trial_balance", "test_audit_multicurrency.AuditMultiCurrency.test_02_each_currency_balances_on_its_own", "test_audit_multicurrency.AuditMultiCurrency.test_03_eur_requires_a_rate_and_converts_with_it", "test_audit_multicurrency.AuditMultiCurrency.test_04_equivalent_rounding_is_booked_not_left_unexplained", "test_audit_multicurrency.AuditMultiCurrency.test_05_usd_equivalent_trial_balance_balances_for_500_random_lbp_invoices", "test_audit_multicurrency.AuditMultiCurrency.test_06_large_lbp_totals_stay_exact", "test_audit_multicurrency.AuditMultiCurrency.test_07_realized_exchange_difference_on_settlement", "test_audit_multicurrency.AuditMultiCurrency.test_08_unrealized_difference_is_identified_for_doe", "test_audit_multicurrency.AuditMultiCurrency.test_09_converted_balance_sheet_returns_exact_amounts", "test_audit_multicurrency.AuditMultiCurrency.test_10_payment_amount_with_three_decimals_is_rounded_to_cents", "test_audit_multicurrency.AuditMultiCurrency.test_11_native_usd_trial_balance_balances_after_partial_lbp_receipt", "test_audit_multicurrency.AuditMultiCurrency.test_12_year_end_close_works_and_usd_trial_balance_still_balances", "test_audit_multicurrency.AuditMultiCurrency.test_13_each_currency_balances_natively_and_in_equivalents_with_the_memo_line", "test_audit_multicurrency.AuditMultiCurrency.test_14_account_currency_report_balances_per_currency_in_every_view", "test_audit_multicurrency.AuditMultiCurrency.test_15_memo_line_writes_nothing_and_follows_the_period", "test_audit_multicurrency.AuditMultiCurrency.test_16_balance_transfer_moves_the_exact_balance", "test_audit_multicurrency.AuditMultiCurrency.test_17_cash_flow_reports_are_exact", "test_audit_multicurrency.AuditMultiCurrency.test_18_open_documents_amount_is_exact"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 20.4}

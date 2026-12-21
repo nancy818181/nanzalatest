@@ -1,0 +1,19 @@
+test_invalid_optional_rule_value_does_not_close_previous_period (tests.test_audit_20261124.AuditRegressionTest.test_invalid_optional_rule_value_does_not_close_previous_period) ... ok
+test_logout_revokes_only_the_requested_session (tests.test_audit_20261124.AuditRegressionTest.test_logout_revokes_only_the_requested_session) ... ok
+test_manual_rounding_preserves_price_until_line_calculation (tests.test_audit_20261124.AuditRegressionTest.test_manual_rounding_preserves_price_until_line_calculation) ... ok
+test_negative_manual_values_are_rejected_without_partial_document (tests.test_audit_20261124.AuditRegressionTest.test_negative_manual_values_are_rejected_without_partial_document) ... ok
+test_new_future_period_keeps_prior_rules_and_saved_payroll (tests.test_audit_20261124.AuditRegressionTest.test_new_future_period_keeps_prior_rules_and_saved_payroll) ... ok
+test_ocr_implausible_date_requires_correction (tests.test_audit_20261124.AuditRegressionTest.test_ocr_implausible_date_requires_correction) ... ok
+test_open_allocatable_documents_exclude_draft (tests.test_audit_20261124.AuditRegressionTest.test_open_allocatable_documents_exclude_draft) ... ok
+test_owner_rounding_policy_rounds_third_digit_before_balancing (tests.test_audit_20261124.AuditRegressionTest.test_owner_rounding_policy_rounds_third_digit_before_balancing) ... ok
+test_purchase_screen_calculates_and_saves_same_half_up_amount (tests.test_audit_20261124.AuditRegressionTest.test_purchase_screen_calculates_and_saves_same_half_up_amount) ... ok
+test_q1_advance_allocated_to_q2_invoice_remains_visible_at_q1 (tests.test_audit_20261124.AuditRegressionTest.test_q1_advance_allocated_to_q2_invoice_remains_visible_at_q1) ... ok
+test_realized_fx_gain_loss_partial_full_repeat_and_reversal (tests.test_audit_20261124.AuditRegressionTest.test_realized_fx_gain_loss_partial_full_repeat_and_reversal) ... ok
+test_rule_update_failure_rolls_back_after_writing_and_reopening (tests.test_audit_20261124.AuditRegressionTest.test_rule_update_failure_rolls_back_after_writing_and_reopening) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 3.236s
+
+OK
+
+@@RESULT@@{"run": 12, "passed": ["tests.test_audit_20261124.AuditRegressionTest.test_invalid_optional_rule_value_does_not_close_previous_period", "tests.test_audit_20261124.AuditRegressionTest.test_logout_revokes_only_the_requested_session", "tests.test_audit_20261124.AuditRegressionTest.test_manual_rounding_preserves_price_until_line_calculation", "tests.test_audit_20261124.AuditRegressionTest.test_negative_manual_values_are_rejected_without_partial_document", "tests.test_audit_20261124.AuditRegressionTest.test_new_future_period_keeps_prior_rules_and_saved_payroll", "tests.test_audit_20261124.AuditRegressionTest.test_ocr_implausible_date_requires_correction", "tests.test_audit_20261124.AuditRegressionTest.test_open_allocatable_documents_exclude_draft", "tests.test_audit_20261124.AuditRegressionTest.test_owner_rounding_policy_rounds_third_digit_before_balancing", "tests.test_audit_20261124.AuditRegressionTest.test_purchase_screen_calculates_and_saves_same_half_up_amount", "tests.test_audit_20261124.AuditRegressionTest.test_q1_advance_allocated_to_q2_invoice_remains_visible_at_q1", "tests.test_audit_20261124.AuditRegressionTest.test_realized_fx_gain_loss_partial_full_repeat_and_reversal", "tests.test_audit_20261124.AuditRegressionTest.test_rule_update_failure_rolls_back_after_writing_and_reopening"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 3.24}

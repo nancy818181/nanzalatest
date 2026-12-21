@@ -1,0 +1,14 @@
+test_a_failing_service_does_not_stop_the_dashboard (tests.test_v2_9_60.AttentionTests.test_a_failing_service_does_not_stop_the_dashboard) ... ok
+test_all_good (tests.test_v2_9_60.AttentionTests.test_all_good) ... ok
+test_problems_are_listed (tests.test_v2_9_60.AttentionTests.test_problems_are_listed) ... ok
+test_choice_is_kept_on_this_computer (tests.test_v2_9_60.MenuGroupTests.test_choice_is_kept_on_this_computer) ... ok
+test_every_page_is_in_exactly_one_group (tests.test_v2_9_60.MenuGroupTests.test_every_page_is_in_exactly_one_group) ... ok
+test_pages_without_rights_and_new_pages (tests.test_v2_9_60.MenuGroupTests.test_pages_without_rights_and_new_pages) ... ok
+test_buttons_follow_page_order_and_groups_fold (tests.test_v2_9_60.SideMenuWidgetTests.test_buttons_follow_page_order_and_groups_fold) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.120s
+
+OK
+
+@@RESULT@@{"run": 7, "passed": ["tests.test_v2_9_60.AttentionTests.test_a_failing_service_does_not_stop_the_dashboard", "tests.test_v2_9_60.AttentionTests.test_all_good", "tests.test_v2_9_60.AttentionTests.test_problems_are_listed", "tests.test_v2_9_60.MenuGroupTests.test_choice_is_kept_on_this_computer", "tests.test_v2_9_60.MenuGroupTests.test_every_page_is_in_exactly_one_group", "tests.test_v2_9_60.MenuGroupTests.test_pages_without_rights_and_new_pages", "tests.test_v2_9_60.SideMenuWidgetTests.test_buttons_follow_page_order_and_groups_fold"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.12}

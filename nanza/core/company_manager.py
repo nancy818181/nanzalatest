@@ -321,6 +321,11 @@ class CompanyManager:
         if item.get("vat_by_party",True):  # 2.9.97: Lebanese practice - every customer / supplier has its own VAT account (Accounting Setup to change)
             import vat_ledgers
             vat_ledgers.save_settings(target,{"enabled":True})
+        # Audit I-01 (owner approved 21-12-2026): a NEW company starts with approval on for every kind of document, so a user
+        # without "Can approve" prepares and another user approves (segregation of duties). Existing companies keep their
+        # setting; the administrator can change it in Accounting Setup > Approval. approval_types=[] creates it without.
+        import approvals
+        approvals.save_types(target,item.get("approval_types",list(approvals.TYPES)))
         company={"id":company_id,"name":name,"active":True,"years":[{"year":year,"database":str(path.resolve()),"status":"open"}]}
         data["companies"].append(company); self._write(data); return company
 

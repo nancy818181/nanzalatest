@@ -96,7 +96,7 @@ def build(db, date_from, date_to, late_days=30):
         audit = [dict(r) for r in connection.execute("""SELECT id,user_id,action,entity,entity_id,details,created_at FROM audit_log
             WHERE substr(created_at,1,10)>=? AND substr(created_at,1,10)<=? ORDER BY id""", (start, end))]
         entries = [dict(r) for r in connection.execute("""SELECT e.id,e.entry_number,e.entry_date,e.description,e.source_type,e.created_by,e.created_at,
-            (SELECT DSUM(CAST(debit AS REAL)) FROM journal_lines WHERE entry_id=e.id) amount,e.currency,
+            (SELECT DSUM(debit) FROM journal_lines WHERE entry_id=e.id) amount,e.currency,
             (SELECT GROUP_CONCAT(DISTINCT a.code) FROM journal_lines j JOIN accounts a ON a.id=j.account_id WHERE j.entry_id=e.id) accounts
             FROM journal_entries e""")]
     name = lambda user_id: users.get(user_id, ("system" if user_id is None else f"#{user_id}", ""))[0]

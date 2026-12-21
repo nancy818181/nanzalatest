@@ -1,0 +1,38 @@
+test_classifier_abstains_without_active_company_accounts (tests.test_workbench_upgrade.BucketTest.test_classifier_abstains_without_active_company_accounts) ... ok
+test_classifier_uses_actual_chart_and_ambiguity (tests.test_workbench_upgrade.BucketTest.test_classifier_uses_actual_chart_and_ambiguity) ... ok
+test_empty_requires_company (tests.test_workbench_upgrade.BucketTest.test_empty_requires_company) ... ok
+test_exact_boundaries (tests.test_workbench_upgrade.BucketTest.test_exact_boundaries) ... ok
+test_reminder_never_sends_and_fires_once (tests.test_workbench_upgrade.BucketTest.test_reminder_never_sends_and_fires_once) ... ok
+test_sql_and_invalid_ranges_refused (tests.test_workbench_upgrade.BucketTest.test_sql_and_invalid_ranges_refused) ... ok
+test_ageing_historical_payments_and_customer_drilldown (tests.test_workbench_upgrade.WorkbenchDatabaseTest.test_ageing_historical_payments_and_customer_drilldown) ... ok
+test_ageing_native_currencies_and_credits_reconcile (tests.test_workbench_upgrade.WorkbenchDatabaseTest.test_ageing_native_currencies_and_credits_reconcile) ... ok
+test_custom_report_exact_amounts_and_signed_notes (tests.test_workbench_upgrade.WorkbenchDatabaseTest.test_custom_report_exact_amounts_and_signed_notes) ... ok
+test_custom_report_filters_and_no_header_inflation (tests.test_workbench_upgrade.WorkbenchDatabaseTest.test_custom_report_filters_and_no_header_inflation) ... ok
+test_duplicate_before_save_and_edit_exclusion (tests.test_workbench_upgrade.WorkbenchDatabaseTest.test_duplicate_before_save_and_edit_exclusion) ... ok
+test_forecast_no_history_abstains (tests.test_workbench_upgrade.WorkbenchDatabaseTest.test_forecast_no_history_abstains) ... ok
+test_forecast_uses_cash_not_accrual_and_no_opening_growth (tests.test_workbench_upgrade.WorkbenchDatabaseTest.test_forecast_uses_cash_not_accrual_and_no_opening_growth) ... ok
+test_no_fabricated_prior_year_explanation (tests.test_workbench_upgrade.WorkbenchDatabaseTest.test_no_fabricated_prior_year_explanation) ... ok
+test_pagination_and_complete_export (tests.test_workbench_upgrade.WorkbenchDatabaseTest.test_pagination_and_complete_export) ... ok
+test_profit_explanation_computes_actual_comparison (tests.test_workbench_upgrade.WorkbenchDatabaseTest.test_profit_explanation_computes_actual_comparison) ... ok
+test_reminder_preferences_scoped_and_no_transmission (tests.test_workbench_upgrade.WorkbenchDatabaseTest.test_reminder_preferences_scoped_and_no_transmission) ... ok
+test_review_invoices_not_reported (tests.test_workbench_upgrade.WorkbenchDatabaseTest.test_review_invoices_not_reported) ... ok
+test_summary_signed_sales_cash_and_bilingual (tests.test_workbench_upgrade.WorkbenchDatabaseTest.test_summary_signed_sales_cash_and_bilingual) ... ok
+test_templates_get_is_read_only_and_user_isolation (tests.test_workbench_upgrade.WorkbenchDatabaseTest.test_templates_get_is_read_only_and_user_isolation) ... ok
+test_warehouse_requires_real_link_and_does_not_multiply (tests.test_workbench_upgrade.WorkbenchDatabaseTest.test_warehouse_requires_real_link_and_does_not_multiply) ... ok
+test_ageing_filter_drilldown_and_excel_export (tests.test_workbench_upgrade.WorkbenchGuiTest.test_ageing_filter_drilldown_and_excel_export) ... ok
+test_closing_window_cancels_scheduled_callbacks (tests.test_workbench_upgrade.WorkbenchGuiTest.test_closing_window_cancels_scheduled_callbacks) ... ok
+test_custom_live_preview_template_pdf_excel_and_rtl (tests.test_workbench_upgrade.WorkbenchGuiTest.test_custom_live_preview_template_pdf_excel_and_rtl) ... ok
+test_stale_results_discarded_on_company_switch (tests.test_workbench_upgrade.WorkbenchGuiTest.test_stale_results_discarded_on_company_switch) ... invalid command name "139896948788544poll"
+    while executing
+"139896948788544poll"
+    ("after" script)
+ok
+test_whatsapp_preview_copy_and_dashboard_card (tests.test_workbench_upgrade.WorkbenchGuiTest.test_whatsapp_preview_copy_and_dashboard_card) ... ok
+test_auth_company_and_viewer_guards (tests.test_workbench_upgrade.WorkbenchHttpTest.test_auth_company_and_viewer_guards) ... ok
+
+----------------------------------------------------------------------
+Ran 27 tests in 10.458s
+
+OK
+
+@@RESULT@@{"run": 27, "passed": ["tests.test_workbench_upgrade.BucketTest.test_classifier_abstains_without_active_company_accounts", "tests.test_workbench_upgrade.BucketTest.test_classifier_uses_actual_chart_and_ambiguity", "tests.test_workbench_upgrade.BucketTest.test_empty_requires_company", "tests.test_workbench_upgrade.BucketTest.test_exact_boundaries", "tests.test_workbench_upgrade.BucketTest.test_reminder_never_sends_and_fires_once", "tests.test_workbench_upgrade.BucketTest.test_sql_and_invalid_ranges_refused", "tests.test_workbench_upgrade.WorkbenchDatabaseTest.test_ageing_historical_payments_and_customer_drilldown", "tests.test_workbench_upgrade.WorkbenchDatabaseTest.test_ageing_native_currencies_and_credits_reconcile", "tests.test_workbench_upgrade.WorkbenchDatabaseTest.test_custom_report_exact_amounts_and_signed_notes", "tests.test_workbench_upgrade.WorkbenchDatabaseTest.test_custom_report_filters_and_no_header_inflation", "tests.test_workbench_upgrade.WorkbenchDatabaseTest.test_duplicate_before_save_and_edit_exclusion", "tests.test_workbench_upgrade.WorkbenchDatabaseTest.test_forecast_no_history_abstains", "tests.test_workbench_upgrade.WorkbenchDatabaseTest.test_forecast_uses_cash_not_accrual_and_no_opening_growth", "tests.test_workbench_upgrade.WorkbenchDatabaseTest.test_no_fabricated_prior_year_explanation", "tests.test_workbench_upgrade.WorkbenchDatabaseTest.test_pagination_and_complete_export", "tests.test_workbench_upgrade.WorkbenchDatabaseTest.test_profit_explanation_computes_actual_comparison", "tests.test_workbench_upgrade.WorkbenchDatabaseTest.test_reminder_preferences_scoped_and_no_transmission", "tests.test_workbench_upgrade.WorkbenchDatabaseTest.test_review_invoices_not_reported", "tests.test_workbench_upgrade.WorkbenchDatabaseTest.test_summary_signed_sales_cash_and_bilingual", "tests.test_workbench_upgrade.WorkbenchDatabaseTest.test_templates_get_is_read_only_and_user_isolation", "tests.test_workbench_upgrade.WorkbenchDatabaseTest.test_warehouse_requires_real_link_and_does_not_multiply", "tests.test_workbench_upgrade.WorkbenchGuiTest.test_ageing_filter_drilldown_and_excel_export", "tests.test_workbench_upgrade.WorkbenchGuiTest.test_closing_window_cancels_scheduled_callbacks", "tests.test_workbench_upgrade.WorkbenchGuiTest.test_custom_live_preview_template_pdf_excel_and_rtl", "tests.test_workbench_upgrade.WorkbenchGuiTest.test_stale_results_discarded_on_company_switch", "tests.test_workbench_upgrade.WorkbenchGuiTest.test_whatsapp_preview_copy_and_dashboard_card", "tests.test_workbench_upgrade.WorkbenchHttpTest.test_auth_company_and_viewer_guards"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 10.46}

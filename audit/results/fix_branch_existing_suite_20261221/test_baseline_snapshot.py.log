@@ -1,0 +1,12 @@
+test_exact_output_and_deterministic_repeat (tests.test_baseline_snapshot.BaselineSnapshotTest.test_exact_output_and_deterministic_repeat) ... ok
+test_missing_legacy_tables_are_reported_without_failure (tests.test_baseline_snapshot.BaselineSnapshotTest.test_missing_legacy_tables_are_reported_without_failure) ... ok
+test_missing_vat_return_columns_are_reported (tests.test_baseline_snapshot.BaselineSnapshotTest.test_missing_vat_return_columns_are_reported) ... ok
+test_refuses_without_confirm_copy (tests.test_baseline_snapshot.BaselineSnapshotTest.test_refuses_without_confirm_copy) ... ok
+test_script_connection_is_read_only (tests.test_baseline_snapshot.BaselineSnapshotTest.test_script_connection_is_read_only) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.323s
+
+OK
+
+@@RESULT@@{"run": 5, "passed": ["tests.test_baseline_snapshot.BaselineSnapshotTest.test_exact_output_and_deterministic_repeat", "tests.test_baseline_snapshot.BaselineSnapshotTest.test_missing_legacy_tables_are_reported_without_failure", "tests.test_baseline_snapshot.BaselineSnapshotTest.test_missing_vat_return_columns_are_reported", "tests.test_baseline_snapshot.BaselineSnapshotTest.test_refuses_without_confirm_copy", "tests.test_baseline_snapshot.BaselineSnapshotTest.test_script_connection_is_read_only"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.32}

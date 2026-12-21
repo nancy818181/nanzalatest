@@ -1,0 +1,23 @@
+test_negative_or_nonfinite_salary_rejected_without_writes (tests.test_audit_fixes.DatabaseFixes.test_negative_or_nonfinite_salary_rejected_without_writes) ... ok
+test_posted_excludes_draft_and_rejected_and_keeps_reversals (tests.test_audit_fixes.DatabaseFixes.test_posted_excludes_draft_and_rejected_and_keeps_reversals) ... ok
+test_restored_delivery_imports_and_empty_reports (tests.test_audit_fixes.DatabaseFixes.test_restored_delivery_imports_and_empty_reports) ... ok
+test_salary_create_and_update (tests.test_audit_fixes.DatabaseFixes.test_salary_create_and_update) ... ok
+test_discount_bounds_and_conservation (tests.test_audit_fixes.InvoiceFixes.test_discount_bounds_and_conservation) ... ok
+test_discount_remainder_does_not_increase_last_line (tests.test_audit_fixes.InvoiceFixes.test_discount_remainder_does_not_increase_last_line) ... ok
+test_finite_inputs_required (tests.test_audit_fixes.InvoiceFixes.test_finite_inputs_required) ... ok
+test_full_and_empty_discounts (tests.test_audit_fixes.InvoiceFixes.test_full_and_empty_discounts) ... ok
+test_line_discount_rounds_final_amount (tests.test_audit_fixes.InvoiceFixes.test_line_discount_rounds_final_amount) ... ok
+test_missing_quantity_still_defaults_to_one (tests.test_audit_fixes.InvoiceFixes.test_missing_quantity_still_defaults_to_one) ... ok
+test_negative_vat_rejected_even_with_zero_vat_override (tests.test_audit_fixes.InvoiceFixes.test_negative_vat_rejected_even_with_zero_vat_override) ... ok
+test_normal_vat_and_zero_vat (tests.test_audit_fixes.InvoiceFixes.test_normal_vat_and_zero_vat) ... ok
+test_zero_quantity_is_rejected (tests.test_audit_fixes.InvoiceFixes.test_zero_quantity_is_rejected) ... ok
+test_compiled_catalogues_match_json (tests.test_audit_fixes.TranslationFixes.test_compiled_catalogues_match_json) ... ok
+test_core_terms_and_existing_ui_hooks (tests.test_audit_fixes.TranslationFixes.test_core_terms_and_existing_ui_hooks) ... ok
+test_language_preference_roundtrip_and_validation (tests.test_audit_fixes.TranslationFixes.test_language_preference_roundtrip_and_validation) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 0.810s
+
+OK
+
+@@RESULT@@{"run": 16, "passed": ["tests.test_audit_fixes.DatabaseFixes.test_negative_or_nonfinite_salary_rejected_without_writes", "tests.test_audit_fixes.DatabaseFixes.test_posted_excludes_draft_and_rejected_and_keeps_reversals", "tests.test_audit_fixes.DatabaseFixes.test_restored_delivery_imports_and_empty_reports", "tests.test_audit_fixes.DatabaseFixes.test_salary_create_and_update", "tests.test_audit_fixes.InvoiceFixes.test_discount_bounds_and_conservation", "tests.test_audit_fixes.InvoiceFixes.test_discount_remainder_does_not_increase_last_line", "tests.test_audit_fixes.InvoiceFixes.test_finite_inputs_required", "tests.test_audit_fixes.InvoiceFixes.test_full_and_empty_discounts", "tests.test_audit_fixes.InvoiceFixes.test_line_discount_rounds_final_amount", "tests.test_audit_fixes.InvoiceFixes.test_missing_quantity_still_defaults_to_one", "tests.test_audit_fixes.InvoiceFixes.test_negative_vat_rejected_even_with_zero_vat_override", "tests.test_audit_fixes.InvoiceFixes.test_normal_vat_and_zero_vat", "tests.test_audit_fixes.InvoiceFixes.test_zero_quantity_is_rejected", "tests.test_audit_fixes.TranslationFixes.test_compiled_catalogues_match_json", "tests.test_audit_fixes.TranslationFixes.test_core_terms_and_existing_ui_hooks", "tests.test_audit_fixes.TranslationFixes.test_language_preference_roundtrip_and_validation"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.81}

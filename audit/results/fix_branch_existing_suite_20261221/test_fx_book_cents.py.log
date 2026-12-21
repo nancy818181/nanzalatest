@@ -1,0 +1,19 @@
+test_approving_first_receipt_after_final_receipt_settles_book_cents (tests.test_fx_book_cents.FxBookCentsTest.test_approving_first_receipt_after_final_receipt_settles_book_cents) ... ok
+test_current_official_specimen_uses165_not_transposed156 (tests.test_fx_book_cents.FxBookCentsTest.test_current_official_specimen_uses165_not_transposed156) ... ok
+test_frozen_book_values_do_not_depend_on_reloading_historical_rates (tests.test_fx_book_cents.FxBookCentsTest.test_frozen_book_values_do_not_depend_on_reloading_historical_rates) ... ok
+test_historical_rows_are_not_rewritten (tests.test_fx_book_cents.FxBookCentsTest.test_historical_rows_are_not_rewritten) ... ok
+test_locked_allocation_retry_leaves_records_unchanged_after_reopen (tests.test_fx_book_cents.FxBookCentsTest.test_locked_allocation_retry_leaves_records_unchanged_after_reopen) ... ok
+test_one_receipt_allocates_two_invoices_and_retry_is_inert (tests.test_fx_book_cents.FxBookCentsTest.test_one_receipt_allocates_two_invoices_and_retry_is_inert) ... ok
+test_owner_split_receipts_close_native_USD_LBP_and_retries (tests.test_fx_book_cents.FxBookCentsTest.test_owner_split_receipts_close_native_USD_LBP_and_retries) ... ok
+test_public_reverse_and_replace_preserves_original_entry_and_cents (tests.test_fx_book_cents.FxBookCentsTest.test_public_reverse_and_replace_preserves_original_entry_and_cents) ... ok
+test_reallocation_recalculates_connected_payments_without_duplicate_posting (tests.test_fx_book_cents.FxBookCentsTest.test_reallocation_recalculates_connected_payments_without_duplicate_posting) ... ok
+test_rounding_line_preserves_two_equivalent_trial_balances (tests.test_fx_book_cents.FxBookCentsTest.test_rounding_line_preserves_two_equivalent_trial_balances) ... ok
+test_split_allocation_rows_for_same_invoice_use_one_cumulative_share (tests.test_fx_book_cents.FxBookCentsTest.test_split_allocation_rows_for_same_invoice_use_one_cumulative_share) ... ok
+test_supplier_gain_and_loss_and_full_payment (tests.test_fx_book_cents.FxBookCentsTest.test_supplier_gain_and_loss_and_full_payment) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 1.979s
+
+OK
+
+@@RESULT@@{"run": 12, "passed": ["tests.test_fx_book_cents.FxBookCentsTest.test_approving_first_receipt_after_final_receipt_settles_book_cents", "tests.test_fx_book_cents.FxBookCentsTest.test_current_official_specimen_uses165_not_transposed156", "tests.test_fx_book_cents.FxBookCentsTest.test_frozen_book_values_do_not_depend_on_reloading_historical_rates", "tests.test_fx_book_cents.FxBookCentsTest.test_historical_rows_are_not_rewritten", "tests.test_fx_book_cents.FxBookCentsTest.test_locked_allocation_retry_leaves_records_unchanged_after_reopen", "tests.test_fx_book_cents.FxBookCentsTest.test_one_receipt_allocates_two_invoices_and_retry_is_inert", "tests.test_fx_book_cents.FxBookCentsTest.test_owner_split_receipts_close_native_USD_LBP_and_retries", "tests.test_fx_book_cents.FxBookCentsTest.test_public_reverse_and_replace_preserves_original_entry_and_cents", "tests.test_fx_book_cents.FxBookCentsTest.test_reallocation_recalculates_connected_payments_without_duplicate_posting", "tests.test_fx_book_cents.FxBookCentsTest.test_rounding_line_preserves_two_equivalent_trial_balances", "tests.test_fx_book_cents.FxBookCentsTest.test_split_allocation_rows_for_same_invoice_use_one_cumulative_share", "tests.test_fx_book_cents.FxBookCentsTest.test_supplier_gain_and_loss_and_full_payment"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 1.98}

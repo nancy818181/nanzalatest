@@ -1,0 +1,11 @@
+test_existing_file_gets_idempotent_invoice_void_columns (tests.test_f1_invoice_void.PostedInvoiceVoidTest.test_existing_file_gets_idempotent_invoice_void_columns) ... ok
+test_posted_invoice_requires_reason_and_void_reverses_without_deleting_original (tests.test_f1_invoice_void.PostedInvoiceVoidTest.test_posted_invoice_requires_reason_and_void_reverses_without_deleting_original) ... ok
+test_sales_vat_stock_reports_and_full_audit_reverse (tests.test_f1_invoice_void.PostedInvoiceVoidTest.test_sales_vat_stock_reports_and_full_audit_reverse) ... ok
+test_void_obeys_period_locks_and_allocations (tests.test_f1_invoice_void.PostedInvoiceVoidTest.test_void_obeys_period_locks_and_allocations) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.966s
+
+OK
+
+@@RESULT@@{"run": 4, "passed": ["tests.test_f1_invoice_void.PostedInvoiceVoidTest.test_existing_file_gets_idempotent_invoice_void_columns", "tests.test_f1_invoice_void.PostedInvoiceVoidTest.test_posted_invoice_requires_reason_and_void_reverses_without_deleting_original", "tests.test_f1_invoice_void.PostedInvoiceVoidTest.test_sales_vat_stock_reports_and_full_audit_reverse", "tests.test_f1_invoice_void.PostedInvoiceVoidTest.test_void_obeys_period_locks_and_allocations"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.97}

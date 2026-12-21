@@ -1,0 +1,11 @@
+test_items_not_matching_the_amount_fall_back_to_the_amount_only (tests.test_v2_9_50_upload.ImportPdfItemsTest.test_items_not_matching_the_amount_fall_back_to_the_amount_only) ... ok
+test_new_items_are_created_and_received_with_the_entry (tests.test_v2_9_50_upload.ImportPdfItemsTest.test_new_items_are_created_and_received_with_the_entry) ... ok
+test_only_complete_rows_are_saved_without_questions (tests.test_v2_9_50_upload.ImportPdfItemsTest.test_only_complete_rows_are_saved_without_questions) ... ok
+test_ocr_callback_never_saves_automatically (tests.test_v2_9_50_upload.PurchaseUploadTest.test_ocr_callback_never_saves_automatically) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.640s
+
+OK
+
+@@RESULT@@{"run": 4, "passed": ["tests.test_v2_9_50_upload.ImportPdfItemsTest.test_items_not_matching_the_amount_fall_back_to_the_amount_only", "tests.test_v2_9_50_upload.ImportPdfItemsTest.test_new_items_are_created_and_received_with_the_entry", "tests.test_v2_9_50_upload.ImportPdfItemsTest.test_only_complete_rows_are_saved_without_questions", "tests.test_v2_9_50_upload.PurchaseUploadTest.test_ocr_callback_never_saves_automatically"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.64}

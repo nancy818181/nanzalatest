@@ -1,0 +1,347 @@
+test_first_visit_does_not_schedule_a_reset_after_user_input (tests.test_ui_v2_9_18.FirstVisitScrollTest.test_first_visit_does_not_schedule_a_reset_after_user_input) ... ok
+test_assets_are_three_clear_tabs_and_an_asset_saves_from_its_account (tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_assets_are_three_clear_tabs_and_an_asset_saves_from_its_account) ... Comparative trial balance failed
+Traceback (most recent call last):
+  File "/home/claude/nancy818181/nanza-fix/nanza/ui/desktop_reports.py", line 874, in fetch
+    try: ctb=client.comparative_trial_balance(dates[0],dates[1],currency)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 398, in comparative_trial_balance
+    result=self.request("GET",f"/api/comparative-trial-balance?{query}")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 158, in request
+    raise RuntimeError(message)
+RuntimeError: Historical data for FY 2025 unavailable - cannot compare
+ok
+test_automatic_doe_posts_one_voucher_per_currency (tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_automatic_doe_posts_one_voucher_per_currency) ... Comparative trial balance failed
+Traceback (most recent call last):
+  File "/home/claude/nancy818181/nanza-fix/nanza/ui/desktop_reports.py", line 874, in fetch
+    try: ctb=client.comparative_trial_balance(dates[0],dates[1],currency)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 398, in comparative_trial_balance
+    result=self.request("GET",f"/api/comparative-trial-balance?{query}")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 158, in request
+    raise RuntimeError(message)
+RuntimeError: Historical data for FY 2025 unavailable - cannot compare
+ok
+test_bulk_vat_account_is_used_when_importing_pdf_invoices (tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_bulk_vat_account_is_used_when_importing_pdf_invoices) ... ok
+test_bulk_vat_account_only_changes_confirmed_selected_rows_and_import_payload (tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_bulk_vat_account_only_changes_confirmed_selected_rows_and_import_payload) ... invalid command name "139738682001024<lambda>"
+    while executing
+"139738682001024<lambda>"
+    ("after" script)
+ok
+test_bulk_vat_requires_selection_and_account_and_respects_pdf_type_changes (tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_bulk_vat_requires_selection_and_account_and_respects_pdf_type_changes) ... ok
+test_close_the_books_lock_and_unlock_from_backup_page (tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_close_the_books_lock_and_unlock_from_backup_page) ... invalid command name "139738684575808<lambda>"
+    while executing
+"139738684575808<lambda>"
+    ("after" script)
+invalid command name "139738685848768<lambda>"
+    while executing
+"139738685848768<lambda>"
+    ("after" script)
+Comparative trial balance failed
+Traceback (most recent call last):
+  File "/home/claude/nancy818181/nanza-fix/nanza/ui/desktop_reports.py", line 874, in fetch
+    try: ctb=client.comparative_trial_balance(dates[0],dates[1],currency)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 398, in comparative_trial_balance
+    result=self.request("GET",f"/api/comparative-trial-balance?{query}")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 158, in request
+    raise RuntimeError(message)
+RuntimeError: Historical data for FY 2025 unavailable - cannot compare
+invalid command name "139738684182976<lambda>"
+    while executing
+"139738684182976<lambda>"
+    ("after" script)
+ok
+test_digits_typed_in_any_date_field_get_dashes (tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_digits_typed_in_any_date_field_get_dashes) ... ok
+test_edit_invoice_vat_selection_is_saved_as_account_code (tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_edit_invoice_vat_selection_is_saved_as_account_code) ... Comparative trial balance failed
+Traceback (most recent call last):
+  File "/home/claude/nancy818181/nanza-fix/nanza/ui/desktop_reports.py", line 874, in fetch
+    try: ctb=client.comparative_trial_balance(dates[0],dates[1],currency)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 398, in comparative_trial_balance
+    result=self.request("GET",f"/api/comparative-trial-balance?{query}")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 158, in request
+    raise RuntimeError(message)
+RuntimeError: Historical data for FY 2025 unavailable - cannot compare
+invalid command name "139738642795136<lambda>"
+    while executing
+"139738642795136<lambda>"
+    ("after" script)
+ok
+test_family_allocation_shows_automatically_and_can_be_edited (tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_family_allocation_shows_automatically_and_can_be_edited) ... Comparative trial balance failed
+Traceback (most recent call last):
+  File "/home/claude/nancy818181/nanza-fix/nanza/ui/desktop_reports.py", line 874, in fetch
+    try: ctb=client.comparative_trial_balance(dates[0],dates[1],currency)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 398, in comparative_trial_balance
+    result=self.request("GET",f"/api/comparative-trial-balance?{query}")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 158, in request
+    raise RuntimeError(message)
+RuntimeError: Historical data for FY 2025 unavailable - cannot compare
+ok
+test_import_preview_account_edits_advance_with_tab_and_offer_lookup (tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_import_preview_account_edits_advance_with_tab_and_offer_lookup) ... ok
+test_inventory_analysis_3d_options_exist_and_run (tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_inventory_analysis_3d_options_exist_and_run) ... Comparative trial balance failed
+Traceback (most recent call last):
+  File "/home/claude/nancy818181/nanza-fix/nanza/ui/desktop_reports.py", line 874, in fetch
+    try: ctb=client.comparative_trial_balance(dates[0],dates[1],currency)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 398, in comparative_trial_balance
+    result=self.request("GET",f"/api/comparative-trial-balance?{query}")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 158, in request
+    raise RuntimeError(message)
+RuntimeError: Historical data for FY 2025 unavailable - cannot compare
+invalid command name "139738405467264<lambda>"
+    while executing
+"139738405467264<lambda>"
+    ("after" script)
+ok
+test_invoice_and_payment_pages_fit_high_scaling_laptop_width (tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_invoice_and_payment_pages_fit_high_scaling_laptop_width)
+Catch clipped labels and horizontal overflow at the 150% laptop target (Tk scaling 2.0). ... ok
+test_item_cost_is_a_link_to_the_stock_card (tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_item_cost_is_a_link_to_the_stock_card) ... Comparative trial balance failed
+Traceback (most recent call last):
+  File "/home/claude/nancy818181/nanza-fix/nanza/ui/desktop_reports.py", line 874, in fetch
+    try: ctb=client.comparative_trial_balance(dates[0],dates[1],currency)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 398, in comparative_trial_balance
+    result=self.request("GET",f"/api/comparative-trial-balance?{query}")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 158, in request
+    raise RuntimeError(message)
+RuntimeError: Historical data for FY 2025 unavailable - cannot compare
+invalid command name "139739368283712collect"
+    while executing
+"139739368283712collect"
+    ("after" script)
+ok
+test_legal_document_saved_with_dates_and_no_file (tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_legal_document_saved_with_dates_and_no_file) ... Comparative trial balance failed
+Traceback (most recent call last):
+  File "/home/claude/nancy818181/nanza-fix/nanza/ui/desktop_reports.py", line 874, in fetch
+    try: ctb=client.comparative_trial_balance(dates[0],dates[1],currency)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 398, in comparative_trial_balance
+    result=self.request("GET",f"/api/comparative-trial-balance?{query}")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 158, in request
+    raise RuntimeError(message)
+RuntimeError: Historical data for FY 2025 unavailable - cannot compare
+ok
+test_mouse_wheel_scrolls_the_page_under_the_pointer (tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_mouse_wheel_scrolls_the_page_under_the_pointer) ... invalid command name "139739339605696collect"
+    while executing
+"139739339605696collect"
+    ("after" script)
+ok
+test_official_excel_forms_dialog_creates_a_filled_file (tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_official_excel_forms_dialog_creates_a_filled_file)
+2.9.107: the button opens Payroll > NSSF & MOF Forms with the employee; Create Excel writes the filled form. ... invalid command name "139738074815424<lambda>"
+    while executing
+"139738074815424<lambda>"
+    ("after" script)
+Comparative trial balance failed
+Traceback (most recent call last):
+  File "/home/claude/nancy818181/nanza-fix/nanza/ui/desktop_reports.py", line 874, in fetch
+    try: ctb=client.comparative_trial_balance(dates[0],dates[1],currency)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 398, in comparative_trial_balance
+    result=self.request("GET",f"/api/comparative-trial-balance?{query}")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 158, in request
+    raise RuntimeError(message)
+RuntimeError: Historical data for FY 2025 unavailable - cannot compare
+invalid command name "139738683925888collect"
+    while executing
+"139738683925888collect"
+    ("after" script)
+invalid command name "139738683281152collect"
+    while executing
+"139738683281152collect"
+    ("after" script)
+invalid command name "139739344371328collect"
+    while executing
+"139739344371328collect"
+    ("after" script)
+ok
+test_pdf_preview_type_can_be_selected_per_row (tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_pdf_preview_type_can_be_selected_per_row) ... invalid command name "139738684104896collect"
+    while executing
+"139738684104896collect"
+    ("after" script)
+ok
+test_program_opens_on_the_dashboard_first_and_builds_the_rest (tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_program_opens_on_the_dashboard_first_and_builds_the_rest) ... Comparative trial balance failed
+Traceback (most recent call last):
+  File "/home/claude/nancy818181/nanza-fix/nanza/ui/desktop_reports.py", line 874, in fetch
+    try: ctb=client.comparative_trial_balance(dates[0],dates[1],currency)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 398, in comparative_trial_balance
+    result=self.request("GET",f"/api/comparative-trial-balance?{query}")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 158, in request
+    raise RuntimeError(message)
+RuntimeError: Historical data for FY 2025 unavailable - cannot compare
+invalid command name "139738053589184<lambda>"
+    while executing
+"139738053589184<lambda>"
+    ("after" script)
+invalid command name "139738682092736collect"
+    while executing
+"139738682092736collect"
+    ("after" script)
+Comparative trial balance failed
+Traceback (most recent call last):
+  File "/home/claude/nancy818181/nanza-fix/nanza/ui/desktop_reports.py", line 874, in fetch
+    try: ctb=client.comparative_trial_balance(dates[0],dates[1],currency)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 398, in comparative_trial_balance
+    result=self.request("GET",f"/api/comparative-trial-balance?{query}")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 158, in request
+    raise RuntimeError(message)
+RuntimeError: Historical data for FY 2025 unavailable - cannot compare
+ok
+test_right_click_on_account_field_opens_account_search (tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_right_click_on_account_field_opens_account_search) ... invalid command name "139738684565696collect"
+    while executing
+"139738684565696collect"
+    ("after" script)
+invalid command name "139737959575616edit_new_line"
+    while executing
+"139737959575616edit_new_line"
+    ("after" script)
+invalid command name "139737960099520<lambda>"
+    while executing
+"139737960099520<lambda>"
+    ("after" script)
+invalid command name "139737955446016poll"
+    while executing
+"139737955446016poll"
+    ("after" script)
+ok
+test_right_click_on_plain_field_offers_searches (tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_right_click_on_plain_field_offers_searches) ... bgerror failed to handle background error.
+    Original error: invalid command name "139738418521088collect"
+    Error in bgerror: can't invoke "tk" command: application has been destroyed
+invalid command name "139737954949056<lambda>"
+    while executing
+"139737954949056<lambda>"
+    ("after" script)
+ok
+test_right_click_on_voucher_account_cell_or_editor_opens_f2_search (tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_right_click_on_voucher_account_cell_or_editor_opens_f2_search) ... Comparative trial balance failed
+Traceback (most recent call last):
+  File "/home/claude/nancy818181/nanza-fix/nanza/ui/desktop_reports.py", line 874, in fetch
+    try: ctb=client.comparative_trial_balance(dates[0],dates[1],currency)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 398, in comparative_trial_balance
+    result=self.request("GET",f"/api/comparative-trial-balance?{query}")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 158, in request
+    raise RuntimeError(message)
+RuntimeError: Historical data for FY 2025 unavailable - cannot compare
+invalid command name "139737957330624<lambda>"
+    while executing
+"139737957330624<lambda>"
+    ("after" script)
+ok
+test_statement_copies_account_to_second_row_and_escape_keeps_the_report (tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_statement_copies_account_to_second_row_and_escape_keeps_the_report) ... invalid command name "139738696879872collect"
+    while executing
+"139738696879872collect"
+    ("after" script)
+ok
+test_stock_card_opens_from_items (tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_stock_card_opens_from_items) ... invalid command name "139738706970048collect"
+    while executing
+"139738706970048collect"
+    ("after" script)
+Comparative trial balance failed
+Traceback (most recent call last):
+  File "/home/claude/nancy818181/nanza-fix/nanza/ui/desktop_reports.py", line 874, in fetch
+    try: ctb=client.comparative_trial_balance(dates[0],dates[1],currency)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 398, in comparative_trial_balance
+    result=self.request("GET",f"/api/comparative-trial-balance?{query}")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 158, in request
+    raise RuntimeError(message)
+RuntimeError: Historical data for FY 2025 unavailable - cannot compare
+invalid command name "139737924670656<lambda>"
+    while executing
+"139737924670656<lambda>"
+    ("after" script)
+ok
+test_tab_and_enter_from_voucher_header_edit_account_cell (tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_tab_and_enter_from_voucher_header_edit_account_cell) ... invalid command name "139738697430464collect"
+    while executing
+"139738697430464collect"
+    ("after" script)
+ok
+test_transport_days_fill_the_transport_amount (tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_transport_days_fill_the_transport_amount) ... invalid command name "139737911668288<lambda>"
+    while executing
+"139737911668288<lambda>"
+    ("after" script)
+Comparative trial balance failed
+Traceback (most recent call last):
+  File "/home/claude/nancy818181/nanza-fix/nanza/ui/desktop_reports.py", line 874, in fetch
+    try: ctb=client.comparative_trial_balance(dates[0],dates[1],currency)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 398, in comparative_trial_balance
+    result=self.request("GET",f"/api/comparative-trial-balance?{query}")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 158, in request
+    raise RuntimeError(message)
+RuntimeError: Historical data for FY 2025 unavailable - cannot compare
+invalid command name "139739343345344collect"
+    while executing
+"139739343345344collect"
+    ("after" script)
+ok
+test_unused_pages_stay_unbuilt_after_startup_events (tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_unused_pages_stay_unbuilt_after_startup_events) ... Comparative trial balance failed
+Traceback (most recent call last):
+  File "/home/claude/nancy818181/nanza-fix/nanza/ui/desktop_reports.py", line 874, in fetch
+    try: ctb=client.comparative_trial_balance(dates[0],dates[1],currency)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 398, in comparative_trial_balance
+    result=self.request("GET",f"/api/comparative-trial-balance?{query}")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 158, in request
+    raise RuntimeError(message)
+RuntimeError: Historical data for FY 2025 unavailable - cannot compare
+invalid command name "139739344367424collect"
+    while executing
+"139739344367424collect"
+    ("after" script)
+invalid command name "139738413692096collect"
+    while executing
+"139738413692096collect"
+    ("after" script)
+ok
+test_usd_books_doe_for_one_selected_currency (tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_usd_books_doe_for_one_selected_currency) ... invalid command name "139737876538688edit_new_line"
+    while executing
+"139737876538688edit_new_line"
+    ("after" script)
+invalid command name "139738074124992collect"
+    while executing
+"139738074124992collect"
+    ("after" script)
+Comparative trial balance failed
+Traceback (most recent call last):
+  File "/home/claude/nancy818181/nanza-fix/nanza/ui/desktop_reports.py", line 874, in fetch
+    try: ctb=client.comparative_trial_balance(dates[0],dates[1],currency)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 398, in comparative_trial_balance
+    result=self.request("GET",f"/api/comparative-trial-balance?{query}")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 158, in request
+    raise RuntimeError(message)
+RuntimeError: Historical data for FY 2025 unavailable - cannot compare
+ok
+test_vat_account_name_selects_code_with_tab (tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_vat_account_name_selects_code_with_tab) ... invalid command name "139738416940992collect"
+    while executing
+"139738416940992collect"
+    ("after" script)
+ok
+
+----------------------------------------------------------------------
+Ran 29 tests in 47.289s
+
+OK
+
+Chart found at: /home/claude/nancy818181/nanza-fix/nanza/accounting/lebanese_accounts.py
+Nanza Accounting server running at http://127.0.0.1:39449
+@@RESULT@@{"run": 29, "passed": ["tests.test_ui_v2_9_18.FirstVisitScrollTest.test_first_visit_does_not_schedule_a_reset_after_user_input", "tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_assets_are_three_clear_tabs_and_an_asset_saves_from_its_account", "tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_automatic_doe_posts_one_voucher_per_currency", "tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_bulk_vat_account_is_used_when_importing_pdf_invoices", "tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_bulk_vat_account_only_changes_confirmed_selected_rows_and_import_payload", "tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_bulk_vat_requires_selection_and_account_and_respects_pdf_type_changes", "tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_close_the_books_lock_and_unlock_from_backup_page", "tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_digits_typed_in_any_date_field_get_dashes", "tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_edit_invoice_vat_selection_is_saved_as_account_code", "tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_family_allocation_shows_automatically_and_can_be_edited", "tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_import_preview_account_edits_advance_with_tab_and_offer_lookup", "tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_inventory_analysis_3d_options_exist_and_run", "tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_invoice_and_payment_pages_fit_high_scaling_laptop_width", "tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_item_cost_is_a_link_to_the_stock_card", "tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_legal_document_saved_with_dates_and_no_file", "tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_mouse_wheel_scrolls_the_page_under_the_pointer", "tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_official_excel_forms_dialog_creates_a_filled_file", "tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_pdf_preview_type_can_be_selected_per_row", "tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_program_opens_on_the_dashboard_first_and_builds_the_rest", "tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_right_click_on_account_field_opens_account_search", "tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_right_click_on_plain_field_offers_searches", "tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_right_click_on_voucher_account_cell_or_editor_opens_f2_search", "tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_statement_copies_account_to_second_row_and_escape_keeps_the_report", "tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_stock_card_opens_from_items", "tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_tab_and_enter_from_voucher_header_edit_account_cell", "tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_transport_days_fill_the_transport_amount", "tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_unused_pages_stay_unbuilt_after_startup_events", "tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_usd_books_doe_for_one_selected_currency", "tests.test_ui_v2_9_18.ProgramWindowFixesTest.test_vat_account_name_selects_code_with_tab"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 47.29}

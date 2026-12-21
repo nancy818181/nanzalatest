@@ -1,0 +1,14 @@
+test_assets_preview_routes_to_register_review_not_invoice_import (tests.test_asset_pdf_upload.AssetPdfPrefillTests.test_assets_preview_routes_to_register_review_not_invoice_import) ... ok
+test_attachment_retry_helper_only_uploads_pdf_and_never_saves_asset (tests.test_asset_pdf_upload.AssetPdfPrefillTests.test_attachment_retry_helper_only_uploads_pdf_and_never_saves_asset) ... ok
+test_dollar_sign_alone_is_not_treated_as_usd (tests.test_asset_pdf_upload.AssetPdfPrefillTests.test_dollar_sign_alone_is_not_treated_as_usd) ... ok
+test_grand_total_is_only_cost_candidate_when_vat_is_explicitly_zero (tests.test_asset_pdf_upload.AssetPdfPrefillTests.test_grand_total_is_only_cost_candidate_when_vat_is_explicitly_zero) ... ok
+test_mismatched_ocr_totals_clear_asset_cost_suggestion (tests.test_asset_pdf_upload.AssetPdfPrefillTests.test_mismatched_ocr_totals_clear_asset_cost_suggestion) ... ok
+test_single_unambiguous_invoice_item_prefills_register_values (tests.test_asset_pdf_upload.AssetPdfPrefillTests.test_single_unambiguous_invoice_item_prefills_register_values) ... ok
+test_total_is_not_used_as_asset_cost_without_explicit_zero_vat (tests.test_asset_pdf_upload.AssetPdfPrefillTests.test_total_is_not_used_as_asset_cost_without_explicit_zero_vat) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.018s
+
+OK
+
+@@RESULT@@{"run": 7, "passed": ["tests.test_asset_pdf_upload.AssetPdfPrefillTests.test_assets_preview_routes_to_register_review_not_invoice_import", "tests.test_asset_pdf_upload.AssetPdfPrefillTests.test_attachment_retry_helper_only_uploads_pdf_and_never_saves_asset", "tests.test_asset_pdf_upload.AssetPdfPrefillTests.test_dollar_sign_alone_is_not_treated_as_usd", "tests.test_asset_pdf_upload.AssetPdfPrefillTests.test_grand_total_is_only_cost_candidate_when_vat_is_explicitly_zero", "tests.test_asset_pdf_upload.AssetPdfPrefillTests.test_mismatched_ocr_totals_clear_asset_cost_suggestion", "tests.test_asset_pdf_upload.AssetPdfPrefillTests.test_single_unambiguous_invoice_item_prefills_register_values", "tests.test_asset_pdf_upload.AssetPdfPrefillTests.test_total_is_not_used_as_asset_cost_without_explicit_zero_vat"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.02}

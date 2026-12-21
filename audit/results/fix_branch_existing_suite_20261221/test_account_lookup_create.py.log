@@ -1,0 +1,12 @@
+test_create_under_parent_assigns_number_and_selects_it (tests.test_account_lookup_create.AccountLookupCreationTests.test_create_under_parent_assigns_number_and_selects_it) ... ok
+test_find_matches_separate_terms_across_number_and_multilingual_names (tests.test_account_lookup_create.AccountLookupCreationTests.test_find_matches_separate_terms_across_number_and_multilingual_names) ... ok
+test_find_window_creates_account_from_same_window_when_display_available (tests.test_account_lookup_create.AccountLookupCreationTests.test_find_window_creates_account_from_same_window_when_display_available) ... ok
+test_invalid_parent_or_name_does_not_create_an_account (tests.test_account_lookup_create.AccountLookupCreationTests.test_invalid_parent_or_name_does_not_create_an_account) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.071s
+
+OK
+
+Chart found at: /home/claude/nancy818181/nanza-fix/nanza/accounting/lebanese_accounts.py
+@@RESULT@@{"run": 4, "passed": ["tests.test_account_lookup_create.AccountLookupCreationTests.test_create_under_parent_assigns_number_and_selects_it", "tests.test_account_lookup_create.AccountLookupCreationTests.test_find_matches_separate_terms_across_number_and_multilingual_names", "tests.test_account_lookup_create.AccountLookupCreationTests.test_find_window_creates_account_from_same_window_when_display_available", "tests.test_account_lookup_create.AccountLookupCreationTests.test_invalid_parent_or_name_does_not_create_an_account"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.07}

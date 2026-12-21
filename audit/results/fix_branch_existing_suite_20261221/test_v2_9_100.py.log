@@ -1,0 +1,10 @@
+test_selected_kinds_wait_then_post (tests.test_v2_9_100.SelectiveApprovalTest.test_selected_kinds_wait_then_post) ... ok
+test_settings_report_and_adviser (tests.test_v2_9_100.TaxSettingsPaperTest.test_settings_report_and_adviser) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.956s
+
+OK
+
+Nanza Accounting server running at http://127.0.0.1:51143
+@@RESULT@@{"run": 2, "passed": ["tests.test_v2_9_100.SelectiveApprovalTest.test_selected_kinds_wait_then_post", "tests.test_v2_9_100.TaxSettingsPaperTest.test_settings_report_and_adviser"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.96}
