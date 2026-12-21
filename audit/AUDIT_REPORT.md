@@ -80,8 +80,8 @@ Existing tests changed on the fix branch, and why (none was loosened):
 ### B.2 Independent audit tests (unittest, executed)
 
 `audit/tests/`, 108 tests (94 on 18/20-12, 14 added on 21-12), expected values computed by hand in Decimal from literal
-inputs. Evidence (21-12, same tests on both trees): `results/audit_suite_main_20261221/` (on `main` code, in the audit
-branch) and `results/audit_suite_fix_branch_20261221/`; the 18/20-12 runs are kept in `results/audit_suite*/`.
+inputs. Evidence (21-12, same tests on both trees): `results/audit_suite_main_20261221/` (on `main` code, run in the audit
+branch's tree, copied to both branches) and `results/audit_suite_fix_branch_20261221/`; the 18/20-12 runs are kept in `results/audit_suite*/`.
 
 | Test Category | Tests Executed | Passed on `main` | Failed on `main` | Passed on fix branch | Failed on fix branch | Status |
 |---|---:|---:|---:|---:|---:|---|

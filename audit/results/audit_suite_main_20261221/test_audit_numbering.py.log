@@ -1,0 +1,56 @@
+test_01_payment_numbering_matches_the_former_rule (test_audit_numbering.AuditNumbering.test_01_payment_numbering_matches_the_former_rule) ... ok
+test_02_only_unusual_numbers (test_audit_numbering.AuditNumbering.test_02_only_unusual_numbers) ... ok
+test_03_invoice_numbering_matches_the_former_rule (test_audit_numbering.AuditNumbering.test_03_invoice_numbering_matches_the_former_rule) ... FAIL
+test_04_numbering_time_does_not_grow_with_the_file (test_audit_numbering.AuditNumbering.test_04_numbering_time_does_not_grow_with_the_file) ... FAIL
+test_05_accepted_differences_from_the_former_rule (test_audit_numbering.AuditNumbering.test_05_accepted_differences_from_the_former_rule) ... FAIL
+test_06_the_indexes_are_used (test_audit_numbering.AuditNumbering.test_06_the_indexes_are_used) ... FAIL
+test_07_expense_journal_and_branch_series (test_audit_numbering.AuditNumbering.test_07_expense_journal_and_branch_series) ... ok
+
+======================================================================
+FAIL: test_03_invoice_numbering_matches_the_former_rule (test_audit_numbering.AuditNumbering.test_03_invoice_numbering_matches_the_former_rule)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/claude/nancy818181/nanzalatest/audit/tests/test_audit_numbering.py", line 76, in test_03_invoice_numbering_matches_the_former_rule
+    self.assertEqual(self.db.next_invoice_number("sale", "2026"), approved_next_number(stored, "SAL-2026-"))
+AssertionError: 'SAL-2026-000042' != 'SAL-2026-000011'
+- SAL-2026-000042
+?              ^^
++ SAL-2026-000011
+?              ^^
+
+
+======================================================================
+FAIL: test_04_numbering_time_does_not_grow_with_the_file (test_audit_numbering.AuditNumbering.test_04_numbering_time_does_not_grow_with_the_file)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/claude/nancy818181/nanzalatest/audit/tests/test_audit_numbering.py", line 92, in test_04_numbering_time_does_not_grow_with_the_file
+    self.assertLess(per_call, 0.005, f"{per_call * 1000:.2f} ms per number with 60,000 payments")
+AssertionError: 0.04005650202000197 not less than 0.005 : 40.06 ms per number with 60,000 payments
+
+======================================================================
+FAIL: test_05_accepted_differences_from_the_former_rule (test_audit_numbering.AuditNumbering.test_05_accepted_differences_from_the_former_rule)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/claude/nancy818181/nanzalatest/audit/tests/test_audit_numbering.py", line 102, in test_05_accepted_differences_from_the_former_rule
+    self.assertEqual(new, "RV-2026-000006")
+AssertionError: 'RV-2026-000041' != 'RV-2026-000006'
+- RV-2026-000041
+?             ^^
++ RV-2026-000006
+?             ^^
+
+
+======================================================================
+FAIL: test_06_the_indexes_are_used (test_audit_numbering.AuditNumbering.test_06_the_indexes_are_used)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/claude/nancy818181/nanzalatest/audit/tests/test_audit_numbering.py", line 111, in test_06_the_indexes_are_used
+    self.assertIn(name, names)
+AssertionError: 'idx_payments_number' not found in {'sqlite_autoindex_employees_1', 'sqlite_autoindex_vat_returns_1', 'sqlite_autoindex_tax_flags_1', 'idx_payroll_records_employee', 'idx_document_cases_party', 'sqlite_autoindex_nssf_filed_wages_1', 'sqlite_autoindex_physical_counts_1', 'idx_invoices_party', 'sqlite_autoindex_parties_1', 'sqlite_autoindex_login_attempts_1', 'idx_invoice_identity_numeric', 'idx_payroll_records_period', 'idx_invoices_branch', 'sqlite_autoindex_stock_documents_1', 'sqlite_autoindex_departments_1', 'idx_payment_allocations_payment', 'idx_payments_party', 'sqlite_autoindex_fiscal_years_1', 'idx_journal_entries_branch', 'sqlite_autoindex_inventory_items_1', 'sqlite_autoindex_commercial_documents_1', 'sqlite_autoindex_commercial_events_1', 'idx_employees_active', 'sqlite_autoindex_item_categories_1', 'idx_invoice_attachments_invoice', 'sqlite_autoindex_accounts_1', 'sqlite_autoindex_budgets_1', 'idx_parties_account_number', 'sqlite_autoindex_payroll_settings_1', 'sqlite_autoindex_fixed_assets_1', 'idx_invoice_identity_other_chars', 'sqlite_autoindex_bank_statement_matches_1', 'sqlite_autoindex_currencies_1', 'idx_journal_lines_account', 'sqlite_autoindex_bom_headers_1', 'idx_invoices_date', 'idx_document_cases_invoice', 'idx_stock_movements_source', 'idx_party_documents_party', 'sqlite_autoindex_app_settings_1', 'idx_commercial_invoice', 'idx_invoices_party_status_date', 'idx_budgets_year', 'idx_payment_allocations_invoice', 'sqlite_autoindex_item_units_1', 'sqlite_autoindex_projects_1', 'idx_journal_entries_date', 'idx_journal_lines_entry_account_amounts', 'idx_invoice_return_request', 'idx_journal_lines_entry', 'idx_invoice_items_invoice', 'idx_journal_lines_party', 'sqlite_autoindex_journal_entries_1', 'sqlite_autoindex_document_cases_1', 'sqlite_autoindex_exchange_rates_1', 'idx_payments_date', 'sqlite_autoindex_warehouses_1', 'idx_invoices_kind', 'idx_case_attachments_case', 'idx_journal_entries_source', 'idx_stock_movements_item', 'idx_audit_log_entity', 'sqlite_autoindex_sessions_1', 'idx_expenses_date', 'sqlite_autoindex_branches_1', 'sqlite_autoindex_payroll_records_1', 'sqlite_autoindex_payroll_records_2', 'sqlite_autoindex_fixed_asset_attachments_1', 'sqlite_autoindex_fixed_asset_postings_1', 'sqlite_autoindex_users_1', 'sqlite_autoindex_income_exemptions_1'}
+
+----------------------------------------------------------------------
+Ran 7 tests in 9.021s
+
+FAILED (failures=4)
+
+@@RESULT@@{"run": 7, "passed": ["test_audit_numbering.AuditNumbering.test_01_payment_numbering_matches_the_former_rule", "test_audit_numbering.AuditNumbering.test_02_only_unusual_numbers", "test_audit_numbering.AuditNumbering.test_07_expense_journal_and_branch_series"], "failures": [["test_audit_numbering.AuditNumbering.test_03_invoice_numbering_matches_the_former_rule", "Traceback (most recent call last):\n  File \"/home/claude/nancy818181/nanzalatest/audit/tests/test_audit_numbering.py\", line 76, in test_03_invoice_numbering_matches_the_former_rule\n    self.assertEqual(self.db.next_invoice_number(\"sale\", \"2026\"), approved_next_number(stored, \"SAL-2026-\"))\nAssertionError: 'SAL-2026-000042' != 'SAL-2026-000011'\n- SAL-2026-000042\n?              ^^\n+ SAL-2026-000011\n?              ^^\n\n"], ["test_audit_numbering.AuditNumbering.test_04_numbering_time_does_not_grow_with_the_file", "Traceback (most recent call last):\n  File \"/home/claude/nancy818181/nanzalatest/audit/tests/test_audit_numbering.py\", line 92, in test_04_numbering_time_does_not_grow_with_the_file\n    self.assertLess(per_call, 0.005, f\"{per_call * 1000:.2f} ms per number with 60,000 payments\")\nAssertionError: 0.04005650202000197 not less than 0.005 : 40.06 ms per number with 60,000 payments\n"], ["test_audit_numbering.AuditNumbering.test_05_accepted_differences_from_the_former_rule", "Traceback (most recent call last):\n  File \"/home/claude/nancy818181/nanzalatest/audit/tests/test_audit_numbering.py\", line 102, in test_05_accepted_differences_from_the_former_rule\n    self.assertEqual(new, \"RV-2026-000006\")\nAssertionError: 'RV-2026-000041' != 'RV-2026-000006'\n- RV-2026-000041\n?             ^^\n+ RV-2026-000006\n?             ^^\n\n"], ["test_audit_numbering.AuditNumbering.test_06_the_indexes_are_used", "Traceback (most recent call last):\n  File \"/home/claude/nancy818181/nanzalatest/audit/tests/test_audit_numbering.py\", line 111, in test_06_the_indexes_are_used\n    self.assertIn(name, names)\nAssertionError: 'idx_payments_number' not found in {'sqlite_autoindex_employees_1', 'sqlite_autoindex_vat_returns_1', 'sqlite_autoindex_tax_flags_1', 'idx_payroll_records_employee', 'idx_document_cases_party', 'sqlite_autoindex_nssf_filed_wages_1', 'sqlite_autoindex_physical_counts_1', 'idx_invoices_party', 'sqlite_autoindex_parties_1', 'sqlite_autoindex_login_attempts_1', 'idx_invoice_identity_numeric', 'idx_payroll_records_period', 'idx_invoices_branch', 'sqlite_autoindex_stock_documents_1', 'sqlite_autoindex_departments_1', 'idx_payment_allocations_payment', 'idx_payments_party', 'sqlite_autoindex_fiscal_years_1', 'idx_journal_entries_branch', 'sqlite_autoindex_inventory_items_1', 'sqlite_autoindex_commercial_documents_1', 'sqlite_autoindex_commercial_events_1', 'idx_employees_active', 'sqlite_autoindex_item_categories_1', 'idx_invoice_attachments_invoice', 'sqlite_autoindex_accounts_1', 'sqlite_autoindex_budgets_1', 'idx_parties_account_number', 'sqlite_autoindex_payroll_settings_1', 'sqlite_autoindex_fixed_assets_1', 'idx_invoice_identity_other_chars', 'sqlite_autoindex_bank_statement_matches_1', 'sqlite_autoindex_currencies_1', 'idx_journal_lines_account', 'sqlite_autoindex_bom_headers_1', 'idx_invoices_date', 'idx_document_cases_invoice', 'idx_stock_movements_source', 'idx_party_documents_party', 'sqlite_autoindex_app_settings_1', 'idx_commercial_invoice', 'idx_invoices_party_status_date', 'idx_budgets_year', 'idx_payment_allocations_invoice', 'sqlite_autoindex_item_units_1', 'sqlite_autoindex_projects_1', 'idx_journal_entries_date', 'idx_journal_lines_entry_account_amounts', 'idx_invoice_return_request', 'idx_journal_lines_entry', 'idx_invoice_items_invoice', 'idx_journal_lines_party', 'sqlite_autoindex_journal_entries_1', 'sqlite_autoindex_document_cases_1', 'sqlite_autoindex_exchange_rates_1', 'idx_payments_date', 'sqlite_autoindex_warehouses_1', 'idx_invoices_kind', 'idx_case_attachments_case', 'idx_journal_entries_source', 'idx_stock_movements_item', 'idx_audit_log_entity', 'sqlite_autoindex_sessions_1', 'idx_expenses_date', 'sqlite_autoindex_branches_1', 'sqlite_autoindex_payroll_records_1', 'sqlite_autoindex_payroll_records_2', 'sqlite_autoindex_fixed_asset_attachments_1', 'sqlite_autoindex_fixed_asset_postings_1', 'sqlite_autoindex_users_1', 'sqlite_autoindex_income_exemptions_1'}\n"]], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 9.02}

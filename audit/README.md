@@ -18,7 +18,7 @@ changed; the corrections approved by the owner are on `fix/audit-findings-202612
 | `results/fix_branch_existing_suite/` | The project's own tests on the fix branch |
 | `results/audit_suite/`, `results/audit_suite_fix_branch/` | Audit tests on `main` code / on the fix branch |
 | `results/fix_branch_existing_suite_20261221/` | The project's own tests on the fix branch after the 21-12 corrections |
-| `results/audit_suite_fix_branch_20261221/` | The 108 audit tests on the fix branch (21-12); the same run on `main` code is in the audit branch, `results/audit_suite_main_20261221/` |
+| `results/audit_suite_fix_branch_20261221/` | The 108 audit tests on the fix branch (21-12); the same run on `main` code: `results/audit_suite_main_20261221/` |
 | `results/perf_compare_fix_f17.json` | Save speed after F-17 (same workload as `perf_compare_main.json` / `perf_compare_fix.json`) |
 | `results/performance*.json`, `results/performance_batches.log` | Measured volume benchmark and report timings |
 
