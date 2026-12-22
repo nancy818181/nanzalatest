@@ -267,7 +267,7 @@ class SalesInvoiceMixin:
         self.sales_sheet.bind("<Double-1>",self.edit_sales_cell); self.sales_sheet.bind("<Return>",self.edit_sales_cell)
         self.sales_sheet.bind("<Delete>",lambda _event:self.remove_sales_item())
         self.sales_sheet.bind("<F2>",lambda _event:self.sales_item_lookup())
-        # The same strip as Purchases: large figures over the full width, the discount typed where it is shown.
+        # The same strip as Purchases: one row over the full width, the discount typed where it is shown.
         totals=tk.Frame(bottom,bg=LIGHT); totals.pack(fill="x")
         box=tk.Frame(totals,bg="white",padx=6,pady=2,highlightthickness=1,highlightbackground="#DDE4EC"); box.pack(side="top",fill="x")
         self.sales_total_labels={}
@@ -287,7 +287,7 @@ class SalesInvoiceMixin:
                 editor.pack(side="left",padx=(4,0))
             if key=="paid":
                 value.destroy()
-                self.sales_paid_entry=tk.Entry(cards[-1],textvariable=self.sales_amount_paid,width=14,justify="right",font=("Segoe UI",14,"bold"))
+                self.sales_paid_entry=tk.Entry(cards[-1],textvariable=self.sales_amount_paid,width=14,justify="right",font=("Segoe UI",11,"bold"))
                 self.sales_paid_entry.pack(anchor="w",fill="x")
             elif key=="balance": self.sales_balance=value
             else: self.sales_total_labels[key]=value

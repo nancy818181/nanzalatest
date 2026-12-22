@@ -34,14 +34,14 @@ def _discounted_bases(taxable, exempt, discount, legacy=False):
 
 
 def total_card(parent, label, accent=False):
-    """One amount of the totals strip: small caption above a large figure (the total in a gold frame)."""
+    """One amount of the totals strip: small caption above the figure (the total in a gold frame)."""
     background = "#F7EACB" if accent else "white"
-    card = tk.Frame(parent, bg=background, padx=10 if accent else 6, pady=4,
-                    highlightthickness=2 if accent else 0, highlightbackground=GOLD)
+    card = tk.Frame(parent, bg=background, padx=10 if accent else 6, pady=2,
+                    highlightthickness=1 if accent else 0, highlightbackground=GOLD)
     top = tk.Frame(card, bg=background); top.pack(anchor="w")
     caption = tk.Label(top, text=label, bg=background, fg=NAVY if accent else MUTED, font=("Segoe UI", 9, "bold" if accent else "normal"))
     caption.pack(side="left")
-    value = tk.Label(card, text="0.00", bg=background, fg=NAVY, font=("Segoe UI", 20 if accent else 14, "bold"))
+    value = tk.Label(card, text="0.00", bg=background, fg=NAVY, font=("Segoe UI", 14 if accent else 11, "bold"))
     value.pack(anchor="w")
     return value, background, caption
 
@@ -401,7 +401,7 @@ class PurchasesMixin:
                 editor.pack(side="left", padx=(4, 0))
             if key == "paid_amount_entry":  # beside the total: filled when the invoice is paid, and can be changed
                 value.destroy()
-                f[key] = tk.Entry(pairs[-1], textvariable=f["paid_amount"], width=14, justify="right", font=("Segoe UI", 14, "bold"))
+                f[key] = tk.Entry(pairs[-1], textvariable=f["paid_amount"], width=14, justify="right", font=("Segoe UI", 11, "bold"))
                 f[key].bind("<KeyRelease>", lambda _event: self.purchase_paid_changed(typed=True))
                 f[key].bind("<FocusOut>", lambda _event: self.purchase_paid_changed())
                 f[key].pack(anchor="w", fill="x"); continue
