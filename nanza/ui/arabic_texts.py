@@ -3968,3 +3968,4 @@ AR.update({"Charts in": "الرسوم بعملة", "From date": "من تاريخ
            "Not due": "غير مستحق"})
 PATTERNS += ((r"Top 5 clients \(TTC, (\w+)\)", "أكبر 5 زبائن (مع الضريبة، {1})"), (r"Cash and bank balances \((\w+)\)", "أرصدة الصندوق والمصارف ({1})"),
              (r"(Income|Expenses|Profit|Outstanding) (-?[\d,.]+[KMB]?)", "{1} {2}"))
+AR.update({"Item (F2)": "الصنف (F2)"})

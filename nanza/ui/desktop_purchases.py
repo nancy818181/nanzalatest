@@ -445,11 +445,9 @@ class PurchasesMixin:
         self.action_button(wh, "Add Item Line", self.purchase_add_line).pack(side="left", padx=6)
         tk.Button(wh, text="Delete Line", command=lambda: (f["items_sheet"].delete_selected(), self.purchase_items_changed()), bg="#8B1E1E", fg="white",
                 border=0, padx=10, pady=5).pack(side="left", padx=2)
-        tk.Label(wh, text="F2 to find an item · double-click to edit", bg=card_bg, fg=MUTED).pack(
-            side="left", padx=(6, 0)
-        )
+        # 2.9.150: "(F2)" is in the column title, as on the sales screen; the hint took a line from the table on small screens
         from desktop_brains import EditableSheet
-        f["items_sheet"] = EditableSheet(self, items, [("line", "#", 35, "center"), ("item_code", "Item", 125, "w"), ("name", "Description", 410, "w"), ("quantity", "Qty", 70, "e"),
+        f["items_sheet"] = EditableSheet(self, items, [("line", "#", 35, "center"), ("item_code", "Item (F2)", 125, "w"), ("name", "Description", 410, "w"), ("quantity", "Qty", 70, "e"),
             ("unit", "Unit", 60, "center"), ("unit_cost", "Unit Price", 95, "e"), ("discount_percent", "Discount %", 85, "e"), ("vat_flag", "VAT", 50, "center"), ("total", "Net", 105, "e")],
             ["item_code", "name", "quantity", "unit", "unit_cost", "discount_percent", "vat_flag"], self.purchase_item_changed,
                     height=8)
