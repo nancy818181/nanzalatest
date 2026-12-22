@@ -1,6 +1,6 @@
 """Purchases & Expenses tab and the purchases page (moved out of desktop_stage3.py in 2.9.42, unchanged)."""
 from __future__ import annotations
-from desktop_common import ask_permanent_delete, bulk_action, search_arrows  # 2.9.78
+from desktop_common import reports_changed, ask_permanent_delete, bulk_action, search_arrows  # 2.9.78
 from desktop_tax_flag import tax_tick, save_tax_flag, load_tax_flag, place as place_tick  # 2.9.113
 import logging
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
@@ -1185,6 +1185,8 @@ class PurchasesMixin:
         Inspect __dict__ to avoid SaberApp's eager missing-widget fallback.
         """
         loaded = self.__dict__
+        if "main_notebook" in loaded:
+            reports_changed(self, invoices=True); return
         for attribute, method in (("invoice_tree", "load_invoices"),
                                   ("journal_tree", "load_journal"),
                                   ("trial_state", "load_trial")):
@@ -1481,7 +1483,7 @@ class PurchasesMixin:
         self.purchase_form["lc_payment_method"].set("On Account (Not Cash)"); self.purchase_form["lc_cash_account"].set("")
         messagebox.showinfo("Cost on Purchase", f"Cost on purchase added to {row['invoice_number']}. Import VAT goes to the VAT return as customs VAT.")
         self.load_purchases(); self.purchase_form["selected_id"] = str(row["id"]); self.purchase_selected()
-        self.load_invoices(); self.load_journal(); self.load_trial()
+        reports_changed(self, invoices=True)
 
     def import_customs_excel(self):
         path = filedialog.askopenfilename(filetypes=[("Excel files", "*.xlsx *.xlsm")])

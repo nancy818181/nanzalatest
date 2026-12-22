@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 
 from desktop_common import (  # 2.9.102: the names this module uses (no more 'import *')
+    reports_changed,
     datetime, Decimal, filedialog, formatted_user_date, GOLD, json, LIGHT, messagebox, NAVY, os, parse_user_date,
     safe_display_date, tk, ttk
 )
@@ -809,7 +810,7 @@ class PayrollMixin:
         if not messagebox.askyesno("Post Payroll","Post this payroll to the General Journal? Posted payroll cannot be edited."): return
         try: saved=self.client.post_payroll(int(selected[0]))
         except Exception as exc: return messagebox.showerror("Payroll",str(exc))
-        self.load_payroll(); self.load_journal(); self.load_trial(); messagebox.showinfo("Payroll",f'Payroll {saved["payroll_number"]} posted successfully')
+        self.load_payroll(); reports_changed(self); messagebox.showinfo("Payroll",f'Payroll {saved["payroll_number"]} posted successfully')
 
     def load_payroll_settings(self):
         self.__dict__.pop("_transport_rate_cache",None)  # settings may have changed: recalculate transport from days

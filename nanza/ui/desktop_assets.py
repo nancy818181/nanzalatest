@@ -1,6 +1,6 @@
 """Assets & Depreciation: 1. asset accounts with depreciation %, 2. data entry (existing form + category), 3. monthly depreciation table."""
 from __future__ import annotations
-from desktop_common import add_search_bar, flow_toolbars  # 2.9.78; 2.9.134 responsive asset actions
+from desktop_common import reports_changed, add_search_bar, flow_toolbars  # 2.9.78; 2.9.134 responsive asset actions
 from desktop_common import account_label  # 2.9.79
 
 import tkinter as tk
@@ -167,7 +167,7 @@ class AssetsMixin:
                 if not amounts: amounts=f"{result['amount']:,.2f}"
                 done.append(f"{account}: {result['voucher']} ({amounts})")
             except Exception as exc: done.append(f"{account}: {exc}")
-        messagebox.showinfo("Depreciation", "\n".join(done)); self.load_depreciation_table(); self.load_journal(); self.load_trial()
+        messagebox.showinfo("Depreciation", "\n".join(done)); self.load_depreciation_table(); reports_changed(self)
 
     def export_depreciation_table(self, mode):
         data = getattr(self, "depreciation_data", None)

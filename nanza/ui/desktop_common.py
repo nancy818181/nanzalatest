@@ -849,6 +849,40 @@ def add_search_bar(tree, keep_tags=("section", "header", "group", "total")):
     return bar
 
 
+def refresh_when_shown(app, method, page_name, built):
+    """Reload a list now when its screen is in view; otherwise the moment it is opened. Saving a document no longer waits
+    for lists nobody is looking at, and an opened list is always current. A screen not made yet loads itself when made."""
+    loaded = app.__dict__
+    page = loaded.get(page_name)
+    if "main_notebook" not in loaded or page is None:
+        if hasattr(app, method): getattr(app, method)()
+        return
+    if built not in loaded: return
+    if page.winfo_viewable():
+        getattr(app, method)(); return
+    waiting = loaded.setdefault("_lists_to_refresh", set()); waiting.add((method, str(page)))
+
+    def shown(_event=None):
+        def run():
+            try:
+                if page.winfo_exists() and page.winfo_viewable() and (method, str(page)) in waiting:
+                    waiting.discard((method, str(page))); getattr(app, method)()
+            except tk.TclError: pass  # the window was closed
+        page.after_idle(run)
+    bound = page.__dict__.setdefault("_refresh_when_shown", set())
+    if method not in bound:
+        bound.add(method)
+        for widget in {page, app.main_tab_container(page)}: widget.bind("<Map>", shown, add="+")
+
+
+def reports_changed(app, invoices=False):
+    """After a save, an edit or a delete: the General Journal, the Trial Balance and the Statement on screen."""
+    if invoices: refresh_when_shown(app, "load_invoices", "invoices_tab", "invoice_tree")
+    refresh_when_shown(app, "load_journal", "journal_tab", "journal_tree")
+    refresh_when_shown(app, "load_trial", "trial_tab", "trial_state")
+    refresh_when_shown(app, "load_statement", "statement_tab", "statement_state")
+
+
 DELETABLE = ("journal_voucher", "invoice", "payment")  # the entries a list can delete with their document
 
 

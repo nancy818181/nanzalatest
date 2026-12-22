@@ -1,7 +1,7 @@
 """BRAINS-style screens (version 1.13): Journal Voucher with multi-currency lines and the
 Balance des Comptes panel used by both the Trial Balance and the Statement of Account."""
 from __future__ import annotations
-from desktop_common import add_search_bar  # 2.9.78
+from desktop_common import reports_changed, add_search_bar  # 2.9.78
 from desktop_common import bind_account_suggestions, search_arrows  # 2.9.78
 from desktop_tax_flag import tax_tick, save_tax_flag, load_tax_flag, place as place_tick  # 2.9.113
 import logging
@@ -1116,9 +1116,9 @@ class BrainsScreensMixin(BalanceReportsMixin):
                     self.client.save_journal_voucher({"entry_date":state["date"],"description":details,"currency":books,"voucher_type":"07","doe_basis":books},lines)
                     posted.append(code_currency)
             except Exception as exc:
-                self.load_journal(); self.load_trial(); load()
+                reports_changed(self); load()
                 return messagebox.showerror("DOE",f"Posted: {', '.join(posted) or 'none'}. Not posted: {exc}",parent=page)
-            self.load_journal(); self.load_trial(); load()
+            reports_changed(self); load()
             messagebox.showinfo("DOE",f"Posted {len(posted)} {books} DOE voucher(s) on {state['date']}: {', '.join(posted)}.",parent=page)
 
         self.action_button(bar,"Load balances",load).pack(side="left",padx=3)
@@ -1161,7 +1161,7 @@ class BrainsScreensMixin(BalanceReportsMixin):
         if hasattr(self, "manual_not_deductible"): save_tax_flag(self.client, "journal_voucher", saved["voucher"]["id"], self.manual_not_deductible)
         messagebox.showinfo("Journal Voucher", f'Voucher {saved["voucher"]["entry_number"]} saved' +
                             ("" if saved["voucher"].get("posting_status", "posted") == "posted" else ". It waits for approval."))
-        self.load_manual_vouchers(); self.open_voucher(saved["voucher"]["id"]); self.load_journal(); self.load_trial()
+        self.load_manual_vouchers(); self.open_voucher(saved["voucher"]["id"]); reports_changed(self)
 
     def confirm_equivalents(self, lines):
         """The voucher currency balances; say so before saving when its LBP or USD equivalents do not (they are the LBP / USD
@@ -1181,7 +1181,7 @@ class BrainsScreensMixin(BalanceReportsMixin):
         if not messagebox.askyesno("Delete Journal Voucher", f"Delete voucher {self.manual_no.get()} and all its lines?\nA copy stays in the audit log."): return
         try: delete_voucher(self, self.editing_voucher_id)
         except Exception as exc: return messagebox.showerror("Journal Voucher", str(exc))
-        self.editing_voucher_id = None; self.load_manual_vouchers(); self.new_manual_voucher(confirm=False); self.load_journal(); self.load_trial()
+        self.editing_voucher_id = None; self.load_manual_vouchers(); self.new_manual_voucher(confirm=False); reports_changed(self)
 
     def delete_selected_manual_from_tab(self): self.delete_current_voucher()
     def edit_selected_manual_voucher(self): self.open_found_voucher()

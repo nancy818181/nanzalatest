@@ -1,7 +1,7 @@
 """Desktop screens added in version 1.12: payroll official reports, quarterly VAT return,
 user expiry and permissions, legal-document alerts, and friendly error handling."""
 from __future__ import annotations
-from desktop_common import add_search_bar  # 2.9.78
+from desktop_common import reports_changed, add_search_bar  # 2.9.78
 
 import tkinter as tk
 import traceback
@@ -332,7 +332,7 @@ class FinalFeaturesMixin:
             try: saved = self.client.record_nssf_payment({**{k: v.get().strip() for k, v in values.items()}, "currency": "LBP", "period_label": result["period_label"]})
             except Exception as exc: return messagebox.showerror("NSSF Payment", str(exc), parent=window)
             window.destroy(); messagebox.showinfo("NSSF Payment", f'Payment voucher {saved["voucher"]} saved: Dr NSSF payable / Cr cash {saved["amount"]:,.2f} LBP')
-            self.load_journal(); self.load_trial()
+            reports_changed(self)
         self.action_button(window, "Save Payment", save).grid(row=4, column=0, columnspan=2, pady=10)
 
     def export_payroll_report(self, format_name):
@@ -687,7 +687,7 @@ class FinalFeaturesMixin:
             try: result = self.client.post_vat_settlement(year, quarter, **chosen())
             except Exception as exc: return messagebox.showerror("VAT Settlement", str(exc), parent=window)
             messagebox.showinfo("VAT Settlement", f'Voucher {result["voucher"]} posted.', parent=window); window.destroy()
-            self.load_journal(); self.load_trial(); self.load_vat_return()
+            reports_changed(self); self.load_vat_return()
         bar = tk.Frame(window, bg=LIGHT); bar.pack(fill="x", padx=12, pady=8)
         self.action_button(bar, "Preview", preview).pack(side="left", padx=3)
         tk.Button(bar, text="Post Settlement Voucher", command=post, bg=GOLD, fg=NAVY, border=0, padx=16, pady=7, font=("Segoe UI", 9, "bold")).pack(side="left", padx=3)
@@ -796,7 +796,7 @@ class FinalFeaturesMixin:
         if not messagebox.askyesno("VAT Deductibility", f"Mark the VAT of {row['invoice_number']} ({float(row.get('vat') or 0):,.2f} {row['currency']}) as {action}?"): return
         try: self.client.set_vat_recoverable("invoice", row["id"], not recoverable)
         except Exception as exc: return messagebox.showerror("VAT Deductibility", str(exc))
-        self.load_invoices(); self.load_journal(); self.load_trial()
+        reports_changed(self, invoices=True)
 
     # ------------------------------------------------------------ users: expiry and permissions
     def build_users_page(self, users):

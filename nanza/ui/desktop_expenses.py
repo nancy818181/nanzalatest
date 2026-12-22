@@ -7,7 +7,7 @@ from desktop_stage3_common import (  # 2.9.102: the names this module uses (no m
 )
 from tkinter import simpledialog
 from i18n import tr
-from desktop_common import vat_rate, vat_rate_text, vat_currency  # 2.9.72
+from desktop_common import reports_changed, vat_rate, vat_rate_text, vat_currency  # 2.9.72
 from desktop_common import main_currency  # 2.9.71
 from datetime import datetime
 from desktop_stage3_common import _dd, _num
@@ -303,7 +303,7 @@ class ExpensesMixin:
             if f["pdf"]: self.client.upload_expense_attachment(expense_id, Path(f["pdf"]).name, mimetypes.guess_type(f["pdf"])[0] or "application/pdf", Path(f["pdf"]).read_bytes())
         except Exception as exc: return messagebox.showerror("Expenses", str(exc))
         messagebox.showinfo("Expenses", "Expense saved" + (" with its PDF" if f["pdf"] else ""))
-        self.new_expense(); self.load_expenses(); self.load_journal(); self.load_trial(); self.load_profit_loss()
+        self.new_expense(); self.load_expenses(); reports_changed(self); self.load_profit_loss()
 
     def load_expenses(self):
         f = getattr(self, "expense_form", None)
@@ -414,13 +414,13 @@ class ExpensesMixin:
             items = [(f["rows"][iid]["id"], f["rows"][iid].get("expense_number") or iid) for iid in selected if iid in f["rows"]]
             if not messagebox.askyesno("Expenses", f"Delete {len(items)} expenses and their journal entries?"): return
             bulk_action("Expenses", items, self.client.delete_expense)
-            self.new_expense(); self.load_expenses(); self.load_journal(); self.load_trial(); return
+            self.new_expense(); self.load_expenses(); reports_changed(self); return
         target = f["id"] or (f["rows"][selected[0]]["id"] if selected else None)
         if not target: return messagebox.showwarning("Expenses", "Select an expense first")
         if not messagebox.askyesno("Expenses", "Delete this expense and its journal entry?"): return
         try: self.client.delete_expense(target)
         except Exception as exc: return messagebox.showerror("Expenses", str(exc))
-        self.new_expense(); self.load_expenses(); self.load_journal(); self.load_trial()
+        self.new_expense(); self.load_expenses(); reports_changed(self)
 
     def expense_attachments_window(self):
         f = self.expense_form; selected = f["tree"].selection()

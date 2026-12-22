@@ -4,6 +4,7 @@ import logging
 from decimal import Decimal
 
 from desktop_common import (  # 2.9.102: the names this module uses (no more 'import *')
+    reports_changed,
     bulk_action, chosen_values, company_settings, datetime, delete_voucher, delete_entry, DELETABLE, export_excel, export_pdf, filedialog, flow_toolbars, GOLD, json, LIGHT,
     main_currency, messagebox, MultiSelect, natural_sort_value, NAVY, parse_user_date, print_rows, row_matches_search,
     safe_display_date, sortable_date, tk, ttk
@@ -180,7 +181,7 @@ class ReportsMixin:
                 f"\n\n{len(skipped)} other entr(ies) are not vouchers and are kept: {', '.join(skipped[:8])}" if skipped else "")
             if not messagebox.askyesno("Delete Journal Vouchers",text+"\nThis is recorded in the audit log."): return
             bulk_action("Delete Journal Vouchers",vouchers,lambda number: delete_entry(self,rows[number]) if admin else delete_voucher(self,rows[number]["entry_id"]))
-            self.load_journal(); self.load_invoices(); self.load_dashboard(); self.load_trial(); return
+            self.load_dashboard(); reports_changed(self, invoices=True); return
         entry_number=numbers[0]
         row=next((item for item in getattr(self,"journal_rows",[]) if str(item["entry_number"])==entry_number),None)
         if not row: return messagebox.showwarning("General Journal","Selected entry was not found")
@@ -194,19 +195,19 @@ class ReportsMixin:
             if not messagebox.askyesno("Delete Opening Voucher",f'Delete opening voucher {entry_number}? You can recreate it with Refresh Next-Year Opening.'): return
             try: self.client.delete_opening_voucher(row["entry_id"])
             except Exception as exc: return messagebox.showerror("Delete Opening Voucher",str(exc))
-            self.load_journal(); self.load_trial(); return messagebox.showinfo("Opening Voucher","Opening voucher deleted")
+            reports_changed(self); return messagebox.showinfo("Opening Voucher","Opening voucher deleted")
         if row.get("source_type") in ("invoice","payment") and (self.current_user or {}).get("role")=="admin":
             document='invoice' if row['source_type']=='invoice' else 'receipt / payment'
             if not messagebox.askyesno("General Journal",f"Delete {entry_number} with its {document}?\nA copy stays in the audit log."): return
             try: delete_entry(self,row)
             except Exception as exc: return messagebox.showerror("General Journal",str(exc))
-            self.load_journal(); self.load_invoices(); self.load_dashboard(); self.load_trial(); return
+            self.load_dashboard(); reports_changed(self, invoices=True); return
         if row.get("source_type")!="journal_voucher":
             return messagebox.showwarning("General Journal","This system entry must be cancelled or reversed from its original module")
         if not messagebox.askyesno("Delete Journal Voucher",f"Delete {entry_number} and all its debit/credit lines?\nThis action is recorded in the audit log."): return
         try: delete_voucher(self,row["entry_id"])
         except Exception as exc: return messagebox.showerror("Delete Journal Voucher",str(exc))
-        self.load_journal(); self.load_invoices(); self.load_dashboard(); self.load_trial(); messagebox.showinfo("General Journal","Journal Voucher deleted")
+        self.load_dashboard(); reports_changed(self, invoices=True); messagebox.showinfo("General Journal","Journal Voucher deleted")
 
     def journal_report(self,format_name):
         rows=getattr(self,"journal_rows",[])

@@ -1,7 +1,7 @@
 """Fixed assets page of Purchases & Expenses (moved out of desktop_stage3.py in 2.9.42, unchanged)."""
 from __future__ import annotations
 import logging
-from desktop_common import account_label, add_search_bar, flow_toolbars  # 2.9.78; 2.9.134 responsive asset actions
+from desktop_common import reports_changed, account_label, add_search_bar, flow_toolbars  # 2.9.78; 2.9.134 responsive asset actions
 
 from desktop_stage3_common import (  # 2.9.102: the names this module uses (no more 'import *')
     asset_pdf_details, export_excel, export_pdf, filedialog, GOLD, LIGHT, messagebox, MUTED, NAVY, os, Path,
@@ -522,7 +522,7 @@ class AssetRegisterMixin:
         except (RuntimeError, ValueError, OSError, KeyError) as exc: return messagebox.showerror("Dispose / Scrap",str(exc))
         messagebox.showinfo("Dispose / Scrap",f"Voucher {result['voucher']}: cost {float(result['cost']):,.2f}, accumulated {float(result['accumulated']):,.2f}, "
                             f"book value {float(result['book_value']):,.2f} to {result['nbv_account']}.\n{result['note']}")
-        self.new_asset(); self.load_assets(); self.load_journal(); self.load_trial()
+        self.new_asset(); self.load_assets(); reports_changed(self)
 
     def show_asset_reconcile(self):
         """2.9.132: the register against the ledger at the end of the fiscal year (or today)."""
@@ -541,4 +541,4 @@ class AssetRegisterMixin:
         if not messagebox.askyesno("Assets",f"Post amortisation for {period} to the journal?"): return
         try: self.client.post_asset_period(self.asset_edit_id,period)
         except Exception as exc: return messagebox.showerror("Assets",str(exc))
-        self.select_asset(); self.load_journal(); self.load_trial()
+        self.select_asset(); reports_changed(self)

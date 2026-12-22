@@ -7,7 +7,7 @@ import calendar
 import tkinter as tk
 from datetime import datetime
 from tkinter import messagebox, ttk
-from desktop_common import flow_toolbars
+from desktop_common import reports_changed, flow_toolbars
 
 NAVY, GOLD, LIGHT = "#0A1931", "#D4A017", "#F4F7FA"
 RED, MUTED = "#8B1E1E", "#5f6b76"
@@ -100,7 +100,7 @@ class PayrollExtrasMixin:
                                    f"Post {'an increase' if change > 0 else 'a decrease'} of {abs(change):,.2f} LBP at {self.px_date.get()}?"): return
         try: posted = self.client.post_eos_provision(self.px_date.get())
         except Exception as exc: return messagebox.showerror("End of Service", str(exc))
-        messagebox.showinfo("End of Service", f'Voucher {posted["voucher"]} posted.'); self.show_eos_provision(); self.load_journal(); self.load_trial()
+        messagebox.showinfo("End of Service", f'Voucher {posted["voucher"]} posted.'); self.show_eos_provision(); reports_changed(self)
 
     def show_leave_balances(self):
         try: result = self.client.leave_balances(self.px_date.get())

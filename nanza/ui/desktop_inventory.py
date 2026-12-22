@@ -1,6 +1,6 @@
 """Inventory screens (version 1.20)."""
 from __future__ import annotations
-from desktop_common import add_search_bar  # 2.9.78
+from desktop_common import reports_changed, add_search_bar  # 2.9.78
 from desktop_common import search_arrows  # 2.9.78
 
 import tkinter as tk
@@ -669,7 +669,7 @@ class InventoryMixin:
         for group in result.get("groups") or []:  # 2.9.79: one line per stock account
             lines.append(f"{account_label(self, group['stock_account'])}: before {group['opening']:,.2f} (Dr {group['opening_account']}), closing {group['closing']:,.2f} (Cr {group['closing_account']})")
         messagebox.showinfo("Stock Variation", "\n".join(lines))
-        self.load_journal(); self.load_trial()
+        reports_changed(self)
 
     def post_monthly_stock_variation(self):
         import calendar
@@ -681,7 +681,7 @@ class InventoryMixin:
         except Exception as exc: return messagebox.showerror("Stock Variation", str(exc))
         lines = [f'{p["date"]}: voucher {p["voucher"]}, stock before {p["opening"]:,.2f}, at month end {p["closing"]:,.2f}' for p in result.get("posted") or []]
         messagebox.showinfo("Stock Variation", "\n".join(lines) or "Nothing to post: the ledger already shows the stock of that month.")
-        self.load_journal(); self.load_trial()
+        reports_changed(self)
 
     # ------------------------------------------------------------ lists for the item form and filters
     def apply_inventory_visibility(self, inv):

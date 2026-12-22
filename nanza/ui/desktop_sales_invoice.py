@@ -8,7 +8,7 @@ from desktop_common import (  # 2.9.102: the names this module uses (no more 'im
     datetime, export_excel, export_pdf, filedialog, flow_toolbar, formatted_user_date, GOLD, LIGHT, messagebox, NAVY,
     parse_user_date, print_rows, safe_display_date, SALE_TREATMENTS, sortable_date, TAXABLE_LABEL, tk, ttk
 )
-from desktop_common import ask_permanent_delete, vat_rate, vat_rate_text, vat_currency  # 2.9.72
+from desktop_common import reports_changed, ask_permanent_delete, vat_rate, vat_rate_text, vat_currency  # 2.9.72
 from desktop_common import invoice_discount_editor, main_currency  # 2.9.71
 
 
@@ -1035,7 +1035,7 @@ class SalesInvoiceMixin:
             try: self.client.delete_permanently("invoice",self.sales_edit_id)
             except Exception as exc: return messagebox.showerror("Sales Invoice",str(exc))
             self.new_sales_invoice(confirm=False)
-            self.load_invoices(); self.load_dashboard(); self.load_journal(); self.load_trial(); return
+            self.load_dashboard(); reports_changed(self, invoices=True); return
         posted=row.get("status")=="posted"
         reason = simpledialog.askstring("Void Invoice", f"Reason for voiding {number} (required):", parent=self) if posted else None
         if posted and reason is None: return
@@ -1046,4 +1046,4 @@ class SalesInvoiceMixin:
         try: self.client.delete_invoice(self.sales_edit_id, reason=reason)
         except Exception as exc: return messagebox.showerror("Sales Invoice",str(exc))
         self.new_sales_invoice(confirm=False)
-        self.load_invoices(); self.load_dashboard(); self.load_journal(); self.load_trial()
+        self.load_dashboard(); reports_changed(self, invoices=True)

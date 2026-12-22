@@ -1,6 +1,6 @@
 """Version 2.2 screens: sales documents (debit / credit notes, duplicate, preview, import), and helpers."""
 from __future__ import annotations
-from desktop_common import add_search_bar  # 2.9.78
+from desktop_common import reports_changed, add_search_bar  # 2.9.78
 from desktop_common import search_arrows  # 2.9.78
 import logging
 
@@ -142,7 +142,7 @@ class V22Mixin:
                 self.client.create_manual_invoice(header, [{k: v for k, v in l.items() if k != "net"} for l in calc["lines"]]); done += 1
             except Exception as exc: errors.append(f"{invoice['invoice_number']}: {exc}")
         (messagebox.showwarning if errors else messagebox.showinfo)("Import Sales", f"{done} invoice(s) imported as drafts." + ("\n" + "\n".join(errors[:12]) if errors else ""))
-        self.load_sales_customer_list(); self.load_invoices(); self.load_journal(); self.load_trial()
+        self.load_sales_customer_list(); reports_changed(self, invoices=True)
 
     def import_sales_pdf(self):
         from pdf_import import read_invoice_pdf
@@ -697,7 +697,7 @@ class V22Mixin:
                                        "(Choose No and type another account in 'Book to' for a transfer or a receipt.)"): return
         try: voucher = self.client.bank_action("post", {"statement_id": s[0], "account_code": account})["voucher"]
         except Exception as exc: return messagebox.showerror("Bank Reconciliation", str(exc))
-        messagebox.showinfo("Bank Reconciliation", f"Booked as {voucher} and matched."); self.load_bank_rec(); self.load_journal(); self.load_trial()
+        messagebox.showinfo("Bank Reconciliation", f"Booked as {voucher} and matched."); self.load_bank_rec(); reports_changed(self)
 
     def bank_report(self, mode):
         if not getattr(self, "bank_data", None): self.load_bank_rec()
