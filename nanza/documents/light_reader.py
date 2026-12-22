@@ -3,7 +3,9 @@
 Four small models in Assets/ocr/light:
   text_lines.onnx, text_words.onnx  PP-OCRv4 mobile by PaddlePaddle (Apache-2.0): where the writing is, and Latin letters / digits
   numbers.onnx                      made for Nanza from public handwritten digits (MNIST) and handwriting fonts: amounts and dates
-  numbers_arabic.onnx               the same for ٠١٢٣٤٥٦٧٨٩, taught with strokes drawn by the program and Arabic fonts
+  numbers_arabic.onnx               the same for ٠١٢٣٤٥٦٧٨٩, taught with strokes drawn by the program and Arabic fonts. It tells that
+                                    a page uses these digits; it does not read them well enough (6 of 10 amounts), so they are
+                                    only suggested in the review notes and the fields stay empty
 A Latin amount or date is read by BOTH the words model and the numbers model. When they give different digits the line is
 marked doubtful and the field is left for the user, never guessed. Printed Arabic words are read by Tesseract and put
 together with the handwritten numbers; handwritten Arabic WORDS are not read reliably by any of them.
@@ -212,8 +214,8 @@ def _in_arabic_digits(lines):
         if "arabic" not in line: continue
         size = len(digits_of(line["arabic"][0]))
         if line["number"] and digits_of(line["latin"][0]) == digits_of(line["text"]): latin += len(digits_of(line["text"]))
-        elif size >= 2 and line["arabic"][1] > .9: arabic += size
-    return arabic >= 4 and arabic > latin * 1.5
+        elif size >= 2 and line["arabic"][1] > .5: arabic += size
+    return arabic >= 6 and arabic > latin * 2.5  # measured: Arabic pages 11+ against 0-4, Latin pages under 1.6 to 1
 
 
 def read_picture(image):
@@ -224,7 +226,7 @@ def read_picture(image):
         if arabic_page and "arabic" in line:
             other, least = line["arabic"]
             if digits_of(other) and least > .6:
-                found.append({"text": plain_amount(other), "score": max(.5, least), "doubtful": least < .95, "box": line["box"], "arabic": True}); continue
+                found.append({"text": plain_amount(other), "score": max(.5, least), "doubtful": least < SURE, "box": line["box"], "arabic": True}); continue
             if line["number"]: continue  # digits of the other alphabet seen in Arabic ones
         elif "latin" in line:
             other, least = line["latin"]; same = digits_of(other) == digits_of(text)
@@ -307,7 +309,7 @@ def read(path):
         except (ImportError, OSError, ValueError, RuntimeError, ArithmeticError, cv2.error) as exc:
             raise LightReaderError(f"The photo could not be read: {exc}") from exc
     return [{"texts": [x["text"] for x in page], "scores": [x["score"] for x in page], "boxes": [x["box"] for x in page],
-             "doubtful": [x["text"] for x in page if x["doubtful"]]} for page in pages]
+             "doubtful": [x["text"] for x in page if x["doubtful"]], "arabic_digits": any(x.get("arabic") for x in page)} for page in pages]
 
 
 def doubtful_fields(result, doubtful):

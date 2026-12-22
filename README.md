@@ -8,6 +8,8 @@ Owner decisions of 22 December 2026. **Save, Edit, Delete - no Post / Unpost.** 
 
 Trial Balance and Statement of Account measure every row, so no amount runs into the next column. Journal Voucher: a marked cell moves with the arrows, the account search returns to its line, and the LBP / USD values can be typed by line currency. Unposted Entries lists what is in no report yet. Sales and Purchases have a compact header, a larger items table, the amount paid and balance due beside the total, and show account names without their numbers. The Inventory item form no longer resizes the page without end (it could freeze the program). Details: `docs/CHANGES_20261222_voucher_reports.md`. Includes the audit corrections approved on 18 and 21 December 2026 (`audit/PULL_REQUEST.md`).
 
+Every report shows the new figures as soon as it is opened after a save. Dashboard on the posted ledger; Financial Reports in four groups; the AI Accountant answers everyday questions in English, French, Arabic and Arabizi with the table behind each answer. A built-in offline reader for photos and handwritten Latin figures; doubtful figures and handwritten Arabic digits are left for the user. Details, tests and limits: `docs/CHANGES_20261222_voucher_reports.md`.
+
 ## Version 2.9.149
 
 The Trial Balance Show screen uses the same column order as its print preview, with USD and LBP labels visible on the amount columns and the account drill-down available.

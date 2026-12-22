@@ -343,6 +343,10 @@ def enhance(path, local, reader=None):
         amounts=[selected.get(key) for key in ("subtotal","vat","total")]
         # Three figures read one by one that add up confirm each other; no digit is changed to make them add up.
         if all(value for value in amounts) and abs(amounts[0]+amounts[1]-amounts[2])<.011: doubtful=[key for key in doubtful if key not in ("subtotal","vat","total")]
+        if reading.get("arabic_digits"):  # recognised, but not read well enough: nothing goes into the form without the user
+            confirmed="subtotal" not in doubtful and selected.get("reader")=="light-local" and all(amounts) and abs(amounts[0]+amounts[1]-amounts[2])<.011
+            doubtful=[key for key in ("invoice_number","invoice_date",*(() if confirmed else ("subtotal","vat","total"))) if selected.get(key) not in (None,"")]
+            warnings.append("The figures are written in Arabic digits: type them from the image")
         for key in doubtful:
             warnings.append(f"Unclear {key.replace('_',' ')}: it was read as {selected[key]}, but not with certainty. Type it from the image")
             selected[key]=None if key in ("subtotal","vat","total") else ""
