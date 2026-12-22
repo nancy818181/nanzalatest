@@ -2269,32 +2269,19 @@ AR = {
         'محل الولادة',
     'Post':
         'تقييد',
-    'Post All':
-        'تقييد الكل',
-    'Post All Accounts':
-        'تقييد كل الحسابات',
-    'Post DOE':
-        'تقييد فروقات الصرف',
-    'Post DOE vouchers':
-        'تقييد قيود فروقات الصرف',
-    'Post Entry for Selected Account':
-        'تقييد قيد للحساب المختار',
-    'Post Line':
-        'تقييد السطر',
-    'Post Monthly Variation':
-        'تقييد التغير الشهري',
-    'Post Payroll':
-        'تقييد الرواتب',
-    'Post Provision':
-        'تقييد المؤونة',
-    'Post Return / Credit Note':
-        'تقييد مرتجع / إشعار دائن',
-    'Post Selected to Accounting':
-        'تقييد المختار في المحاسبة',
-    'Post Settlement Voucher':
-        'تقييد قيد التسوية',
-    'Post selected period':
-        'تقييد الفترة المختارة',
+    "Save All to Accounting": "تقييد الكل",
+    "Save All Accounts": "تقييد كل الحسابات",
+    "Save DOE": "تقييد فروقات الصرف",
+    "Save DOE vouchers": "تقييد قيود فروقات الصرف",
+    "Save Entry for Selected Account": "تقييد قيد للحساب المختار",
+    "Save Line": "تقييد السطر",
+    "Save Monthly Variation": "تقييد التغير الشهري",
+    "Save Payroll": "تقييد الرواتب",
+    "Save Provision": "تقييد المؤونة",
+    "Save Return / Credit Note": "تقييد مرتجع / إشعار دائن",
+    "Save Selected to Accounting": "تقييد المختار في المحاسبة",
+    "Save Settlement Voucher": "تقييد قيد التسوية",
+    "Save selected period": "تقييد الفترة المختارة",
     'Post this payroll to the General Journal? Posted payroll cannot be edited.':
         'تقييد هذه الرواتب في دفتر اليومية العام؟ لا يمكن تعديل الرواتب المقيّدة.',
     ('Posted depreciation is shown separately from the unposted schedule; amounts remain in each'
@@ -3571,7 +3558,7 @@ AR.update({
         "6152، الإنتاج قيد التنفيذ 33 مقابل 7211، المنتجات 35 مقابل 7255 (حساب مخزون الصنف). يُنشأ تلقائياً عند "
         "إقفال السنة، ويصبح مخزون آخر المدة مخزون أول المدة للسنة التالية.",
     "End of service: last salary x years of service, less the end-of-service contributions paid (Nanza's posted payroll + "
-    "'contributions before Nanza' on the employee). Post Provision brings 1552.1 to that amount (Dr 6355 / Cr 1552.1, or "
+    "'contributions before Nanza' on the employee). Save Provision brings 1552.1 to that amount (Dr 6355 / Cr 1552.1, or "
     "Dr 1552.1 / Cr 7552.2 when it goes down). Annual leave: 15 days a year unless set on the employee; the value is the "
     "balance x monthly salary / 30.":
         "تعويض نهاية الخدمة: آخر راتب x سنوات الخدمة، ناقص اشتراكات نهاية الخدمة المدفوعة (الرواتب المرحّلة في نانزا + "
@@ -3600,7 +3587,7 @@ PATTERNS = (
     (r"Fiscal Year (\d{4})", "السنة المالية {1}"),
     (r"Close (\d{4}) & Open (\d{4})", "إقفال {1} وفتح {2}"),
     (r"Delete Year (\d{4})", "حذف سنة {1}"),
-    (r"Post Stock Variation (\d{4})", "ترحيل تغيّر المخزون {1}"),
+    (r"Save Stock Variation (\d{4})", "حفظ تغيّر المخزون {1}"),
     (r"Year-end closing (\d{4})", "إقفال نهاية السنة {1}"),
     (r"Refresh Opening of (\d{4})", "تحديث افتتاح {1}"),
     (r"Pending approvals \((\d+)\)", "بانتظار الموافقة ({1})"),
@@ -3819,7 +3806,7 @@ AR.update({
     "Family Allocation (438)": "التعويضات العائلية (438)", "Payment date": "تاريخ الدفع",
     "Reverse salary payment": "عكس دفعة الراتب", "Reverse": "عكس الدفعة",
     "Reversal date (DD-MM-YYYY)": "تاريخ عكس الدفعة (يوم-شهر-سنة)",
-    "Post the payroll before recording its payment": "رحّل الراتب قبل تسجيل دفعته",
+    "Save the payroll to accounting before recording its payment": "احفظ الراتب في المحاسبة قبل تسجيل دفعته",
     "Select a posted payroll record first": "اختر راتباً مرحّلاً أولاً",
     "Enter the customs broker / payee name": "أدخل اسم المخلّص الجمركي / المستفيد",
     "Additional cash benefits are taxable by default. Use the existing statutory categories for exemptions; changing an account does not change tax or NSSF.":

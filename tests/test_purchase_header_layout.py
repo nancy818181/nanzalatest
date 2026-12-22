@@ -636,7 +636,7 @@ class PurchaseHeaderLayoutTest(unittest.TestCase):
             viewer.request("POST", f"/api/commercial/{state['document']['id']}/convert",
                            {"doc_date": app.fiscal_today(), "revision": state["document"]["revision"]})
         invoice_id = app.sales_edit_id
-        self.assertEqual(self.english(app.sales_save_button), "Post")
+        self.assertEqual(self.english(app.sales_save_button), "Save")
         app.sales_save_button.invoke()
         app.update()
         self.assertEqual(app.client.invoice_detail(invoice_id)["invoice"]["status"], "posted")

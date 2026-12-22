@@ -112,5 +112,34 @@ class InvoiceScreensTest(unittest.TestCase):
         show("journal_tab")
         self.assertGreater(len(app.journal_tree.get_children()), before)
 
+    def test_add_item_line_opens_the_item_cell_and_goods_are_goods_sales(self):
+        app = self.open(); app.client.save_inventory_item({"sku": "GOODS-1", "name": "Goods", "unit": "pc"})
+        app.new_purchase(); f = app.purchase_form; f["header_widgets"]["Supplier Invoice No."].focus_force(); app.update()
+        app.purchase_add_line(); app.update()
+        editor = next(w for w in f["items_sheet"].tree.winfo_children() if w.winfo_class() in ("Entry", "TCombobox"))
+        self.assertTrue(editor.winfo_ismapped()); editor.destroy()
+        app.select_main_tab(app.main_tab_pages[app._page_attributes.index("sales_tab")]); app.new_sales_invoice(confirm=False)
+        product = next(i for i in app.client.inventory_items() if i["sku"] == "GOODS-1")
+        self.assertEqual(app.sales_expense_account.get().split(" - ")[0], "713000001")
+        app.apply_sales_inventory_item({}, product)
+        self.assertEqual((app.sales_category.get(), app.sales_expense_account.get().split(" - ")[0]), ("Goods", "701100001"))
+        app.new_sales_invoice(confirm=False); app.sales_category.set("Services"); app.sales_type_chosen()  # the user's choice stays
+        app.apply_sales_inventory_item({}, product); self.assertEqual(app.sales_category.get(), "Services")
+
+    def test_profit_and_loss_says_when_the_stock_is_not_in_the_books(self):
+        app = self.open(); app.client.save_inventory_item({"sku": "STOCK-1", "name": "Stock", "unit": "pc"})
+        app.client.save_stock_document({"doc_type": "receipt", "doc_date": app.fiscal_today(), "warehouse_id": "MAIN"}, [{"sku": "STOCK-1", "quantity": "2", "unit_cost": "5"}])
+        app.select_main_tab(app.main_tab_pages[app._page_attributes.index("pnl_tab")]); app.load_profit_loss(); app.update()
+        self.assertIn("Stock on hand", app.pnl_stock_notice.cget("text")); self.assertTrue(app.pnl_stock_notice.winfo_ismapped())
+
+    def test_no_post_button_is_left(self):
+        app = self.open(); found = []
+        def walk(widget):
+            for child in widget.winfo_children():
+                if child.winfo_class() == "Button" and str(child.cget("text")).split(" ")[0] in ("Post", "Unpost", "Repost"): found.append(child.cget("text"))
+                walk(child)
+        for page in app.main_tab_pages: app.select_main_tab(page); app.update(); walk(page)
+        self.assertEqual(found, [])
+
 
 if __name__ == "__main__": unittest.main()

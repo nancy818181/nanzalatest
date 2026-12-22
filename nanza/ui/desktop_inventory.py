@@ -619,12 +619,12 @@ class InventoryMixin:
                  text="When a purchase creates new items, a table opens to choose their category / brand. Save Settings to keep the choice.").pack(side="left", padx=8)
         self.action_button(box, "Save Settings", self.save_inventory_settings).pack(side="left", padx=4)
         year = getattr(self, "current_fiscal_year", datetime.now().year)
-        tk.Button(box, text=f"Post Stock Variation {year}", command=self.post_stock_variation, bg=GOLD, fg=NAVY, border=0, padx=14, pady=6, font=("Segoe UI", 9,
+        tk.Button(box, text=f"Save Stock Variation {year}", command=self.post_stock_variation, bg=GOLD, fg=NAVY, border=0, padx=14, pady=6, font=("Segoe UI", 9,
                 "bold")).pack(side="left", padx=(20, 4))
         # 2.9.82: the stock variation of a month, so the P&L shows each month's cost of sales and gross margin
         self.monthly_variation_end = tk.StringVar(value=datetime.now().strftime("%m-%Y") if str(datetime.now().year) == str(year) else f"12-{year}")
         tk.Label(box, text="Month (MM-YYYY)", bg=LIGHT).pack(side="left", padx=(12, 2)); tk.Entry(box, textvariable=self.monthly_variation_end, width=8).pack(side="left")
-        self.action_button(box, "Post Monthly Variation", self.post_monthly_stock_variation).pack(side="left", padx=4)
+        self.action_button(box, "Save Monthly Variation", self.post_monthly_stock_variation).pack(side="left", padx=4)
         tk.Label(page, text="Lebanese periodic method: purchases stay in 601 / 611. The Stock Variation voucher (type 06) cancels the stock in each item's stock account and books the counted "
                  "closing stock: goods 37 against 6051 / 6052, raw materials 31 against 6151 / 6152, work in progress 33 against 7211, products 35 against 7255 (the Stock Account of the item). "
                  "It is made automatically when you close the year, and the closing stock becomes the Opening Stock of the next year.",
@@ -662,7 +662,7 @@ class InventoryMixin:
 
     def post_stock_variation(self):
         year = getattr(self, "current_fiscal_year", datetime.now().year)
-        if not messagebox.askyesno("Stock Variation", f"Post (or replace) the Stock Variation voucher of {year} with the stock value at 31-12-{year}?"): return
+        if not messagebox.askyesno("Stock Variation", f"Save (or replace) the Stock Variation voucher of {year} with the stock value at 31-12-{year}?"): return
         try: result = self.client.post_stock_variation(year)
         except Exception as exc: return messagebox.showerror("Stock Variation", str(exc))
         lines = [f"Voucher {result.get('voucher') or '-'}", f"Stock in the ledger before: {result['opening']:,.2f}", f"Closing stock: {result['closing']:,.2f}"]
@@ -676,7 +676,7 @@ class InventoryMixin:
         text = self.monthly_variation_end.get().strip()
         try: month, year = (int(part) for part in text.split("-")); last = f"{calendar.monthrange(year, month)[1]:02d}-{month:02d}-{year}"
         except (ValueError, calendar.IllegalMonthError): return messagebox.showwarning("Stock Variation", "Enter the month as MM-YYYY, for example 03-2026")
-        if not messagebox.askyesno("Stock Variation", f"Post (or replace) the stock variation of {month:02d}-{year} at {last}?\nLater months already posted are posted again, in order."): return
+        if not messagebox.askyesno("Stock Variation", f"Save (or replace) the stock variation of {month:02d}-{year} at {last}?\nLater months already saved are worked out again, in order."): return
         try: result = self.client.post_monthly_stock_variation(last)
         except Exception as exc: return messagebox.showerror("Stock Variation", str(exc))
         lines = [f'{p["date"]}: voucher {p["voucher"]}, stock before {p["opening"]:,.2f}, at month end {p["closing"]:,.2f}' for p in result.get("posted") or []]
@@ -990,4 +990,4 @@ class InventoryMixin:
                 try: row["counted"] = float(str(counts[row["sku"].upper()]).replace(",", "")); found += 1
                 except ValueError: continue
                 self.count_display(row); self.pc_sheet.refresh(iid)
-        self.update_count_info(); messagebox.showinfo("Physical Inventory", f"{found} count(s) loaded from the Excel file. Check them, then Save or Post.")
+        self.update_count_info(); messagebox.showinfo("Physical Inventory", f"{found} count(s) loaded from the Excel file. Check them, then Save Count or Apply Count.")

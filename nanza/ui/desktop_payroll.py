@@ -118,7 +118,7 @@ class PayrollMixin:
         for variable in (self.payroll_employee,self.payroll_period,*self.payroll_vars.values(),self.payroll_transport_days):
             variable.trace_add("write",self.mark_payroll_stale)
         payroll_actions=tk.Frame(run,bg=LIGHT); payroll_actions.pack(fill="x",padx=10)
-        self.action_button(payroll_actions,"Post Selected to Accounting",self.post_selected_payroll).pack(side="left",padx=4,pady=3)
+        self.action_button(payroll_actions,"Save Selected to Accounting",self.post_selected_payroll).pack(side="left",padx=4,pady=3)
         self.action_button(payroll_actions,"Record salary payment",self.salary_payment_dialog).pack(side="left",padx=4,pady=3)
         tk.Button(payroll_actions,text="Monthly Payroll Sheet",command=self.open_payroll_sheet,bg=GOLD,fg=NAVY,border=0,padx=12,pady=6,
                 font=("Segoe UI",9,"bold")).pack(side="left",padx=4,pady=3)
@@ -765,7 +765,7 @@ class PayrollMixin:
             record=next(row for row in self.client.payroll() if row["id"]==int(selection[0]))
             history=self.client.salary_payments(record["id"])
         except (RuntimeError,ValueError,OSError,StopIteration) as exc: return messagebox.showerror("Payroll",str(exc))
-        if record["status"]!="posted": return messagebox.showwarning("Payroll","Post the payroll before recording its payment")
+        if record["status"]!="posted": return messagebox.showwarning("Payroll","Save the payroll to accounting before recording its payment")
         reserved=sum((Decimal(row["amount"]) for row in history if row["status"]=="active" and row.get("entry_number")),Decimal("0"))
         remaining=Decimal(str(record["net_salary"]))-reserved
         window=tk.Toplevel(self); window.title("Record salary payment"); window.configure(bg=LIGHT); window.transient(self)
@@ -807,7 +807,7 @@ class PayrollMixin:
     def post_selected_payroll(self):
         selected=self.payroll_tree.selection()
         if not selected: return messagebox.showwarning("Payroll","Select a payroll record first")
-        if not messagebox.askyesno("Post Payroll","Post this payroll to the General Journal? Posted payroll cannot be edited."): return
+        if not messagebox.askyesno("Save Payroll","Save this payroll to the General Journal? Posted payroll cannot be edited."): return
         try: saved=self.client.post_payroll(int(selected[0]))
         except Exception as exc: return messagebox.showerror("Payroll",str(exc))
         self.load_payroll(); reports_changed(self); messagebox.showinfo("Payroll",f'Payroll {saved["payroll_number"]} posted successfully')

@@ -238,7 +238,7 @@ class ReportsMixin:
         self.date_entry(controls,self.pnl_to_date,11).pack(side="left",padx=(4,10))
         tk.Button(controls,text="Apply",command=self.load_profit_loss,bg=GOLD,fg=NAVY,border=0,padx=15,pady=6).pack(side="left")
         self.fiscal_status=tk.Label(controls,text="",bg=LIGHT,font=("Segoe UI",9,"bold")); self.fiscal_status.pack(side="left",padx=12)
-        closing=tk.LabelFrame(self.pnl_tab,text=f"Year-end closing {year}",bg=LIGHT,padx=8,pady=5); closing.pack(fill="x",padx=10,pady=4)
+        closing=tk.LabelFrame(self.pnl_tab,text=f"Year-end closing {year}",bg=LIGHT,padx=8,pady=5); closing.pack(fill="x",padx=10,pady=4); self.pnl_closing_box=closing
         self.action_button(closing,"Preview Closing 6&7",self.preview_closing).pack(side="left",padx=(0,4))
         tk.Button(closing,text=f"Close {year} & Open {year+1}",command=self.close_fiscal_year,bg="#8B1E1E",fg="white",border=0,padx=14,pady=7,font=("Segoe UI",9,"bold")).pack(side="left",padx=4)
         tk.Button(closing,text="Delete Closing & Reopen Year",command=self.reopen_fiscal_year,bg=NAVY,fg="white",border=0,padx=12,pady=7).pack(side="left",padx=4)
@@ -248,6 +248,8 @@ class ReportsMixin:
         self.action_button(closing,"Year-End Check",self.show_year_end_check).pack(side="left",padx=4)  # 2.9.81
         tk.Label(closing,text="1 Journal Voucher per currency; result to 138 profit / 139 loss",bg=LIGHT,fg="#5f6b76",wraplength=190,justify="left").pack(side="left",padx=6)
         actions=tk.Frame(self.pnl_tab,bg=LIGHT); actions.pack(side="bottom",pady=(0,8))
+        self.pnl_stock_notice=tk.Label(self.pnl_tab,text="",bg="#F7EACB",fg=NAVY,anchor="w",justify="left",font=("Segoe UI",9,"bold"),padx=8,pady=4)
+        self.pnl_stock_notice.bind("<Configure>",lambda event:self.pnl_stock_notice.configure(wraplength=max(200,event.width-20)))
         self.pnl_tree=self.table(self.pnl_tab,[("currency","Currency",85),("type","Type",90),("account","Account",100),
             ("name","Account Name",300),("debit","Debit",130),("credit","Credit",130),("amount","P&L Amount",140)])
         self.enable_drill_down(self.pnl_tree,2,lambda:(self.profit_loss_range() or (None,None)))  # 2.9.82: double-click = the entries
@@ -321,7 +323,20 @@ class ReportsMixin:
             totals.setdefault(row["currency"],Decimal("0"))
             totals[row["currency"]]+=exact(row["amount"]) if row["type"]=="income" else -exact(row["amount"])
         self.pnl_totals.config(text="   ".join(f"{code} Net P&L: {amount:,.2f}" for code,amount in totals.items()) or "No activity")
+        self.show_stock_not_booked(dates[1])
         self.refresh_fiscal_status()
+
+    def show_stock_not_booked(self,date_to):
+        """2.9.150: purchases are an expense until the Stock Variation is saved; the user is told when the stock on hand is not in the books."""
+        text=""
+        try: check=self.client.request("GET",f"/api/inventory/reconciliation?date={date_to}")
+        except (RuntimeError,OSError,ValueError): check={}
+        if abs(float(check.get("difference") or 0))>=0.01:
+            text=(f"Stock on hand {float(check['valuation']):,.2f} {check['currency']}, in the books {float(check['ledger']):,.2f}. "
+                  "Save the Stock Variation (Inventory > Warehouses & Settings) to see the real profit.")
+        self.pnl_stock_notice.config(text=text)
+        if text: self.pnl_stock_notice.pack(side="top",fill="x",padx=10,pady=(2,2),after=self.pnl_closing_box)
+        else: self.pnl_stock_notice.pack_forget()
 
     def profit_loss_report(self,format_name):
         rows=getattr(self,"pnl_rows",[])
@@ -806,7 +821,8 @@ class ReportsMixin:
             if self.__dict__.get("financial_scope_label") is not None:
                 from i18n import tr
                 language=self.language.get()
-                self.financial_scope_label.configure(text=tr(language,"analytic_report_period").format(start=dates[0],end=dates[1])+" | "+tr(language,"analytic_report_currency").format(currency=requested["currency"]))
+                period=tr(language,"analytic_report_period").format(start=safe_display_date(dates[0]),end=safe_display_date(dates[1]))
+                self.financial_scope_label.configure(text=period+" | "+tr(language,"analytic_report_currency").format(currency=requested["currency"]))
             self.ledger_rows=[row for row in ledger["items"] if in_account_range(row["account_code"]) and self.financial_filter_ok(row,filters)]; self.balance_rows=[row \
                 for row in balance if in_account_range(row["code"])]; self.vat_rows=vat["items"]; self.cash_rows=cash; self.comparative_rows=comparative["items"]
             self.ctb_rows=[row for row in ctb.get("items",[]) if in_account_range(row["code"])]; self.ctb_info=ctb

@@ -278,7 +278,7 @@ class FinalFeaturesMixin:
         self.show_sections(self.pr_tree, result["sections"])
         note = f"{result['title']}  |  {result['period_label']}  |  {result['record_count']} payroll record(s)"
         if not result["record_count"]:
-            note += "  |  No posted payroll in this period. Post payroll records, or tick 'Include draft payroll' to preview."
+            note += "  |  No posted payroll in this period. Save the payroll records to accounting, or tick 'Include draft payroll' to preview."
         if result.get("report") == "NSSF": note += (f"  |  {result['employee_count']} employee(s) in period, "
             f"{result['payroll_employee_count']} with payroll  |  Net payable: {result['net_payable_lbp']:,.2f} LBP")
         if result.get("report") == "SETTLEMENT" and not result.get("complete"):
@@ -688,14 +688,14 @@ class FinalFeaturesMixin:
             info.config(text=note, fg=NAVY if check.get("saved") else RED)
         def post():
             if not state["plan"]: return
-            if not messagebox.askyesno("VAT Settlement", f"Post the VAT settlement voucher of Q{quarter} {year}? An earlier one for this quarter is replaced.", parent=window): return
+            if not messagebox.askyesno("VAT Settlement", f"Save the VAT settlement voucher of Q{quarter} {year}? An earlier one for this quarter is replaced.", parent=window): return
             try: result = self.client.post_vat_settlement(year, quarter, **chosen())
             except Exception as exc: return messagebox.showerror("VAT Settlement", str(exc), parent=window)
             messagebox.showinfo("VAT Settlement", f'Voucher {result["voucher"]} posted.', parent=window); window.destroy()
             reports_changed(self); self.load_vat_return()
         bar = tk.Frame(window, bg=LIGHT); bar.pack(fill="x", padx=12, pady=8)
         self.action_button(bar, "Preview", preview).pack(side="left", padx=3)
-        tk.Button(bar, text="Post Settlement Voucher", command=post, bg=GOLD, fg=NAVY, border=0, padx=16, pady=7, font=("Segoe UI", 9, "bold")).pack(side="left", padx=3)
+        tk.Button(bar, text="Save Settlement Voucher", command=post, bg=GOLD, fg=NAVY, border=0, padx=16, pady=7, font=("Segoe UI", 9, "bold")).pack(side="left", padx=3)
         preview()
 
     def add_vat_adjustment(self):

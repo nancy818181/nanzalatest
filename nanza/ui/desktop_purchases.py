@@ -442,7 +442,7 @@ class PurchasesMixin:
             warehouse, textvariable=f["warehouse"], state="readonly", width=20
         )
         f["warehouse_box"].pack(side="left", padx=4)
-        self.action_button(wh, "Add Item Line", lambda: self.purchase_item_line()).pack(side="left", padx=6)
+        self.action_button(wh, "Add Item Line", self.purchase_add_line).pack(side="left", padx=6)
         tk.Button(wh, text="Delete Line", command=lambda: (f["items_sheet"].delete_selected(), self.purchase_items_changed()), bg="#8B1E1E", fg="white",
                 border=0, padx=10, pady=5).pack(side="left", padx=2)
         tk.Label(wh, text="F2 to find an item · double-click to edit", bg=card_bg, fg=MUTED).pack(
@@ -547,6 +547,11 @@ class PurchasesMixin:
                       settings,c2,payment,actions,attachments,report_bar)
         v["currency"].trace_add("write", lambda *_args: self.purchase_amounts_changed("none"))
         self.purchase_amounts_changed("none")
+
+    def purchase_add_line(self):
+        """2.9.150: a new line opens on its item cell, ready to type (the text used to go to the field used before)."""
+        sheet = self.purchase_form["items_sheet"]; iid = self.purchase_item_line()
+        sheet.tree.focus_set(); sheet.edit(iid, "item_code")
 
     def purchase_item_line(self, row=None):
         f = self.purchase_form; row = row or {"item_code": "", "name": "", "quantity": 1, "unit": "", "unit_cost": 0, "discount_percent": 0}

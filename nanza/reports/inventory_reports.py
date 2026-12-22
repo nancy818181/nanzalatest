@@ -8,7 +8,7 @@ from decimal import Decimal
 
 from database import display_date, iso_date
 from inventory import (DOC_TYPES, ZERO, _d, _movements, _reported_warehouse_values, count_sheet, list_items, run_costing,
-                       settings, stock_ledger_check)
+                       settings, stock_ledger_check, _recorded_conversion_rate)
 
 
 def _names(database):
@@ -38,6 +38,43 @@ class WarehouseChoice:
 
     def label(self, warehouses):
         return ", ".join(warehouses[w]["code"] for w in sorted(self.ids) if w in warehouses)
+
+
+def sale_prices(database, currency):
+    """2.9.150: what the customer really paid for the goods. {(invoice id, item code): net price of one unit} in the inventory
+    currency, after the line and the invoice discount and before VAT; and the ids of all sales invoices and sales returns."""
+    prices = {}; rates = {}
+    with database.connect() as db:
+        rows = [dict(r) for r in db.execute("""SELECT i.id,i.currency,i.invoice_date,i.subtotal net,l.item_code,l.quantity,l.subtotal
+            FROM invoices i JOIN invoice_items l ON l.invoice_id=i.id WHERE i.kind='sale'""")]
+        sales = {r["id"] for r in db.execute("SELECT id FROM invoices WHERE kind='sale'")}
+    lines = {}; found = {}
+    for row in rows:
+        lines[row["id"]] = lines.get(row["id"], ZERO) + _d(row["subtotal"])
+        if row["item_code"]:
+            key = (row["id"], str(row["item_code"]).strip().upper()); amount, quantity, _row = found.get(key, (ZERO, ZERO, None))
+            found[key] = (amount + _d(row["subtotal"]), quantity + _d(row["quantity"]), row)
+    for key, (amount, quantity, row) in found.items():
+        if not quantity: continue
+        when = (row["currency"], row["invoice_date"])
+        if when not in rates:
+            try: rates[when] = _recorded_conversion_rate(database, row["currency"], currency, row["invoice_date"])
+            except ValueError: rates[when] = None  # said in the report: never counted as if it were the inventory currency
+        share = abs(_d(row["net"]) / lines[row["id"]]) if lines[row["id"]] else Decimal(1)
+        prices[key] = None if rates[when] is None else amount * share / quantity * rates[when]
+    return prices, sales
+
+
+def is_sale_movement(row, sales):
+    """Goods sold (or returned by a customer), or a stock issue made without an invoice; not goods sent back to a supplier,
+    and not a voided invoice."""
+    if str(row.get("number") or "").startswith("VOID-INV-"): return False
+    if row.get("invoice_id"): return row["invoice_id"] in sales
+    return row["doc_type"] == "issue" and row.get("movement_type") != "purchase_return"
+
+
+def voided_invoice_ids(database):
+    with database.connect() as db: return {r["id"] for r in db.execute("SELECT id FROM invoices WHERE status='void'")}
 
 
 def build_report(database, report, options):
@@ -159,7 +196,7 @@ def build_report(database, report, options):
             difference = target_value - value_balance.quantize(Decimal("0.01"))
             if difference:
                 value_balance += difference
-                label = ("Company-wide average revaluation" if method != "fifo" else "Display rounding adjustment")
+                label = ("Company-wide average revaluation" if method != "fifo" else "Cost of goods sold before they were received" if closing.get("corrections") else "Display rounding adjustment")
                 rows.append(["", "", f"{label} (not a stock movement)", "", "",
                              "", "", "", difference, qty_balance, value_balance.quantize(Decimal("0.01"))])
             rows.append(["", "", "TOTAL / CLOSING", "", "", total_in, total_out, "", "", qty_balance, value_balance.quantize(Decimal("0.01"))])
@@ -185,12 +222,18 @@ def build_report(database, report, options):
                 "Item", "Warehouse", "Party", "Quantity (+in / -out)", "Unit Cost", "Value"],
                          "rows": rows or [["No movements"] + [""] * 9], "total_rows": []})
     elif report == "margin":
-        sold = {}
+        sold = {}; prices, sales = sale_prices(database, currency); voided = voided_invoice_ids(database); no_rate = set()
         def record(row, unit, value):
-            if row["doc_type"] != "issue" or row["doc_date"] < date_from or not in_category(row["item_id"]) or not document_ok(row): return
+            if row["doc_date"] < date_from or not in_category(row["item_id"]) or not document_ok(row) or not warehouse.has(row["warehouse_id"]): return
+            if not is_sale_movement(row, sales) or row.get("invoice_id") in voided: return
+            price = prices.get((row["invoice_id"], items[row["item_id"]]["sku"].upper())) if row.get("invoice_id") else _d(row.get("sales_price"))
+            if price is None: no_rate.add(row.get("reference") or row["number"]); return
             data = sold.setdefault(row["item_id"], {"qty": ZERO, "cost": ZERO, "sales": ZERO})
-            qty = -_d(row["quantity"]); data["qty"] += qty; data["cost"] += qty * unit; data["sales"] += qty * _d(row.get("sales_price"))
-        run_costing(database, date_to, method, record)
+            qty = -_d(row["quantity"]); data["qty"] += qty; data["cost"] += qty * unit; data["sales"] += qty * price
+        for item_id, data in run_costing(database, date_to, method, record).items():
+            if item_id in sold and not project_filter and not branch_filter:  # sold before it was received: its real cost
+                sold[item_id]["cost"] += sum((amount for day, wid, amount in data.get("corrections", [])
+                                              if day >= date_from and (method != "fifo" or warehouse.has(wid))), ZERO)
         rows = []; totals = [ZERO, ZERO, ZERO]
         for item_id, data in sorted(sold.items(), key=lambda pair: -pair[1]["sales"]):
             margin = data["sales"] - data["cost"]; totals[0] += data["sales"]; totals[1] += data["cost"]; totals[2] += margin
@@ -199,7 +242,11 @@ def build_report(database, report, options):
         rows.append(["TOTAL", "", "", totals[0].quantize(Decimal("0.01")), totals[1].quantize(Decimal("0.01")), totals[2].quantize(Decimal("0.01")),
                 f"{(totals[2] / totals[0] * 100):.1f}%" if totals[0] else ""])
         title = "Sales Margin (Cost of Goods Sold)"
-        sections.append({"heading": f"Items issued {display_date(date_from)} to {display_date(date_to)} - sales at invoice price, cost at {'FIFO' if method == 'fifo' else 'weighted average'}",
+        if no_rate:
+            sections.append({"heading": "Not counted - no exchange rate on the invoice date", "headers": ["Invoice"],
+                             "rows": [[number] for number in sorted(no_rate)], "total_rows": []})
+        sections.append({"heading": f"Goods sold {display_date(date_from)} to {display_date(date_to)} - net of discounts and returns, before VAT; "
+                                    f"cost at {'FIFO' if method == 'fifo' else 'weighted average'}",
                          "headers": ["Item Code", "Item", "Quantity Sold", f"Sales ({currency})", "Cost of Goods Sold", "Gross Margin", "Margin %"], "rows": rows, "total_rows": [len(rows) - 1]})
     elif report == "brands":
         state = run_costing(database, date_to, method); grouped = {}
@@ -230,7 +277,7 @@ def build_report(database, report, options):
         cutoff = (datetime.strptime(date_to, "%Y-%m-%d") - timedelta(days=int(options.get("days") or 90))).strftime("%Y-%m-%d")
         for item_id, item in sorted(items.items(), key=lambda pair: pair[1]["sku"]):
             if not item["active"] or not in_category(item_id): continue
-            data = state.get(item_id, {"qty": ZERO, "avg": ZERO, "last_out": None, "value": ZERO}); reorder = _d(item.get("reorder_level"))
+            data = at_warehouses(state.get(item_id), warehouse); reorder = _d(item.get("reorder_level"))
             if report == "reorder" and reorder > 0 and data["qty"] <= reorder:
                 rows.append([item["sku"], item["name"], item["unit"], data["qty"], reorder, max(ZERO, reorder * 2 - data["qty"]), data["avg"].quantize(Decimal("0.0001"))])
             if report == "slow" and data["qty"] > 0 and (not data.get("last_out") or data["last_out"] < cutoff):
@@ -313,7 +360,8 @@ def inventory_analysis(database, options, items, warehouses, in_category, curren
             columns.update(w["code"] for wid, w in warehouses.items() if warehouse.has(wid))
     else:
         def record(row, unit, value):
-            if row["doc_date"] < date_from or row["doc_type"] == "transfer" or not warehouse.has(row["warehouse_id"]): return
+            if row["doc_date"] < date_from or not warehouse.has(row["warehouse_id"]): return
+            if row["doc_type"] == "transfer" and not warehouse and "warehouse" not in chosen: return  # nothing enters or leaves the company
             add(row["item_id"], row["warehouse_id"], _d(row["quantity"]), unit, row)
         run_costing(database, date_to, method, record)
     ordered = sorted(columns)
@@ -390,6 +438,13 @@ def inventory_health(database, options, items, in_category, currency, method, da
                           "rows": rows or [["No inventory exceptions"] + [""] * 7], "total_rows": []}]}
 
 
+def at_warehouses(data, warehouse):
+    """2.9.150: quantity and value of an item in the chosen warehouses only (all of them when none is chosen)."""
+    if not data: return {"qty": ZERO, "avg": ZERO, "last_out": None, "value": ZERO}
+    if not warehouse: return data
+    return {**data, "qty": warehouse.qty(data), "value": warehouse.pick(_reported_warehouse_values(data))}
+
+
 def additional_inventory_report(database, report, options, items, warehouses, in_category, currency, method, date_from, date_to, warehouse, company):
     """Turnover, stock by supplier, and saved physical count differences."""
     selected = lambda item_id: item_id in items and in_category(item_id) and (not options.get("item_id") or int(options["item_id"]) == item_id)
@@ -426,10 +481,11 @@ def additional_inventory_report(database, report, options, items, warehouses, in
                 "total_rows": [len(rows)-1]}]}
     state = run_costing(database, date_to, method)
     if report == "turnover":
-        issued = {}
+        issued = {}; sales = sale_prices(database, currency)[1]; voided = voided_invoice_ids(database)
         for row in _movements(database, date_to):
             item_id = row["item_id"]
-            if date_from <= row["doc_date"] <= date_to and row["doc_type"] == "issue" and selected(item_id) and warehouse.has(row["warehouse_id"]):
+            if (date_from <= row["doc_date"] <= date_to and is_sale_movement(row, sales) and row.get("invoice_id") not in voided
+                    and selected(item_id) and warehouse.has(row["warehouse_id"])):  # less customer returns; not goods sent back to a supplier
                 issued[item_id] = issued.get(item_id, ZERO) - _d(row["quantity"])
         rows = []; period_days = (datetime.strptime(date_to, "%Y-%m-%d") - datetime.strptime(date_from, "%Y-%m-%d")).days + 1
         for item_id, item in sorted(items.items(), key=lambda pair: pair[1]["sku"]):
@@ -467,16 +523,19 @@ AGEING_BUCKETS = (30, 60, 90, 180, 365)
 
 def fifo_layers(database, date_to):
     """Stock still on hand, split into the receipts it came from (FIFO): {item_id: [[qty, unit_cost, receipt_date], ...]}."""
-    layers = {}
+    layers = {}; owed = {}
     for row in _movements(database, date_to):
         if row["doc_type"] == "transfer": continue
         qty = _d(row["quantity"]); item = layers.setdefault(row["item_id"], [])
-        if qty > 0: item.append([qty, _d(row["unit_cost"]), row["doc_date"]])
+        if qty > 0:
+            settled = min(qty, owed.get(row["item_id"], ZERO)); owed[row["item_id"]] = owed.get(row["item_id"], ZERO) - settled
+            if qty > settled: item.append([qty - settled, _d(row["unit_cost"]), row["doc_date"]])
         else:
             remaining = -qty
             while remaining > 0 and item:
                 take = min(item[0][0], remaining); item[0][0] -= take; remaining -= take
                 if item[0][0] <= 0: item.pop(0)
+            owed[row["item_id"]] = owed.get(row["item_id"], ZERO) + remaining
     return {k: [l for l in v if l[0] > 0] for k, v in layers.items()}
 
 
@@ -568,10 +627,13 @@ def ageing_report(database, options, items, warehouses, in_category, currency, m
 def summary_report(database, options, items, warehouses, in_category, currency, method, date_to, company):
     """One-page inventory summary: key figures, value by category and warehouse, top items, ageing."""
     state = run_costing(database, date_to, method); money = lambda v: Decimal(v).quantize(Decimal("0.01"))
-    rows = [(item_id, items[item_id], data) for item_id, data in state.items() if data["qty"] > 0 and item_id in items and in_category(item_id)]
-    total_value = sum((sum(_reported_warehouse_values(d).values(), ZERO) for _i, _it, d in rows), ZERO)
+    chosen = WarehouseChoice(options.get("warehouse_id")); everywhere = state
+    state = {item_id: at_warehouses(state.get(item_id), chosen) for item_id in items}
+    value_at = lambda d: chosen.pick(_reported_warehouse_values(d)) if chosen else sum(_reported_warehouse_values(d).values(), ZERO)
+    rows = [(item_id, items[item_id], {**everywhere[item_id], **data}) for item_id, data in state.items() if data["qty"] > 0 and in_category(item_id)]
+    total_value = sum((value_at(everywhere[i]) for i, _it, _d2 in rows), ZERO)
     sales_value = sum((d["qty"] * _d(it.get("sales_price")) for _i, it, d in rows), ZERO)
-    below = [it for _i, it, d in rows if _d(it.get("reorder_level")) > 0 and d["qty"] <= _d(it.get("reorder_level"))]
+    below = [it for i, it in items.items() if it["active"] and in_category(i) and state[i]["qty"] <= _d(it.get("reorder_level")) and _d(it.get("reorder_level")) > 0]
     cutoff = (datetime.strptime(date_to, "%Y-%m-%d") - timedelta(days=int(options.get("days") or 90))).strftime("%Y-%m-%d")
     limits, ageing = _ageing_data(database, options, items, in_category, method, date_to)
     # slow-moving: in stock for longer than the period AND nothing issued during it (new arrivals are not slow)
@@ -583,19 +645,20 @@ def summary_report(database, options, items, warehouses, in_category, currency, 
             [f"Stock value older than {limits[-2] if len(limits) > 1 else limits[-1]} days", money(old_value)],
             ["Share of old stock in total value", f"{(old_value / total_value * 100):.1f}%" if total_value else "0.0%"]]
     by_category = {}
-    for _i, it, d in rows:
+    for i, it, d in rows:
         category = it.get("category") or "(no category)"
         by_category.setdefault(category, [0, ZERO])
         by_category[category][0] += 1
-        by_category[category][1] += sum(_reported_warehouse_values(d).values(), ZERO)
+        by_category[category][1] += value_at(everywhere[i])
     category_rows = [[name, count, money(value), f"{(value / total_value * 100):.1f}%" if total_value else ""] for name, (count, value) in sorted(by_category.items(), key=lambda p: -p[1][1])]
     warehouse_rows = []
     for warehouse_id, warehouse in warehouses.items():
-        value = sum((_reported_warehouse_values(d).get(warehouse_id, ZERO) for _i, _it, d in rows), ZERO)
+        if not chosen.has(warehouse_id): continue
+        value = sum((_reported_warehouse_values(everywhere[i]).get(warehouse_id, ZERO) for i, _it, _d2 in rows), ZERO)
         if value: warehouse_rows.append([warehouse["code"], warehouse["name"], money(value), f"{(value / total_value * 100):.1f}%" if total_value else ""])
     top = sorted(rows, key=lambda r: -r[2]["value"])[:10]
     top_rows = [[it["sku"], it["name"], it.get("category") or "", d["qty"].quantize(Decimal("0.001")), money(d["avg"]),
-                 sum(_reported_warehouse_values(d).values(), ZERO), f"{(d['value'] / total_value * 100):.1f}%" if total_value else ""] for _i, it, d in top]
+                 value_at(everywhere[i]), f"{(d['value'] / total_value * 100):.1f}%" if total_value else ""] for i, it, d in top]
     labels = _bucket_labels(limits); age_totals = [sum((a["buckets"][i][1] for a in ageing), ZERO) for i in range(len(labels))]
     sections = [{"heading": "Key figures", "headers": ["Indicator", "Value"], "rows": kpis, "total_rows": [1]},
                 {"heading": "Stock value by category", "headers": ["Category", "Items", f"Value ({currency})", "% of value"], "rows": category_rows or [["-", "", "", ""]], "total_rows": []},
@@ -606,5 +669,6 @@ def summary_report(database, options, items, warehouses, in_category, currency, 
                  "rows": [[label, money(value), f"{(value / total_value * 100):.1f}%" if total_value else ""] for label, value in zip(labels, age_totals)], "total_rows": []}]
     if below: sections.append({"heading": "Items to reorder", "headers": ["Item Code", "Item", "On Hand", "Reorder Level"],
                                "rows": [[it["sku"], it["name"], state[it["id"]]["qty"].quantize(Decimal("0.001")), _d(it.get("reorder_level"))] for it in below], "total_rows": []})
-    meta = [f"Company: {company.get('company_name') or '-'}   Inventory currency: {currency}   Costing: {'FIFO' if method == 'fifo' else 'Weighted average'}", f"Situation at {display_date(date_to)}"]
+    meta = [f"Company: {company.get('company_name') or '-'}   Inventory currency: {currency}   Costing: {'FIFO' if method == 'fifo' else 'Weighted average'}",
+            f"Situation at {display_date(date_to)}" + (f"   Warehouse: {chosen.label(warehouses)}" if chosen else "")]
     return {"title": "Inventory Summary", "meta": meta, "sections": sections}

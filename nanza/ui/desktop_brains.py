@@ -1095,7 +1095,7 @@ class BrainsScreensMixin(BalanceReportsMixin):
             books=state["basis"]; carrying_key=carrying_key_of(books)
             by_currency={}
             for key in selected: by_currency.setdefault(key.split("|")[0],[]).append(key)
-            if not messagebox.askyesno("Post DOE",f"Post {len(by_currency)} {books} DOE voucher(s) ({', '.join(sorted(by_currency))}) dated {state['date']}?",parent=page): return
+            if not messagebox.askyesno("Save DOE",f"Save {len(by_currency)} {books} DOE voucher(s) ({', '.join(sorted(by_currency))}) dated {state['date']}?",parent=page): return
             posted=[]
             try:
                 latest={f'{r["currency"]}|{r["account"]}':r for r in self.client.doe_candidates(state["date"],books)["items"]}
@@ -1123,7 +1123,7 @@ class BrainsScreensMixin(BalanceReportsMixin):
 
         self.action_button(bar,"Load balances",load).pack(side="left",padx=3)
         self.action_button(bar,"Preview",preview).pack(side="left",padx=3)
-        self.action_button(bar,"Post DOE vouchers",post).pack(side="left",padx=3)
+        self.action_button(bar,"Save DOE vouchers",post).pack(side="left",padx=3)
         load()
 
     def save_manual_invoice(self):

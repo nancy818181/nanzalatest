@@ -100,8 +100,8 @@ class AssetsMixin:
         self.dt_account_box = ttk.Combobox(bar, textvariable=self.dt_account, state="readonly", width=34); self.dt_account_box.pack(side="left", padx=(4, 8))
         tk.Button(bar, text="Show", command=self.load_depreciation_table, bg=GOLD, fg=NAVY, border=0, padx=16, pady=5, font=("Segoe UI", 9, "bold")).pack(side="left", padx=3)
         bar2 = tk.Frame(page, bg=LIGHT); bar2.pack(fill="x", padx=8, pady=(0, 4))
-        tk.Button(bar2, text="Post Entry for Selected Account", command=self.post_depreciation_entry, bg=GOLD, fg=NAVY, border=0, padx=12, pady=5).pack(side="left", padx=(0, 3))
-        tk.Button(bar2, text="Post All Accounts", command=lambda: self.post_depreciation_entry(all_accounts=True), bg=GOLD, fg=NAVY, border=0, padx=12, pady=5).pack(side="left", padx=3)
+        tk.Button(bar2, text="Save Entry for Selected Account", command=self.post_depreciation_entry, bg=GOLD, fg=NAVY, border=0, padx=12, pady=5).pack(side="left", padx=(0, 3))
+        tk.Button(bar2, text="Save All Accounts", command=lambda: self.post_depreciation_entry(all_accounts=True), bg=GOLD, fg=NAVY, border=0, padx=12, pady=5).pack(side="left", padx=3)
         for text, mode in (("Print Preview", "preview"), ("Excel", "xlsx"), ("PDF", "pdf")):
             tk.Button(bar2, text=text, command=lambda m=mode: self.export_depreciation_table(m), bg=NAVY, fg="white", border=0, padx=10, pady=5).pack(side="left", padx=2)
         if hasattr(self, "show_asset_rollforward"):

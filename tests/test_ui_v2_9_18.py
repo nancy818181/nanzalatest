@@ -451,7 +451,7 @@ class ProgramWindowFixesTest(unittest.TestCase):
         entries = [w for w in page.winfo_children()[1].winfo_children() if w.winfo_class() == "Entry"]
         self.assertEqual(len(entries), 2)  # one rate per foreign currency (USD, EUR)
         for entry in entries: entry.delete(0, "end"); entry.insert(0, "999999")
-        self._button(page, "Preview").invoke(); self._button(page, "Post DOE vouchers").invoke(); self.app.update()
+        self._button(page, "Preview").invoke(); self._button(page, "Save DOE vouchers").invoke(); self.app.update()
         self.assertFalse([m for m in self.messages if m[0] in ("showerror", "showwarning")], self.messages)
         info = [m for m in self.messages if m[0] == "showinfo"][-1][1][1]
         self.assertIn("Posted 2 LBP DOE voucher(s)", info); self.assertIn("EUR", info); self.assertIn("USD", info)
@@ -472,7 +472,7 @@ class ProgramWindowFixesTest(unittest.TestCase):
         entries = [w for w in page.winfo_children()[1].winfo_children() if w.winfo_class() == "Entry"]
         self.assertEqual(len(entries), 1)
         entries[0].delete(0, "end"); entries[0].insert(0, "100000")
-        self._button(page, "Preview").invoke(); self._button(page, "Post DOE vouchers").invoke(); self.app.update()
+        self._button(page, "Preview").invoke(); self._button(page, "Save DOE vouchers").invoke(); self.app.update()
         self.assertFalse([m for m in self.messages if m[0] in ("showerror", "showwarning")], self.messages)
         self.assertIn("Posted 1 USD DOE voucher(s)", [m for m in self.messages if m[0] == "showinfo"][-1][1][1])
         row = next(r for r in api.doe_candidates(f"30-09-{year}", "USD")["items"] if r["account"] == "531")

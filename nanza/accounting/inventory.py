@@ -319,7 +319,23 @@ def run_costing(database, date_to=None, method=None, callback=None, exclude_docu
                 last = item.get("last_cost") or ZERO
                 taken.append([amount, last, row["doc_date"], row["document_id"], row["line_no"]])
                 debts = item.setdefault("debt", {}); debts[wid] = debts.get(wid, ZERO) + amount
+                owed_value = item.setdefault("debt_value", {}); owed_value[wid] = owed_value.get(wid, ZERO) + amount * last
             return taken
+        def corrected(amount):
+            """2.9.150: goods sold before they were received left at the last known cost; the receipt gives their real cost.
+            The difference belongs to the goods sold, not to the goods still in stock."""
+            if amount:
+                item["value"] -= amount
+                item.setdefault("corrections", []).append((row["doc_date"], wid, amount))
+        def settle_debt():
+            owed = item.get("debt", {}).get(wid, ZERO)
+            if owed <= 0: return
+            unit = item["debt_value"][wid] / owed; difference = ZERO
+            while owed > 0 and layers:
+                layer = layers[0]; take = min(layer[0], owed); layer[0] -= take; owed -= take
+                difference += take * (layer[1] - unit)
+                if layer[0] == 0: layers.pop(0)
+            item["debt"][wid] = owed; item["debt_value"][wid] = owed * unit; corrected(difference)
         def take_specific_layers(requested):
             taken=[]
             for target in requested:
@@ -346,13 +362,17 @@ def run_costing(database, date_to=None, method=None, callback=None, exclude_docu
                     if moved is None or sum((part[0] for part in moved), ZERO) != qty:
                         raise ValueError(f"Unpaired FIFO transfer in stock document {row['number']}")
                     layers.extend(moved)
+                    settle_debt()
                 unit = sum((part[0] * part[1] for part in moved), ZERO) / abs(qty)
             else:
                 unit = (item["value"] / item["qty"]) if item["qty"] else ZERO
             if callback: callback(row, unit, ZERO)
             continue
         if qty > 0:
+            missing = -item["qty"] if method != "fifo" and item["qty"] < 0 else ZERO
+            old_unit = -item["value"] / missing if missing else ZERO
             item["qty"] += qty; item["value"] += qty * cost
+            corrected(min(missing, qty) * (cost - old_unit))
             if method == "fifo":
                 try: costing_layers=json.loads(row.get("cost_layers") or "[]")
                 except (TypeError,ValueError): costing_layers=[]
@@ -363,11 +383,7 @@ def run_costing(database, date_to=None, method=None, callback=None, exclude_docu
                     for part in costing_layers:
                         layers.append([_d(part["quantity"]),_d(part["unit_cost"]),row["doc_date"],row["document_id"],row["line_no"]])
                 else: layers.append([qty, cost, row["doc_date"],row["document_id"],row["line_no"]])
-                owed = item.get("debt", {}).get(wid, ZERO)
-                while owed > 0 and layers:
-                    layer = layers[0]; take = min(layer[0], owed); layer[0] -= take; owed -= take
-                    if layer[0] == 0: layers.pop(0)
-                if "debt" in item: item["debt"][wid] = owed
+                settle_debt()
             else: item["layers"].append([qty, cost])
             issued_cost = cost
             if cost > 0: item["last_cost"] = cost
@@ -392,7 +408,12 @@ def run_costing(database, date_to=None, method=None, callback=None, exclude_docu
                 issued_layers=[{"quantity":str(out),"unit_cost":str(issued_cost)}]
             item["qty"] -= out; item["value"] -= out * issued_cost; item["last_out"] = row["doc_date"]
             if issued_cost > 0: item["last_cost"] = issued_cost
-            if item["qty"] <= 0: item["value"] = item["qty"] * issued_cost if item["qty"] < 0 else ZERO; item["layers"] = []
+            if item["qty"] <= 0:
+                item["layers"] = []
+                if method == "fifo":  # some warehouses may still hold goods while another one owes them
+                    item["value"] = (sum((layer[0] * layer[1] for held in item["warehouse_layers"].values() for layer in held), ZERO)
+                                     - sum(item.get("debt_value", {}).values(), ZERO))
+                else: item["value"] = item["qty"] * issued_cost if item["qty"] < 0 else ZERO
         if qty < 0 and row.get("movement_type") == "production_input":
             produced[row["document_id"]] = produced.get(row["document_id"], ZERO) + out * issued_cost
         if callback: callback(row, issued_cost, qty * issued_cost)
@@ -401,7 +422,7 @@ def run_costing(database, date_to=None, method=None, callback=None, exclude_docu
     for item in state.values():
         if item["qty"]>0 and item["value"]<Decimal("-0.000001"):
             raise ValueError("Stock movement would make the remaining inventory value negative")
-        item["warehouse_value"] = ({wid: sum((layer[0] * layer[1] for layer in layers), ZERO)
+        item["warehouse_value"] = ({wid: sum((layer[0] * layer[1] for layer in layers), ZERO) - item.get("debt_value", {}).get(wid, ZERO)
                                     for wid, layers in item["warehouse_layers"].items()} if method == "fifo"
                                    else {wid: qty * item["value"] / item["qty"] if item["qty"] else ZERO
                                          for wid, qty in item["by_warehouse"].items()})
@@ -955,6 +976,10 @@ def carry_forward(source, target, year, user_id):
             target_columns = {row["name"] for row in db.execute("PRAGMA table_info(inventory_items)")}
             for column in ("stock_account", "cost_account"):
                 if column in target_columns and i.get(column): db.execute(f"UPDATE inventory_items SET {column}=? WHERE id=?", (i[column], i["id"]))
+            # 2.9.150: and its other details (they were lost: customs group, sales account, brand, supplier ...); a value typed in the new year stays
+            for column in ("subcategory", "brand", "supplier_id", "location", "default_vat", "sales_account", "customs_group"):
+                if column in target_columns and i.get(column) not in (None, ""):
+                    db.execute(f"UPDATE inventory_items SET {column}=? WHERE id=? AND COALESCE({column},'')=''", (i[column], i["id"]))
         for old in db.execute("SELECT id FROM stock_documents WHERE doc_type='opening' AND number LIKE ?", (f"OPN-{year}-%",)).fetchall():
             db.execute("DELETE FROM stock_movements WHERE document_id=?", (old["id"],)); db.execute("DELETE FROM stock_documents WHERE id=?", (old["id"],))
     created = []

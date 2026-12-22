@@ -249,7 +249,7 @@ class PayrollSheetTest(_Base):
             buttons = {w.cget("text"): w for w in window.winfo_children()[0].winfo_children() if isinstance(w, tk.Button)}
             buttons["Calculate All"].invoke(); buttons["Save All (draft)"].invoke()
             self.assertEqual(db.list_payroll()[0]["status"], "draft")
-            with patch("desktop_payroll_sheet.messagebox.askyesno", return_value=True): buttons["Post All"].invoke()
+            with patch("desktop_payroll_sheet.messagebox.askyesno", return_value=True): buttons["Save All to Accounting"].invoke()
             self.assertEqual(db.list_payroll()[0]["status"], "posted")
             window.destroy()
         finally: app.destroy()

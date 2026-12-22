@@ -665,7 +665,7 @@ class InvoicesMixin(SalesInvoiceMixin):
                     if value<0 or value>available: raise ValueError(f"{line['description']}: quantity must be from 0 to {available:g}")
                     if value: selections.append({"item_id":item_id,"quantity":str(value)})
                 if not selections: raise ValueError("Enter at least one quantity to return")
-                if not messagebox.askyesno(title,f"Post the reviewed return against {invoice['invoice_number']}?\n"
+                if not messagebox.askyesno(title,f"Save the reviewed return against {invoice['invoice_number']}?\n"
                         "A credit note and any applicable stock reversal will be created. No cash refund or payment allocation is created.",parent=window):
                     return
                 created=self.client.create_invoice_return(invoice_id,selections,parsed_date,return_request_id)
@@ -675,7 +675,7 @@ class InvoicesMixin(SalesInvoiceMixin):
             messagebox.showinfo(title,f"Posted {created['invoice_number']} linked to {invoice['invoice_number']}. "
                               "No cash refund or allocation was created.")
         buttons=tk.Frame(window,bg=LIGHT); buttons.pack(pady=10)
-        tk.Button(buttons,text="Post Return / Credit Note",command=save_return,bg=NAVY,fg="white",border=0,padx=16,pady=7).pack(side="left",padx=4)
+        tk.Button(buttons,text="Save Return / Credit Note",command=save_return,bg=NAVY,fg="white",border=0,padx=16,pady=7).pack(side="left",padx=4)
         tk.Button(buttons,text="Cancel",command=window.destroy,bg="#5f6b76",fg="white",border=0,padx=16,pady=7).pack(side="left",padx=4)
 
     def approve_selected_invoices(self):

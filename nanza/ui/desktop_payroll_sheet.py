@@ -152,7 +152,7 @@ class PayrollSheetMixin:
         def post_all():
             drafts = sum(1 for r in sheet.rows.values() if r.get("status") == "draft")
             if not drafts: return messagebox.showinfo("Payroll sheet", "Save the sheet first; only saved (draft) payrolls are posted.", parent=window)
-            if messagebox.askyesno("Payroll sheet", f"Post {drafts} payroll(s) to the General Journal? Posted payroll cannot be edited.", parent=window): run("post")
+            if messagebox.askyesno("Payroll sheet", f"Save {drafts} payroll(s) to the General Journal? Posted payroll cannot be edited.", parent=window): run("post")
 
         def export():
             if not sheet.rows: return
@@ -166,7 +166,7 @@ class PayrollSheetMixin:
 
         for text, command in (("Load", load), ("Calculate All", lambda: run("calculate")), ("Save All (draft)", lambda: run("save"))):
             self.action_button(controls, text, command).pack(side="left", padx=4)
-        tk.Button(controls, text="Post All", command=post_all, bg=GOLD, fg=NAVY, border=0, padx=14, pady=6, font=("Segoe UI", 9, "bold")).pack(side="left", padx=4)
+        tk.Button(controls, text="Save All to Accounting", command=post_all, bg=GOLD, fg=NAVY, border=0, padx=14, pady=6, font=("Segoe UI", 9, "bold")).pack(side="left", padx=4)
         self.action_button(controls, "Export Excel", export).pack(side="left", padx=4)
         load()
         return window

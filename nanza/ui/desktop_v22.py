@@ -570,7 +570,7 @@ class V22Mixin:
                               ("Unmatch", self.bank_unmatch), ("Delete Statement Line", self.bank_delete_line)):
             tk.Button(bar2, text=text, command=command, bg=NAVY if text != "Delete Statement Line" else "#8B1E1E", fg="white", border=0, padx=10, pady=5).pack(side="left", padx=2)
         tk.Label(bar2, text="Book to", bg=LIGHT).pack(side="left", padx=(14, 2)); self.account_search_box(bar2, self.bk["post_account"], 34).pack(side="left")
-        tk.Button(bar2, text="Post Line", command=self.bank_post_line, bg=GOLD, fg=NAVY, border=0, padx=12, pady=5, font=("Segoe UI", 9, "bold")).pack(side="left", padx=6)
+        tk.Button(bar2, text="Save Line", command=self.bank_post_line, bg=GOLD, fg=NAVY, border=0, padx=12, pady=5, font=("Segoe UI", 9, "bold")).pack(side="left", padx=6)
         self.bk_info = design.banner(page, "Choose the bank account and press Show. Match each statement line (left) with its book line (right).", "info", wraplength=1100)
         self.bk_info.pack(fill="x", padx=8, pady=(0, 4))
         panes = tk.Frame(page, bg=LIGHT); panes.pack(fill="both", expand=True, padx=8, pady=(0, 8))

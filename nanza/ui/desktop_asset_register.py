@@ -60,7 +60,7 @@ class AssetRegisterMixin:
         tk.Entry(rules,textvariable=self.asset_rate,width=8).grid(row=0,column=1,sticky="w",padx=(2,14))
         tk.Label(rules,text="Useful life (months)",bg=LIGHT).grid(row=0,column=2,sticky="w",padx=4)
         tk.Entry(rules,textvariable=self.asset_fields["useful_months"],width=8).grid(row=0,column=3,sticky="w",padx=(2,14))
-        tk.Label(rules,text="Post",bg=LIGHT).grid(row=0,column=4,sticky="w",padx=4)
+        tk.Label(rules,text="Save",bg=LIGHT).grid(row=0,column=4,sticky="w",padx=4)
         ttk.Combobox(rules,textvariable=self.asset_fields["frequency"],state="readonly",width=9,values=["monthly","yearly"]).grid(row=0,column=5,sticky="w",padx=(2,14))
         for column,(label,key) in enumerate((("Asset account","asset_account"),("Expense account","depreciation_account"),("Accumulated account","accumulated_account"))):
             tk.Label(rules,text=label,bg=LIGHT).grid(row=1,column=column*2,sticky="w",padx=4,pady=(4,0))
@@ -107,7 +107,7 @@ class AssetRegisterMixin:
         xscroll.grid(row=1,column=0,sticky="ew",padx=(8,0)); holder.grid_rowconfigure(0,weight=1); holder.grid_columnconfigure(0,weight=1)
         self.asset_schedule_tree=tree
         bar=tk.Frame(window,bg=LIGHT); bar.pack(fill="x",padx=8,pady=(0,8))
-        self.action_button(bar,"Post selected period",self.post_asset_period).pack(side="left",padx=3)
+        self.action_button(bar,"Save selected period",self.post_asset_period).pack(side="left",padx=3)
         tk.Label(bar,text="Monthly posting by account is in tab 3.",bg=LIGHT,fg=MUTED).pack(side="left",padx=10)
         flow_toolbars(bar)
         window.bind("<Destroy>",lambda e:setattr(self,"asset_schedule_tree",None) if e.widget is window else None)
@@ -516,7 +516,7 @@ class AssetRegisterMixin:
         from tkinter import simpledialog
         day=simpledialog.askstring("Dispose / Scrap","Disposal date (DD-MM-YYYY):",initialvalue=self.fiscal_today(),parent=self)
         if not day: return
-        if not messagebox.askyesno("Dispose / Scrap","Post the disposal voucher (Dr accumulated depreciation, Dr 6812 book value, Cr asset cost)?\n"
+        if not messagebox.askyesno("Dispose / Scrap","Save the disposal voucher (Dr accumulated depreciation, Dr 6812 book value, Cr asset cost)?\n"
                                    "Record the sale price with a sales invoice to 7812 so its VAT is declared."): return
         try: result=self.client.dispose_asset(self.asset_edit_id,day.strip())
         except (RuntimeError, ValueError, OSError, KeyError) as exc: return messagebox.showerror("Dispose / Scrap",str(exc))
@@ -538,7 +538,7 @@ class AssetRegisterMixin:
         selected=tree.selection() if tree is not None and tree.winfo_exists() else ()
         if not self.asset_edit_id or not selected: return messagebox.showwarning("Assets","Select an asset and an amortisation period")
         period=selected[0]
-        if not messagebox.askyesno("Assets",f"Post amortisation for {period} to the journal?"): return
+        if not messagebox.askyesno("Assets",f"Save amortisation for {period} to the journal?"): return
         try: self.client.post_asset_period(self.asset_edit_id,period)
         except Exception as exc: return messagebox.showerror("Assets",str(exc))
         self.select_asset(); reports_changed(self)

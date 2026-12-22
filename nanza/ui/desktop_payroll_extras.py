@@ -27,7 +27,7 @@ class PayrollExtrasMixin:
         bar = tk.Frame(page, bg=LIGHT); bar.pack(fill="x", padx=10, pady=(8, 2))
         tk.Label(bar, text="At date", bg=LIGHT).pack(side="left"); self.date_entry(bar, self.px_date, 11).pack(side="left", padx=(4, 10))
         tk.Button(bar, text="End-of-Service Provision", command=self.show_eos_provision, bg=GOLD, fg=NAVY, border=0, padx=12, pady=6, font=("Segoe UI", 9, "bold")).pack(side="left", padx=3)
-        tk.Button(bar, text="Post Provision", command=self.post_eos_provision, bg=NAVY, fg="white", border=0, padx=12, pady=6).pack(side="left", padx=3)
+        tk.Button(bar, text="Save Provision", command=self.post_eos_provision, bg=NAVY, fg="white", border=0, padx=12, pady=6).pack(side="left", padx=3)
         self.action_button(bar, "Leave Balances", self.show_leave_balances).pack(side="left", padx=(12, 3))
         for label, fmt in (("Excel", "xlsx"), ("PDF", "pdf")):
             self.action_button(bar, label, lambda f=fmt: self.export_payroll_extra(f)).pack(side="left", padx=2)
@@ -35,7 +35,7 @@ class PayrollExtrasMixin:
         tk.Button(bar, text="All Payslips (PDF)", command=self.export_month_payslips, bg=GOLD, fg=NAVY, border=0, padx=12, pady=6, font=("Segoe UI", 9, "bold")).pack(side="left", padx=4)
         flow_toolbars(bar)
         tk.Label(page, text="End of service: last salary x years of service, less the end-of-service contributions paid (Nanza's posted payroll + 'contributions before Nanza' "
-                 "on the employee). Post Provision brings 1552.1 to that amount (Dr 6355 / Cr 1552.1, or Dr 1552.1 / Cr 7552.2 when it goes down). "
+                 "on the employee). Save Provision brings 1552.1 to that amount (Dr 6355 / Cr 1552.1, or Dr 1552.1 / Cr 7552.2 when it goes down). "
                  "Annual leave: 15 days a year unless set on the employee; the value is the balance x monthly salary / 30.",
                  bg=LIGHT, fg=MUTED, anchor="w", justify="left", wraplength=1150).pack(fill="x", padx=12)
         self.px_viewer = self.report_viewer(page, [90, 220, 100, 90, 130, 150, 150, 130, 130]); self.px_viewer.configure(height=8)
@@ -97,7 +97,7 @@ class PayrollExtrasMixin:
         change = float(result["change_lbp"])
         if not change: return messagebox.showinfo("End of Service", "The provision booked already equals the provision needed.")
         if not messagebox.askyesno("End of Service", f"Provision needed {float(result['total_lbp']):,.2f} LBP, booked {float(result['booked_lbp']):,.2f} LBP.\n"
-                                   f"Post {'an increase' if change > 0 else 'a decrease'} of {abs(change):,.2f} LBP at {self.px_date.get()}?"): return
+                                   f"Save {'an increase' if change > 0 else 'a decrease'} of {abs(change):,.2f} LBP at {self.px_date.get()}?"): return
         try: posted = self.client.post_eos_provision(self.px_date.get())
         except Exception as exc: return messagebox.showerror("End of Service", str(exc))
         messagebox.showinfo("End of Service", f'Voucher {posted["voucher"]} posted.'); self.show_eos_provision(); reports_changed(self)

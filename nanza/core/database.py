@@ -582,11 +582,15 @@ class Database(InvoicesStore, JournalStore, DocumentsStore, PaymentsStore, Rates
             db.execute("UPDATE invoices SET expense_account=? WHERE expense_account='5100'",
                        (DEFAULT_LEBANESE_ACCOUNTS["purchases"],))
             db.execute("INSERT OR IGNORE INTO accounts(code,name_en,type,parent_id) VALUES(?,?,?,(SELECT id FROM accounts WHERE code='6011'))",
-                       (EXPENSE_ACCOUNT_9,"General Expenses - 9 Digit","expense"))
+                       (EXPENSE_ACCOUNT_9,"Purchases of Goods","expense"))
             db.execute("INSERT OR IGNORE INTO accounts(code,name_en,type,parent_id) VALUES(?,?,?,(SELECT id FROM accounts WHERE code='4426.6'))",
-                       ("442660000","VAT Receivable - 9 Digit","asset"))
+                       ("442660000","VAT Receivable","asset"))
             db.execute("INSERT OR IGNORE INTO accounts(code,name_en,type,parent_id) VALUES(?,?,?,(SELECT id FROM accounts WHERE code='6011'))",
-                       (EXPENSE_NO_VAT_ACCOUNT_9,"Expenses without VAT - 9 Digit","expense"))
+                       (EXPENSE_NO_VAT_ACCOUNT_9,"Purchases without VAT","expense"))
+            # 2.9.150: the working names of the first versions become account names; a name changed by the user stays
+            db.executemany("UPDATE accounts SET name_en=? WHERE code=? AND name_en=?", (
+                ("Purchases of Goods", EXPENSE_ACCOUNT_9, "General Expenses - 9 Digit"), ("VAT Receivable", "442660000", "VAT Receivable - 9 Digit"),
+                ("Purchases without VAT", EXPENSE_NO_VAT_ACCOUNT_9, "Expenses without VAT - 9 Digit")))
             db.execute("UPDATE invoices SET expense_account=? WHERE expense_account='6011'",(EXPENSE_ACCOUNT_9,))
             db.execute("UPDATE invoices SET vat_account=? WHERE vat_account='4426.6'",(VAT_ACCOUNT_9,))
             db.execute("UPDATE invoices SET entry_type=kind WHERE entry_type IS NULL OR entry_type='' OR (entry_type='purchase' AND kind='sale')")

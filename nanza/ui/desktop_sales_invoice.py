@@ -176,7 +176,7 @@ class SalesInvoiceMixin:
         self.dimension_selectors(dims,self.sales_department,self.sales_project); flow_toolbar(dims)
         put(2,1,"Date",self.date_entry(form,self.sales_date,12))
         self.sales_category_box=ttk.Combobox(extras,textvariable=self.sales_category,values=["Goods","Products","Services"],state="readonly",width=9)
-        put(2,0,"Sales Type",self.sales_category_box); self.sales_category_box.bind("<<ComboboxSelected>>",lambda _event:self.sales_category_changed())
+        put(2,0,"Sales Type",self.sales_category_box); self.sales_category_box.bind("<<ComboboxSelected>>",lambda _event:self.sales_type_chosen())
         self.sales_category_box.bind("<space>",lambda _event:self.cycle_sales_type())
         self.sales_category_box.bind("<Key-space>",lambda _event:self.cycle_sales_type())
         put(3,1,"Payment Mode",ttk.Combobox(form,textvariable=self.sales_payment_method,values=["On Account (Not Cash)","Cash","Bank Transfer","Cheque","Card","Other"],
@@ -242,7 +242,8 @@ class SalesInvoiceMixin:
         self.sales_columns=[("item_code","Item Code (F2)",145),("description","Item Description",250),("quantity","Qty",55),("unit","Unit",60),("unit_price","Unit Price",95),
             ("gross_amount","Total Amount",105),("discount_percent","Discount %",80),("vat_rate","VAT %",60),("total","Net",105)]
         self.sales_sheet=ttk.Treeview(sheet_frame,columns=[c[0] for c in self.sales_columns],show="headings",height=6,style="Sales.Treeview")
-        for key,label,width in self.sales_columns: self.sales_sheet.heading(key,text=label); self.sales_sheet.column(key,width=width,anchor="w" if key=="description" else "e")
+        sides={"item_code":"w","description":"w","unit":"center"}
+        for key,label,width in self.sales_columns: self.sales_sheet.heading(key,text=label); self.sales_sheet.column(key,width=width,anchor=sides.get(key,"e"))
         self.sales_sheet._saber_flexible={"description":130,"item_code":90}
         scroll=ttk.Scrollbar(sheet_frame,orient="vertical",command=self.sales_sheet.yview)
         xscroll=ttk.Scrollbar(sheet_frame,orient="horizontal",command=self.sales_sheet.xview)
@@ -453,6 +454,9 @@ class SalesInvoiceMixin:
             self.sales_supplier_account.set(party.get("account_number") or "")
             if party.get("currency"): self.sales_currency.set(party["currency"])
 
+    def sales_type_chosen(self):
+        self._sales_type_chosen=True; self.sales_category_changed()
+
     def sales_category_changed(self):
         self.sales_vat_account.set("4427")
         self.sales_expense_account.set(self.default_sales_posting_account())
@@ -462,6 +466,16 @@ class SalesInvoiceMixin:
         if self.sales_doc_type.get() in ("Credit Note","Return"): return "709000001" if category=="Goods" else "719000001"
         return {"Goods":"701100001","Products":"711100001","Services":"713000001"}.get(category,"713000001")
 
+    def sales_type_of_item(self, product):
+        """2.9.150: goods from the stock are goods sales (701), own products 711. Only while the invoice is new and still has
+        the starting type and account; a type or an account chosen by the user stays."""
+        stock = str(product.get("stock_account") or "37")
+        wanted = "Goods" if stock.startswith("37") else "Products" if stock.startswith("35") else ""
+        if (not wanted or self.sales_edit_id or self.__dict__.get("_sales_type_chosen") or self.sales_category.get() != "Services"
+                or self.sales_doc_type.get() != "Invoice"
+                or self.sales_expense_account.get().split(" - ", 1)[0].strip() != self.default_sales_posting_account()): return
+        self.sales_category.set(wanted); self.sales_expense_account.set(self.default_sales_posting_account())
+
     def cycle_sales_type(self):
         """Space bar toggles Sales Type (Goods -> Products -> Services -> ...) and
         re-applies the matching posting accounts and data entry."""
@@ -469,7 +483,7 @@ class SalesInvoiceMixin:
         try: index=options.index(self.sales_category.get())
         except ValueError: index=-1
         self.sales_category.set(options[(index+1)%len(options)])
-        self.sales_category_changed()
+        self.sales_type_chosen()
         return "break"
 
     def sales_vat_in_lbp(self,vat_amount,currency=None):
@@ -516,7 +530,7 @@ class SalesInvoiceMixin:
         import arabic_ui
         self.sales_save_button.config(text="Save", state="normal")
         self.sales_org.set("Yes")
-        self._sales_quotation = None
+        self._sales_quotation = None; self._sales_type_chosen = False
         self.sales_edit_id=None; self.sales_items=[]; self.sales_pdf_path=None; self.sales_sheet.delete(*self.sales_sheet.get_children())
         if hasattr(self,"sales_exempt_reason"):
             self.sales_exempt_reason.set(""); self.sales_exempt_article.set("")
@@ -582,6 +596,7 @@ class SalesInvoiceMixin:
         """Fill a sales line from a reviewed inventory item; preserve the existing defaults."""
         item["item_code"] = product["sku"] if product else ""
         if product:
+            self.sales_type_of_item(product)
             item["description"] = product["name"]; item["unit"] = product.get("unit") or ""
             if product["sales_price"]: item["unit_price"] = product["sales_price"]
             if product.get("default_vat") not in (None, ""):
@@ -895,7 +910,7 @@ class SalesInvoiceMixin:
         self._sales_quotation = record.get("quotation_number")
         self._sales_linked_status = detail["status"]
         import arabic_ui
-        self.sales_save_button.config(text="Post" if self._sales_quotation else "Save",
+        self.sales_save_button.config(text="Save",
                                       state="disabled" if self._sales_quotation and detail["status"] != "review" else "normal")
         if invoice_id is not None:
             self.sales_open_choice.set(next(
@@ -971,10 +986,10 @@ class SalesInvoiceMixin:
                 if not getattr(editor,'_nanza_valid',False):return
         if self.sales_edit_id and self.__dict__.get("_sales_quotation"):
             if not post or self._sales_linked_status != "review":
-                return messagebox.showinfo("Sales Invoice", "Linked quotation invoice. Use Post to approve the draft.")
+                return messagebox.showinfo("Sales Invoice", "Linked quotation invoice. Use Save to approve the draft.")
             if self._sales_loaded_state != self.sales_form_state():
-                return messagebox.showwarning("Sales Invoice", "Reload the linked draft before posting. Posting uses the saved quotation values.")
-            if not messagebox.askyesno("Sales Invoice", f"Post {self.sales_no.get()}?"):
+                return messagebox.showwarning("Sales Invoice", "Reload the linked draft before saving. Save uses the saved quotation values.")
+            if not messagebox.askyesno("Sales Invoice", f"Save {self.sales_no.get()}? It enters the books."):
                 return
             try:
                 result = self.client.approve_invoices([self.sales_edit_id])

@@ -14,6 +14,13 @@ Part of version 2.9.150, with the audit corrections of 18 and 21-12-2026.
 - **Two decimals** for LBP on screens, PDF and Excel. The official CNSS / R6 / MoF forms keep whole pounds.
 - **Speed**: after a save, the General Journal, Trial Balance, Statement and invoice list refresh when they are opened, not all at once. With 18,000 documents a voucher save went from 2.1 s to 0.3 s and a purchase save from 3.2 s to 0.4 s (test machine).
 - **Arabic sales sheet**: the typing box opened over the wrong cell because the columns are mirrored. Fixed; the first columns are no longer pushed out of view.
+- **Sales Margin and Turnover** (Inventory reports): sales are net of line and invoice discounts, in the inventory currency (an LBP or EUR invoice was added as if it were USD), less customer returns and voided invoices; goods sent back to a supplier are not sales; the warehouse filter works. An invoice with no exchange rate is listed apart, not counted.
+- **Goods sold before they were received**: the next receipt corrects the cost of the goods sold. The stock left was valued too high or too low (5 left of 10 bought at 12 showed 14 each), and the ageing counted the missing quantity twice.
+- **Warehouse filter** also applies to Summary, Reorder and Slow-moving; transfers show in the 3D analysis by warehouse; the summary counts items out of stock among those to reorder.
+- **New fiscal year** keeps the brand, subcategory, supplier, location, VAT, sales account and customs group of each item.
+- **Profit & Loss** says when the stock on hand is not in the books yet (Stock Variation not saved).
+- **Sales**: a stock item on a new invoice sets the type to Goods and the account to Goods Sales (701) unless a type or an account was chosen. **Purchases**: Add Item Line opens the item cell.
+- **Post** is now **Save** on every button. Account names "General Expenses - 9 Digit", "VAT Receivable - 9 Digit" and "Expenses without VAT - 9 Digit" become "Purchases of Goods", "VAT Receivable" and "Purchases without VAT"; a name changed by the user stays.
 - A EUR voucher keeps EUR when a USD customer / supplier is chosen (it could not be saved before).
 
-No database schema or VAT mapping changed by these points. New requests: `GET /api/journal/unposted`, `POST /api/documents/delete-permanently`. Tests: `tests/test_voucher_cells_unposted.py`, `tests/test_permanent_delete.py`, `tests/test_invoice_screens_2_9_150.py`.
+No database schema or VAT mapping changed by these points. New requests: `GET /api/journal/unposted`, `POST /api/documents/delete-permanently`. Tests: `tests/test_voucher_cells_unposted.py`, `tests/test_permanent_delete.py`, `tests/test_invoice_screens_2_9_150.py`, `tests/test_inventory_accuracy_2_9_150.py`.
