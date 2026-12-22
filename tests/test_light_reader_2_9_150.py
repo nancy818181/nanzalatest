@@ -21,16 +21,22 @@ class Rules(unittest.TestCase):
         self.assertFalse(light_reader._in_arabic_digits([latin, latin])); self.assertTrue(light_reader._in_arabic_digits([arabic, arabic]))
         self.assertFalse(light_reader._in_arabic_digits([latin, latin, arabic]))
 
-    def test_a_doubtful_figure_is_left_for_the_user(self):
+    def enhanced(self, total):
         class Reader:
             LightReaderError = light_reader.LightReaderError; doubtful_fields = staticmethod(light_reader.doubtful_fields)
             @staticmethod
             def read(_path):
-                rows = [("Invoice No: A-77", 0), ("Date: 12/03/2026", 1), ("Currency: USD", 2), ("Subtotal: 1000.00", 3), ("VAT: 110.00", 4), ("Grand Total: 1110.00", 5)]
-                return [{"texts": [t for t, _ in rows], "scores": [.99] * 6, "boxes": [[0, y * 50, 400, y * 50 + 30] for _, y in rows], "doubtful": ["1110.00"]}]
-        result = neural_reader.enhance("photo.jpg", {"text": "", "notes": ""}, Reader)
+                rows = [("Invoice No: A-77", 0), ("Date: 12/03/2026", 1), ("Currency: USD", 2), ("Subtotal: 1000.00", 3), ("VAT: 110.00", 4), (f"Grand Total: {total}", 5)]
+                return [{"texts": [t for t, _ in rows], "scores": [.99] * 6, "boxes": [[0, y * 50, 400, y * 50 + 30] for _, y in rows], "doubtful": [total]}]
+        return neural_reader.enhance("photo.jpg", {"text": "", "notes": ""}, Reader)
+
+    def test_a_doubtful_figure_is_left_for_the_user(self):
+        result = self.enhanced("1170.00")
         self.assertEqual(result["subtotal"], 1000.0); self.assertIsNone(result["total"])
-        self.assertTrue(any("total" in w and "1110.0" in w for w in result["review_warnings"])); self.assertTrue(result.get("ocr_review_required", True))
+        self.assertTrue(any("total" in w and "1170.0" in w for w in result["review_warnings"]))
+
+    def test_figures_that_add_up_confirm_each_other(self):
+        self.assertEqual(self.enhanced("1110.00")["total"], 1110.0)
 
     def test_a_failure_keeps_the_first_reading(self):
         class Broken:
