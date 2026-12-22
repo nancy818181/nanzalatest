@@ -148,7 +148,7 @@ def read_statement_file(path):
 def statement_lines(database, account, date_from, date_to):
     with database.connect() as db:
         rows = [dict(r) for r in db.execute("""SELECT s.*,
-            COALESCE((SELECT DSUM(CAST(m.amount AS REAL)) FROM bank_statement_matches m WHERE m.statement_line_id=s.id),0) matched_amount
+            COALESCE((SELECT DSUM(m.amount) FROM bank_statement_matches m WHERE m.statement_line_id=s.id),0) matched_amount
             FROM bank_statement_lines s WHERE s.account_code=? AND s.line_date BETWEEN ? AND ? ORDER BY s.line_date,s.id""",
             (account, date_from, date_to))]
     for row in rows:
@@ -161,7 +161,7 @@ def book_lines(database, account, currency, date_from, date_to):
     """Book movements of the bank account: debit = money in (+), credit = money out (-)."""
     with database.connect() as db:
         matched = {r["journal_line_id"]: Decimal(str(r["matched_amount"] or 0)) for r in db.execute(
-            "SELECT journal_line_id,DSUM(CAST(amount AS REAL)) matched_amount FROM bank_statement_matches GROUP BY journal_line_id")}
+            "SELECT journal_line_id,DSUM(amount) matched_amount FROM bank_statement_matches GROUP BY journal_line_id")}
         rows = [dict(r) for r in db.execute("""SELECT l.id,e.entry_number,e.entry_date,COALESCE(l.description,e.description) description,e.description entry_description,
             e.source_type,COALESCE(e.voucher_type,'') voucher_type,
             CAST(l.debit AS REAL) debit,CAST(l.credit AS REAL) credit,COALESCE(NULLIF(l.line_currency,''),e.currency) currency,
@@ -224,7 +224,7 @@ def match_partial(database, statement_id, allocations, user_id=None):
         statement = db.execute("SELECT * FROM bank_statement_lines WHERE id=?", (statement_id,)).fetchone()
         if not statement: raise KeyError("Statement line not found")
         statement_amount = _d(statement["amount"])
-        already = db.execute("SELECT COALESCE(DSUM(CAST(amount AS REAL)),0) total FROM bank_statement_matches WHERE statement_line_id=?",
+        already = db.execute("SELECT COALESCE(DSUM(amount),0) total FROM bank_statement_matches WHERE statement_line_id=?",
                              (statement_id,)).fetchone()["total"]
         statement_remaining = abs(statement_amount) - Decimal(str(already or 0))
         cleaned = []
@@ -247,7 +247,7 @@ def match_partial(database, statement_id, allocations, user_id=None):
                 raise ValueError("Statement and book movements must have the same direction")
             if row["code"] != statement["account_code"] or row["currency"] != statement["currency"]:
                 raise ValueError("Book line must use the same bank account and currency as the statement")
-            used = db.execute("SELECT COALESCE(DSUM(CAST(amount AS REAL)),0) total FROM bank_statement_matches WHERE journal_line_id=?",
+            used = db.execute("SELECT COALESCE(DSUM(amount),0) total FROM bank_statement_matches WHERE journal_line_id=?",
                               (line_id,)).fetchone()["total"]
             if amount > abs(book_amount) - Decimal(str(used or 0)):
                 raise ValueError(f"Allocation exceeds the remaining book amount for line {line_id}")
@@ -258,7 +258,7 @@ def match_partial(database, statement_id, allocations, user_id=None):
         for line_id, amount in cleaned:
             db.execute("""INSERT INTO bank_statement_matches(statement_line_id,journal_line_id,amount,created_at)
                 VALUES(?,?,?,?)""", (statement_id, line_id, str(amount), utcnow()))
-        matched = db.execute("SELECT COALESCE(DSUM(CAST(amount AS REAL)),0) total FROM bank_statement_matches WHERE statement_line_id=?",
+        matched = db.execute("SELECT COALESCE(DSUM(amount),0) total FROM bank_statement_matches WHERE statement_line_id=?",
                              (statement_id,)).fetchone()["total"]
         if abs(_d(matched) - abs(statement_amount)) < Decimal("0.005") and len(cleaned) == 1:
             db.execute("UPDATE bank_statement_lines SET journal_line_id=? WHERE id=?", (cleaned[0][0], statement_id))

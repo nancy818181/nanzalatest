@@ -1,0 +1,17 @@
+test_classifier_abstains_without_an_active_posting_account (tests.test_analytic_study_safety.AnalyticStudySafetyTests.test_classifier_abstains_without_an_active_posting_account) ... ok
+test_classifier_matches_multilingual_terms_and_reports_ambiguity (tests.test_analytic_study_safety.AnalyticStudySafetyTests.test_classifier_matches_multilingual_terms_and_reports_ambiguity) ... ok
+test_classifier_selects_only_active_posting_accounts (tests.test_analytic_study_safety.AnalyticStudySafetyTests.test_classifier_selects_only_active_posting_accounts) ... ok
+test_fuel_filter_is_never_ignored (tests.test_analytic_study_safety.AnalyticStudySafetyTests.test_fuel_filter_is_never_ignored) ... ok
+test_missing_2025_opening_is_unavailable_not_zero_for_2026 (tests.test_analytic_study_safety.AnalyticStudySafetyTests.test_missing_2025_opening_is_unavailable_not_zero_for_2026) ... ok
+test_revenue_reversals_and_expense_credits_remain_signed (tests.test_analytic_study_safety.AnalyticStudySafetyTests.test_revenue_reversals_and_expense_credits_remain_signed) ... ok
+test_study_builder_has_no_save_side_effect_option (tests.test_analytic_study_safety.AnalyticStudySafetyTests.test_study_builder_has_no_save_side_effect_option) ... ok
+test_study_flags_totals_that_do_not_match_pnl (tests.test_analytic_study_safety.AnalyticStudySafetyTests.test_study_flags_totals_that_do_not_match_pnl) ... ok
+test_study_reports_reconciliation_against_pnl_without_saving (tests.test_analytic_study_safety.AnalyticStudySafetyTests.test_study_reports_reconciliation_against_pnl_without_saving) ... ok
+test_unreconciled_report_has_a_prominent_warning_section (tests.test_analytic_study_safety.AnalyticStudySafetyTests.test_unreconciled_report_has_a_prominent_warning_section) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.014s
+
+OK
+
+@@RESULT@@{"run": 10, "passed": ["tests.test_analytic_study_safety.AnalyticStudySafetyTests.test_classifier_abstains_without_an_active_posting_account", "tests.test_analytic_study_safety.AnalyticStudySafetyTests.test_classifier_matches_multilingual_terms_and_reports_ambiguity", "tests.test_analytic_study_safety.AnalyticStudySafetyTests.test_classifier_selects_only_active_posting_accounts", "tests.test_analytic_study_safety.AnalyticStudySafetyTests.test_fuel_filter_is_never_ignored", "tests.test_analytic_study_safety.AnalyticStudySafetyTests.test_missing_2025_opening_is_unavailable_not_zero_for_2026", "tests.test_analytic_study_safety.AnalyticStudySafetyTests.test_revenue_reversals_and_expense_credits_remain_signed", "tests.test_analytic_study_safety.AnalyticStudySafetyTests.test_study_builder_has_no_save_side_effect_option", "tests.test_analytic_study_safety.AnalyticStudySafetyTests.test_study_flags_totals_that_do_not_match_pnl", "tests.test_analytic_study_safety.AnalyticStudySafetyTests.test_study_reports_reconciliation_against_pnl_without_saving", "tests.test_analytic_study_safety.AnalyticStudySafetyTests.test_unreconciled_report_has_a_prominent_warning_section"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.01}

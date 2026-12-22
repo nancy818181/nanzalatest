@@ -1,0 +1,16 @@
+test_cashflow_scenarios_adjust_receipts_and_payments_directionally (tests.test_financial_projection.FinancialProjectionTest.test_cashflow_scenarios_adjust_receipts_and_payments_directionally) ... ok
+test_completed_year_and_cross_year_forecast (tests.test_financial_projection.FinancialProjectionTest.test_completed_year_and_cross_year_forecast) ... ok
+test_long_term_projection_compounds_growth_by_full_years (tests.test_financial_projection.FinancialProjectionTest.test_long_term_projection_compounds_growth_by_full_years) ... ok
+test_long_term_projection_prefers_saved_budget_over_growth (tests.test_financial_projection.FinancialProjectionTest.test_long_term_projection_prefers_saved_budget_over_growth) ... ok
+test_long_term_projection_prorates_partial_final_year (tests.test_financial_projection.FinancialProjectionTest.test_long_term_projection_prorates_partial_final_year) ... ok
+test_long_term_projection_rejects_bad_horizon (tests.test_financial_projection.FinancialProjectionTest.test_long_term_projection_rejects_bad_horizon) ... ok
+test_long_term_projection_uses_per_year_growth_overrides (tests.test_financial_projection.FinancialProjectionTest.test_long_term_projection_uses_per_year_growth_overrides) ... ok
+test_per_year_growth_saved_budget_still_wins (tests.test_financial_projection.FinancialProjectionTest.test_per_year_growth_saved_budget_still_wins) ... ok
+test_trailing_average_includes_zero_activity_months (tests.test_financial_projection.FinancialProjectionTest.test_trailing_average_includes_zero_activity_months) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.002s
+
+OK
+
+@@RESULT@@{"run": 9, "passed": ["tests.test_financial_projection.FinancialProjectionTest.test_cashflow_scenarios_adjust_receipts_and_payments_directionally", "tests.test_financial_projection.FinancialProjectionTest.test_completed_year_and_cross_year_forecast", "tests.test_financial_projection.FinancialProjectionTest.test_long_term_projection_compounds_growth_by_full_years", "tests.test_financial_projection.FinancialProjectionTest.test_long_term_projection_prefers_saved_budget_over_growth", "tests.test_financial_projection.FinancialProjectionTest.test_long_term_projection_prorates_partial_final_year", "tests.test_financial_projection.FinancialProjectionTest.test_long_term_projection_rejects_bad_horizon", "tests.test_financial_projection.FinancialProjectionTest.test_long_term_projection_uses_per_year_growth_overrides", "tests.test_financial_projection.FinancialProjectionTest.test_per_year_growth_saved_budget_still_wins", "tests.test_financial_projection.FinancialProjectionTest.test_trailing_average_includes_zero_activity_months"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.0}

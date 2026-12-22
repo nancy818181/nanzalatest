@@ -101,6 +101,8 @@ class InvoiceReturnsStore:
             if not is_sale and not source.get("vat_recoverable",1):
                 # Reverse the original non-deductible VAT reclassification (Dr VAT / Cr cost).
                 db.execute("UPDATE invoices SET vat_recoverable=0 WHERE id=?",(created,))
+                # Audit F-07: an automatic utilities reclassification of the new credit note is replaced by this one
+                db.execute("DELETE FROM journal_entries WHERE source_type='vat_reclass' AND entry_number=?",(f"VATND-INV-{created}",))
                 if returned_vat:
                     row=db.execute("SELECT party_id,branch_id,currency,invoice_date,expense_account,vat_account FROM invoices WHERE id=?",(created,)).fetchone()
                     entry=db.execute("""INSERT INTO journal_entries(entry_number,entry_date,description,source_type,source_id,currency,branch_id,created_by,created_at)

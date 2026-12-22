@@ -302,7 +302,7 @@ See `mobile/README.md`. The ZIP contains `lib/main.dart` and `pubspec.yaml`, not
 | `tests/` | Regression tests |
 | `Assets/` | Required fonts, logos and help; preserve exact case |
 
-`nanza_paths.py` supports legacy flat module imports. Nested `nanza_delivery/nanza/` and `nanza/nanza_backup/` copies are historical/reference copies, not the canonical runtime implementation.
+`nanza_paths.py` supports legacy flat module imports. Nested `nanza_delivery/nanza/` and `nanza/nanza_backup/` copies (moved to `archive/` on 21-12-2026, audit F-15) are historical/reference copies, not the canonical runtime implementation.
 
 ## Compliance and known limits
 

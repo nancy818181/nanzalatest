@@ -1,0 +1,17 @@
+test_arabic_pdf_column_order_does_not_depend_on_ui_language (tests.test_financial_reconciliation.FinancialReconciliationTest.test_arabic_pdf_column_order_does_not_depend_on_ui_language) ... ok
+test_complete_cash_flow_with_exchange_effect_reconciles (tests.test_financial_reconciliation.FinancialReconciliationTest.test_complete_cash_flow_with_exchange_effect_reconciles) ... ok
+test_exact_large_amount_formatting_does_not_round_through_float (tests.test_financial_reconciliation.FinancialReconciliationTest.test_exact_large_amount_formatting_does_not_round_through_float) ... ok
+test_incomplete_override_does_not_silently_take_effect (tests.test_financial_reconciliation.FinancialReconciliationTest.test_incomplete_override_does_not_silently_take_effect) ... ok
+test_manual_cash_flow_difference_is_reported (tests.test_financial_reconciliation.FinancialReconciliationTest.test_manual_cash_flow_difference_is_reported) ... ok
+test_opposite_unmapped_balances_do_not_cancel_the_warning (tests.test_financial_reconciliation.FinancialReconciliationTest.test_opposite_unmapped_balances_do_not_cancel_the_warning) ... ok
+test_print_headers_and_notes_do_not_repeat_entire_narratives (tests.test_financial_reconciliation.FinancialReconciliationTest.test_print_headers_and_notes_do_not_repeat_entire_narratives) ... ok
+test_standalone_report_is_available_without_audit_or_notes (tests.test_financial_reconciliation.FinancialReconciliationTest.test_standalone_report_is_available_without_audit_or_notes) ... ok
+test_balance_screen_applies_the_same_account_range_as_export (tests.test_financial_reconciliation.FinancialScreenTest.test_balance_screen_applies_the_same_account_range_as_export) ... ok
+test_export_carries_company_period_currency_and_account_scope (tests.test_financial_reconciliation.FinancialScreenTest.test_export_carries_company_period_currency_and_account_scope) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 1.860s
+
+OK
+
+@@RESULT@@{"run": 10, "passed": ["tests.test_financial_reconciliation.FinancialReconciliationTest.test_arabic_pdf_column_order_does_not_depend_on_ui_language", "tests.test_financial_reconciliation.FinancialReconciliationTest.test_complete_cash_flow_with_exchange_effect_reconciles", "tests.test_financial_reconciliation.FinancialReconciliationTest.test_exact_large_amount_formatting_does_not_round_through_float", "tests.test_financial_reconciliation.FinancialReconciliationTest.test_incomplete_override_does_not_silently_take_effect", "tests.test_financial_reconciliation.FinancialReconciliationTest.test_manual_cash_flow_difference_is_reported", "tests.test_financial_reconciliation.FinancialReconciliationTest.test_opposite_unmapped_balances_do_not_cancel_the_warning", "tests.test_financial_reconciliation.FinancialReconciliationTest.test_print_headers_and_notes_do_not_repeat_entire_narratives", "tests.test_financial_reconciliation.FinancialReconciliationTest.test_standalone_report_is_available_without_audit_or_notes", "tests.test_financial_reconciliation.FinancialScreenTest.test_balance_screen_applies_the_same_account_range_as_export", "tests.test_financial_reconciliation.FinancialScreenTest.test_export_carries_company_period_currency_and_account_scope"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 1.86}

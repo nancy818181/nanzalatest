@@ -369,10 +369,18 @@ def _build_vat_return(db, year, quarter, currency, include_review, previous_year
     def bucket(code):
         keys = [key for _, key, _ in LINES] + ["blocked", "mixed", "full", "restricted"]
         return per_currency.setdefault(code, {key: {"base": ZERO, "vat": ZERO, "vat_lbp": ZERO, "count": 0} for key in keys})
+    # Audit F-07: utilities VAT already moved into the expense cost when its document was posted (VATND-INV / VATND-EXP)
+    with db.connect() as connection:
+        reclassified = {row[0] for row in connection.execute(
+            "SELECT entry_number FROM journal_entries WHERE source_type='vat_reclass' AND entry_number LIKE 'VATND-%' AND posting_status='posted'")}
+    restricted_in_cost_lbp = ZERO
     for doc in documents:
         doc["lbp_rate"] = rate_of(doc["currency"], doc["date"]); doc["vat_lbp"] = to_lbp(doc["vat"], doc["currency"], doc["date"])
         doc["restricted_share"] = _restricted_share(db, doc)
         parts = _classify(doc); values = bucket(doc["currency"])
+        if parts.get("restricted") and doc.get("use") == "utilities" and \
+                f"VATND-{'INV' if doc.get('source') == 'invoice' else 'EXP'}-{doc.get('id')}" in reclassified:
+            restricted_in_cost_lbp += to_lbp(parts["restricted"], doc["currency"], doc["date"])
         if doc["category"] == "sales":
             if doc["treatment"] in ("zero_rated", "exempt") and doc["vat"]: warnings.append(f"{doc['number']}: {doc['treatment'].replace('_', ' ')} sale shows VAT {doc['vat']:,.2f}")
             for key, base_key in (("sales", "sales_base"), ("sales_zero", "sales_zero"), ("sales_exempt", "sales_exempt"), ("sales_out", "sales_out")):
@@ -418,6 +426,7 @@ def _build_vat_return(db, year, quarter, currency, include_review, previous_year
     totals_lbp = {key: sum((values[key]["vat_lbp"] for values in per_currency.values()), ZERO) for _, key, _ in LINES}
     restricted_lbp = sum((values["restricted"]["vat_lbp"] for values in per_currency.values()), ZERO)
     if restricted_lbp: totals_lbp["restricted"] = restricted_lbp  # 2.9.92
+    if restricted_in_cost_lbp: totals_lbp["restricted_in_cost"] = restricted_in_cost_lbp  # Audit F-07
     # ---- Q4: adjust Q1-Q3 to the final annual ratio (Art. 32 adjustment of deductions)
     annual_adjustment = ZERO; adjustment_detail = []
     if int(quarter) == 4 and not currency and method == "annual":
@@ -753,14 +762,23 @@ def settlement_lines(db, result, payable_account=None, credit_account=None, non_
     totals = result["totals_lbp"]
     blocked = -(totals.get("prorata", ZERO) + totals.get("annual_adjustment", ZERO))  # prorata is negative: VAT that is not deductible
     if blocked: add(non_deductible_account, blocked, "VAT not deductible (Art. 31)")
-    restricted = totals.get("restricted", ZERO)
+    # Audit F-07: utilities VAT already in the expense cost (reclassified when posted) is not booked a second time
+    restricted = totals.get("restricted", ZERO) - totals.get("restricted_in_cost", ZERO)
     if restricted: add(non_deductible_account, restricted, "VAT not deductible: utilities / passenger cars (Budget Law 2026 Art. 30)")  # 2.9.92
     net = sum((Decimal(line["amount"]) * (1 if line["side"] == "D" else -1) for line in lines), ZERO)  # debit left to balance = VAT owed (+) / credit (-)
     credit_bf = rnd(result.get("credit_brought_forward_lbp") or ZERO)
     if net > 0:
         used = min(credit_bf, net)
         if used: add(credit_account, -used, "Credit brought forward used")
-        add(payable_account, -(net - used), "VAT payable to the Ministry of Finance")
+        due = net - used
+        # Audit F-06 (owner approved): the filed payable is rounded up to LBP 10,000 (MoF decision 1195); the rounding is booked
+        # (to the non-deductible VAT expense account, 6459 by default) so that 4425 equals the amount declared and paid.
+        # Only a pure rounding (under 10,000 LBP) is booked; a larger gap is a books / return difference and is left visible.
+        rounding = (Decimal(str(result.get("payable_lbp") or 0)) - due) if vc == "LBP" else ZERO
+        if ZERO < rounding < Decimal("10000"):
+            add(non_deductible_account, rounding, "VAT payable rounded up to LBP 10,000 (MoF decision 1195)")
+            due += rounding
+        add(payable_account, -due, "VAT payable to the Ministry of Finance")
     elif net < 0: add(credit_account, -net, "VAT credit to recover / carry forward")
     with db.connect() as connection:
         names = {row["code"]: row["name_en"] for row in connection.execute("SELECT code,name_en FROM accounts")}

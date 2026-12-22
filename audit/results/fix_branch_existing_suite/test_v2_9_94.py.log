@@ -1,0 +1,13 @@
+test_1_the_network_is_protected (tests.test_v2_9_94.OfficeNetworkTest.test_1_the_network_is_protected) ... ok
+test_2_three_pcs_at_the_same_time_with_approval (tests.test_v2_9_94.OfficeNetworkTest.test_2_three_pcs_at_the_same_time_with_approval) ... ok
+test_3_server_stopped_and_started_again (tests.test_v2_9_94.OfficeNetworkTest.test_3_server_stopped_and_started_again) ... ok
+test_split_files_keep_every_name (tests.test_v2_9_94.SplitAndLookTest.test_split_files_keep_every_name) ... ok
+test_striped_rows (tests.test_v2_9_94.SplitAndLookTest.test_striped_rows) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 1.434s
+
+OK
+
+Chart found at: /home/claude/nancy818181/nanza-fix/nanza/accounting/lebanese_accounts.py
+@@RESULT@@{"run": 5, "passed": ["tests.test_v2_9_94.OfficeNetworkTest.test_1_the_network_is_protected", "tests.test_v2_9_94.OfficeNetworkTest.test_2_three_pcs_at_the_same_time_with_approval", "tests.test_v2_9_94.OfficeNetworkTest.test_3_server_stopped_and_started_again", "tests.test_v2_9_94.SplitAndLookTest.test_split_files_keep_every_name", "tests.test_v2_9_94.SplitAndLookTest.test_striped_rows"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 1.43}

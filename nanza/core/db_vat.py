@@ -49,7 +49,53 @@ class VatStore:
                         (entry,self._account_id(db,code),party_id,"Non-deductible VAT reclassification",str(debit),str(credit)))
             db.execute("INSERT INTO audit_log(user_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?)",
                 (user_id,"vat_status",source,document_id,json.dumps({"vat_recoverable":recoverable,"vat":str(vat)}),utcnow()))
+        if recoverable: self.sync_utilities_vat_cost(source, document_id, user_id)  # Audit F-07
         return {"source":source,"id":document_id,"vat_recoverable":recoverable}
+
+    # ---------------------------------------------------------------- Audit F-07 (owner approved, 18-12-2026)
+    def sync_utilities_vat_cost(self, source, document_id, user_id=None):
+        """Non-deductible VAT on utilities (EDL, TEL, CELL, FUEL: vat_use 'utilities', Budget Law 2026 Art. 30, from the date
+        in vat_return.BUDGET_2026_FROM) is part of the expense cost when the document is posted: the same reclassification entry
+        as a non-deductible document (VATND-INV-<id> / VATND-EXP-<id>: Dr the document's expense account, Cr its VAT account),
+        instead of waiting for the quarter-end settlement. The return still shows that VAT as restricted (Art. 30); the
+        settlement no longer books it a second time. Only documents still marked recoverable are handled here: an explicit
+        'not deductible' choice keeps its own entry from set_vat_recoverable."""
+        import vat_return
+        source = str(source or "").lower(); document_id = int(document_id)
+        table = {"invoice": "invoices", "expense": "expenses"}.get(source)
+        if not table: return None
+        number = f"VATND-{source[:3].upper()}-{document_id}"
+        with self.connect() as db:
+            row = db.execute(f"SELECT * FROM {table} WHERE id=?", (document_id,)).fetchone()
+            if not row or not int(row["vat_recoverable"] if row["vat_recoverable"] is not None else 1): return None
+            date = row["invoice_date"] if table == "invoices" else row["expense_date"]
+            day = _soft_iso(date) or ""
+            posted = db.execute("SELECT 1 FROM journal_entries WHERE source_type=? AND source_id=? AND posting_status='posted' LIMIT 1",
+                                (source, document_id)).fetchone()
+            wanted = (row["vat_use"] == "utilities" and day >= vat_return.BUDGET_2026_FROM and bool(posted)
+                      and (table == "expenses" or (row["kind"] == "purchase" and row["status"] == "posted"))
+                      and Decimal(str(row["vat"] or 0)) > 0)
+            old = db.execute("SELECT id FROM journal_entries WHERE source_type='vat_reclass' AND entry_number=?", (number,)).fetchone()
+            if old:
+                db.execute("DELETE FROM journal_lines WHERE entry_id=?", (old["id"],)); db.execute("DELETE FROM journal_entries WHERE id=?", (old["id"],))
+            if not wanted:
+                return None
+            vat = Decimal(str(row["vat"])); reference = (row["invoice_number"] if table == "invoices" else (row["reference"] or f"EXP-{document_id}"))
+            entry = db.execute("""INSERT INTO journal_entries(entry_number,entry_date,description,source_type,source_id,currency,branch_id,created_by,created_at)
+                VALUES(?,?,?,?,?,?,?,?,?)""", (number, date, f"Non-deductible VAT {reference} (utilities, Budget Law 2026 Art. 30)", "vat_reclass",
+                                               document_id, row["currency"], row["branch_id"] if table == "invoices" else None, user_id, utcnow())).lastrowid
+            party_id = row["party_id"] if table == "invoices" else None
+            # a purchase credit note / return credits its VAT: the reclassification is then reversed (Dr VAT / Cr cost)
+            reversed_document = table == "invoices" and str(row["vat_side"] or "D").upper().startswith("C")
+            pairs = (((row["vat_account"], vat, Decimal("0")), (row["expense_account"], Decimal("0"), vat)) if reversed_document else
+                     ((row["expense_account"], vat, Decimal("0")), (row["vat_account"], Decimal("0"), vat)))
+            for code, debit, credit in pairs:
+                db.execute("INSERT INTO journal_lines(entry_id,account_id,party_id,description,debit,credit) VALUES(?,?,?,?,?,?)",
+                           (entry, self._account_id(db, code), party_id, "Non-deductible VAT (utilities) in the expense cost", str(debit), str(credit)))
+            self._freeze_document_equivalents(db, entry)
+            db.execute("INSERT INTO audit_log(user_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?)",
+                       (user_id, "vat_utilities_cost", source, document_id, json.dumps({"entry": number, "vat": str(vat)}), utcnow()))
+        return number
 
     # ---------------------------------------------------------------- Lebanese VAT classification
     SALE_TREATMENTS = ("standard", "zero_rated", "exempt", "out_of_scope")
@@ -85,6 +131,7 @@ class VatStore:
             else: db.execute("UPDATE expenses SET vat_use=? WHERE id=?", (new_use, document_id))
             db.execute("INSERT INTO audit_log(user_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?)",
                 (user_id, "vat_classification", source, document_id, json.dumps({"vat_treatment": new_treatment, "vat_use": new_use}), utcnow()))
+        self.sync_utilities_vat_cost(source, document_id, user_id)  # Audit F-07
         return {"source": source, "id": document_id, "vat_treatment": new_treatment, "vat_use": new_use}
 
     def vat_provisional_ratio(self, year):

@@ -1,0 +1,11 @@
+test_five_users_save_at_the_same_time (tests.test_network_multiuser.MultiUserHttpsTest.test_five_users_save_at_the_same_time) ... ok
+test_five_users_save_at_the_same_time (tests.test_network_multiuser.MultiUserNetworkTest.test_five_users_save_at_the_same_time) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 1.780s
+
+OK
+
+Nanza Accounting server running at https://127.0.0.1:41041
+Nanza Accounting server running at http://127.0.0.1:43517
+@@RESULT@@{"run": 2, "passed": ["tests.test_network_multiuser.MultiUserHttpsTest.test_five_users_save_at_the_same_time", "tests.test_network_multiuser.MultiUserNetworkTest.test_five_users_save_at_the_same_time"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 1.78}

@@ -1,0 +1,10 @@
+test_abstentions_and_high_confidence_do_not_inflate_accuracy (tests.test_invoice_reader_benchmark.ReaderBenchmarkTest.test_abstentions_and_high_confidence_do_not_inflate_accuracy) ... ok
+test_all_empty_reading_is_zero_for_present_fields (tests.test_invoice_reader_benchmark.ReaderBenchmarkTest.test_all_empty_reading_is_zero_for_present_fields) ... ok
+test_unverified_or_duplicate_labels_are_rejected (tests.test_invoice_reader_benchmark.ReaderBenchmarkTest.test_unverified_or_duplicate_labels_are_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.005s
+
+OK
+
+@@RESULT@@{"run": 3, "passed": ["tests.test_invoice_reader_benchmark.ReaderBenchmarkTest.test_abstentions_and_high_confidence_do_not_inflate_accuracy", "tests.test_invoice_reader_benchmark.ReaderBenchmarkTest.test_all_empty_reading_is_zero_for_present_fields", "tests.test_invoice_reader_benchmark.ReaderBenchmarkTest.test_unverified_or_duplicate_labels_are_rejected"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.01}

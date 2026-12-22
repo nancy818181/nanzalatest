@@ -1,0 +1,14 @@
+test_long_pdf_reads_only_the_first_invoice (tests.test_v2_9_85.PagesTest.test_long_pdf_reads_only_the_first_invoice) ... ok
+test_progress_and_stop_while_reading_scans (tests.test_v2_9_85.PagesTest.test_progress_and_stop_while_reading_scans) ... ok
+test_supporting_pages_stay_with_their_invoice (tests.test_v2_9_85.PagesTest.test_supporting_pages_stay_with_their_invoice) ... ok
+test_layout_invoice_with_amounts_first (tests.test_v2_9_85.ParserTest.test_layout_invoice_with_amounts_first) ... ok
+test_supplier_names (tests.test_v2_9_85.ParserTest.test_supplier_names) ... ok
+test_without_a_window_the_work_runs_at_once (tests.test_v2_9_85.ProgressRunnerTest.test_without_a_window_the_work_runs_at_once) ... ok
+test_columns_read_in_layout_order (tests.test_v2_9_85.RealPdfTest.test_columns_read_in_layout_order) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.200s
+
+OK
+
+@@RESULT@@{"run": 7, "passed": ["tests.test_v2_9_85.PagesTest.test_long_pdf_reads_only_the_first_invoice", "tests.test_v2_9_85.PagesTest.test_progress_and_stop_while_reading_scans", "tests.test_v2_9_85.PagesTest.test_supporting_pages_stay_with_their_invoice", "tests.test_v2_9_85.ParserTest.test_layout_invoice_with_amounts_first", "tests.test_v2_9_85.ParserTest.test_supplier_names", "tests.test_v2_9_85.ProgressRunnerTest.test_without_a_window_the_work_runs_at_once", "tests.test_v2_9_85.RealPdfTest.test_columns_read_in_layout_order"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.2}

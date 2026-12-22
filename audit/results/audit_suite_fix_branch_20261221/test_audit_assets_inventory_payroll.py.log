@@ -1,0 +1,19 @@
+test_01_straight_line_schedule_sums_to_depreciable_amount (test_audit_assets_inventory_payroll.AuditFixedAssets.test_01_straight_line_schedule_sums_to_depreciable_amount) ... ok
+test_02_residual_value_is_not_depreciated (test_audit_assets_inventory_payroll.AuditFixedAssets.test_02_residual_value_is_not_depreciated) ... ok
+test_03_posted_depreciation_agrees_with_register_and_ledger (test_audit_assets_inventory_payroll.AuditFixedAssets.test_03_posted_depreciation_agrees_with_register_and_ledger) ... ok
+test_04_disposal_derecognises_cost_and_accumulated_depreciation (test_audit_assets_inventory_payroll.AuditFixedAssets.test_04_disposal_derecognises_cost_and_accumulated_depreciation) ... ok
+test_05_depreciation_cannot_skip_a_period (test_audit_assets_inventory_payroll.AuditFixedAssets.test_05_depreciation_cannot_skip_a_period) ... ok
+test_06_moving_average_cost_and_quantity (test_audit_assets_inventory_payroll.AuditInventory.test_06_moving_average_cost_and_quantity) ... ok
+test_07_fifo_cost (test_audit_assets_inventory_payroll.AuditInventory.test_07_fifo_cost) ... ok
+test_08_negative_stock_is_refused (test_audit_assets_inventory_payroll.AuditInventory.test_08_negative_stock_is_refused) ... ok
+test_09_warehouse_transfer_keeps_total_quantity_and_value (test_audit_assets_inventory_payroll.AuditInventory.test_09_warehouse_transfer_keeps_total_quantity_and_value) ... ok
+test_10_monthly_payroll_matches_independent_computation (test_audit_assets_inventory_payroll.AuditPayroll.test_10_monthly_payroll_matches_independent_computation) ... ok
+test_11_posted_payroll_journal_balances_and_maps_amounts (test_audit_assets_inventory_payroll.AuditPayroll.test_11_posted_payroll_journal_balances_and_maps_amounts) ... ok
+test_12_partial_month_prorates_salary_by_calendar_days (test_audit_assets_inventory_payroll.AuditPayroll.test_12_partial_month_prorates_salary_by_calendar_days) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 11.894s
+
+OK
+
+@@RESULT@@{"run": 12, "passed": ["test_audit_assets_inventory_payroll.AuditFixedAssets.test_01_straight_line_schedule_sums_to_depreciable_amount", "test_audit_assets_inventory_payroll.AuditFixedAssets.test_02_residual_value_is_not_depreciated", "test_audit_assets_inventory_payroll.AuditFixedAssets.test_03_posted_depreciation_agrees_with_register_and_ledger", "test_audit_assets_inventory_payroll.AuditFixedAssets.test_04_disposal_derecognises_cost_and_accumulated_depreciation", "test_audit_assets_inventory_payroll.AuditFixedAssets.test_05_depreciation_cannot_skip_a_period", "test_audit_assets_inventory_payroll.AuditInventory.test_06_moving_average_cost_and_quantity", "test_audit_assets_inventory_payroll.AuditInventory.test_07_fifo_cost", "test_audit_assets_inventory_payroll.AuditInventory.test_08_negative_stock_is_refused", "test_audit_assets_inventory_payroll.AuditInventory.test_09_warehouse_transfer_keeps_total_quantity_and_value", "test_audit_assets_inventory_payroll.AuditPayroll.test_10_monthly_payroll_matches_independent_computation", "test_audit_assets_inventory_payroll.AuditPayroll.test_11_posted_payroll_journal_balances_and_maps_amounts", "test_audit_assets_inventory_payroll.AuditPayroll.test_12_partial_month_prorates_salary_by_calendar_days"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 11.89}

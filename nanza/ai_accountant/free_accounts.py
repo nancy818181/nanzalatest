@@ -36,7 +36,7 @@ NON_DETAIL_WORDS = {
 
 def _active_source(path: Path) -> bool:
     parts = {part.casefold() for part in path.parts}
-    return not parts.intersection({"nanza_backup", "nanza_delivery", "tests", "test", "__pycache__"})
+    return not parts.intersection({"nanza_backup", "nanza_delivery", "archive", "tests", "test", "__pycache__"})  # archive/: Audit F-15
 
 
 def _chart_candidates():

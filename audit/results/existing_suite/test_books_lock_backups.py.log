@@ -1,0 +1,11 @@
+test_automatic_backup_once_per_interval_keeps_newest_30_and_never_deletes_manual_copies (tests.test_books_lock_backups.BooksLockAndBackupTest.test_automatic_backup_once_per_interval_keeps_newest_30_and_never_deletes_manual_copies) ... ok
+test_lock_is_kept_in_the_file_and_triggers_exist_after_reopening (tests.test_books_lock_backups.BooksLockAndBackupTest.test_lock_is_kept_in_the_file_and_triggers_exist_after_reopening) ... ok
+test_locked_period_refuses_new_changed_or_deleted_entries_and_unlock_allows_them (tests.test_books_lock_backups.BooksLockAndBackupTest.test_locked_period_refuses_new_changed_or_deleted_entries_and_unlock_allows_them) ... ok
+test_restore_brings_back_the_data_of_the_backup (tests.test_books_lock_backups.BooksLockAndBackupTest.test_restore_brings_back_the_data_of_the_backup) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.778s
+
+OK
+
+@@RESULT@@{"run": 4, "passed": ["tests.test_books_lock_backups.BooksLockAndBackupTest.test_automatic_backup_once_per_interval_keeps_newest_30_and_never_deletes_manual_copies", "tests.test_books_lock_backups.BooksLockAndBackupTest.test_lock_is_kept_in_the_file_and_triggers_exist_after_reopening", "tests.test_books_lock_backups.BooksLockAndBackupTest.test_locked_period_refuses_new_changed_or_deleted_entries_and_unlock_allows_them", "tests.test_books_lock_backups.BooksLockAndBackupTest.test_restore_brings_back_the_data_of_the_backup"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.78}

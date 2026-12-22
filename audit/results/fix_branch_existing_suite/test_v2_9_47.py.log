@@ -1,0 +1,18 @@
+test_names_and_type_saved_and_checked (tests.test_v2_9_47.AccountEditTest.test_names_and_type_saved_and_checked) ... ok
+test_cash_sale_debits_cash_and_credits_the_customer (tests.test_v2_9_47.CashSettlementTest.test_cash_sale_debits_cash_and_credits_the_customer) ... ok
+test_classification_edit_does_not_backfill_a_legacy_missing_payment (tests.test_v2_9_47.CashSettlementTest.test_classification_edit_does_not_backfill_a_legacy_missing_payment) ... ok
+test_classification_edit_preserves_existing_payment_rows_and_book_values (tests.test_v2_9_47.CashSettlementTest.test_classification_edit_preserves_existing_payment_rows_and_book_values) ... ok
+test_customer_balance_is_settled (tests.test_v2_9_47.CashSettlementTest.test_customer_balance_is_settled) ... ok
+test_editing_cancelling_and_deleting_follow_the_invoice (tests.test_v2_9_47.CashSettlementTest.test_editing_cancelling_and_deleting_follow_the_invoice) ... ok
+test_invoices_saved_before_get_their_missing_entry_once (tests.test_v2_9_47.CashSettlementTest.test_invoices_saved_before_get_their_missing_entry_once) ... ok
+test_on_account_or_unpaid_has_no_payment_entry (tests.test_v2_9_47.CashSettlementTest.test_on_account_or_unpaid_has_no_payment_entry) ... ok
+test_purchase_paid_by_bank_into_the_chosen_account (tests.test_v2_9_47.CashSettlementTest.test_purchase_paid_by_bank_into_the_chosen_account) ... ok
+test_account_edit_window_and_entry_navigation (tests.test_v2_9_47.ScreensTest.test_account_edit_window_and_entry_navigation) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 2.312s
+
+OK
+
+Chart found at: /home/claude/nancy818181/nanza-fix/nanza/accounting/lebanese_accounts.py
+@@RESULT@@{"run": 10, "passed": ["tests.test_v2_9_47.AccountEditTest.test_names_and_type_saved_and_checked", "tests.test_v2_9_47.CashSettlementTest.test_cash_sale_debits_cash_and_credits_the_customer", "tests.test_v2_9_47.CashSettlementTest.test_classification_edit_does_not_backfill_a_legacy_missing_payment", "tests.test_v2_9_47.CashSettlementTest.test_classification_edit_preserves_existing_payment_rows_and_book_values", "tests.test_v2_9_47.CashSettlementTest.test_customer_balance_is_settled", "tests.test_v2_9_47.CashSettlementTest.test_editing_cancelling_and_deleting_follow_the_invoice", "tests.test_v2_9_47.CashSettlementTest.test_invoices_saved_before_get_their_missing_entry_once", "tests.test_v2_9_47.CashSettlementTest.test_on_account_or_unpaid_has_no_payment_entry", "tests.test_v2_9_47.CashSettlementTest.test_purchase_paid_by_bank_into_the_chosen_account", "tests.test_v2_9_47.ScreensTest.test_account_edit_window_and_entry_navigation"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 2.31}

@@ -1,0 +1,36 @@
+test_01_approval_control_does_not_fail_open (test_audit_internal_controls.AuditInternalControls.test_01_approval_control_does_not_fail_open)
+When approvals are switched on and reading the setting fails, the server must not treat documents as ... FAIL
+test_02_new_company_has_approval_switched_on_by_default (test_audit_internal_controls.AuditInternalControls.test_02_new_company_has_approval_switched_on_by_default)
+I-01 (owner approved 21-12-2026): a company created in the program starts with approval on for every kind of ... FAIL
+
+======================================================================
+FAIL: test_01_approval_control_does_not_fail_open (test_audit_internal_controls.AuditInternalControls.test_01_approval_control_does_not_fail_open)
+When approvals are switched on and reading the setting fails, the server must not treat documents as
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/claude/nancy818181/nanzalatest/audit/tests/test_audit_internal_controls.py", line 19, in test_01_approval_control_does_not_fail_open
+    self.assertTrue(required, "an error while reading the approval setting silently switches the approval control off")
+AssertionError: False is not true : an error while reading the approval setting silently switches the approval control off
+
+======================================================================
+FAIL: test_02_new_company_has_approval_switched_on_by_default (test_audit_internal_controls.AuditInternalControls.test_02_new_company_has_approval_switched_on_by_default)
+I-01 (owner approved 21-12-2026): a company created in the program starts with approval on for every kind of
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/claude/nancy818181/nanzalatest/audit/tests/test_audit_internal_controls.py", line 37, in test_02_new_company_has_approval_switched_on_by_default
+    self.assertEqual(sorted(approvals.types_on(books)), sorted(approvals.TYPES))
+AssertionError: Lists differ: [] != ['expenses', 'invoices', 'journal_vouchers', 'payments']
+
+Second list contains 4 additional elements.
+First extra element 0:
+'expenses'
+
+- []
++ ['expenses', 'invoices', 'journal_vouchers', 'payments']
+
+----------------------------------------------------------------------
+Ran 2 tests in 3.275s
+
+FAILED (failures=2)
+
+@@RESULT@@{"run": 2, "passed": [], "failures": [["test_audit_internal_controls.AuditInternalControls.test_01_approval_control_does_not_fail_open", "Traceback (most recent call last):\n  File \"/home/claude/nancy818181/nanzalatest/audit/tests/test_audit_internal_controls.py\", line 19, in test_01_approval_control_does_not_fail_open\n    self.assertTrue(required, \"an error while reading the approval setting silently switches the approval control off\")\nAssertionError: False is not true : an error while reading the approval setting silently switches the approval control off\n"], ["test_audit_internal_controls.AuditInternalControls.test_02_new_company_has_approval_switched_on_by_default", "Traceback (most recent call last):\n  File \"/home/claude/nancy818181/nanzalatest/audit/tests/test_audit_internal_controls.py\", line 37, in test_02_new_company_has_approval_switched_on_by_default\n    self.assertEqual(sorted(approvals.types_on(books)), sorted(approvals.TYPES))\nAssertionError: Lists differ: [] != ['expenses', 'invoices', 'journal_vouchers', 'payments']\n\nSecond list contains 4 additional elements.\nFirst extra element 0:\n'expenses'\n\n- []\n+ ['expenses', 'invoices', 'journal_vouchers', 'payments']\n"]], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 3.27}

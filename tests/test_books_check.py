@@ -30,6 +30,9 @@ class BooksCheckTest(unittest.TestCase):
     def damage(self):
         """A raw connection, as a file changed outside the program (or written by an old version) would be."""
         connection = sqlite3.connect(self.db.path); self.addCleanup(connection.close)
+        # Audit F-01: posted entries are now protected against changes made outside the program; this test damages the file
+        # on purpose (to prove the check finds it), so its raw connection identifies itself as a program writer.
+        connection.create_function("nanza_ledger_writer", 0, lambda: 1)
         return connection
 
     def ids(self, value):

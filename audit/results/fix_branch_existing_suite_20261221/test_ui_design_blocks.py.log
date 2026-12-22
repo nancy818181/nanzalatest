@@ -1,0 +1,10 @@
+test_cards_banners_chips_tiles_build (tests.test_ui_design_blocks.DesignBlocksTest.test_cards_banners_chips_tiles_build) ... ok
+test_every_new_ui_module_compiles (tests.test_ui_design_blocks.DesignBlocksTest.test_every_new_ui_module_compiles) ... ok
+test_tab_bar_is_for_many_tabs_only_and_follows_the_notebook (tests.test_ui_design_blocks.DesignBlocksTest.test_tab_bar_is_for_many_tabs_only_and_follows_the_notebook) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.124s
+
+OK
+
+@@RESULT@@{"run": 3, "passed": ["tests.test_ui_design_blocks.DesignBlocksTest.test_cards_banners_chips_tiles_build", "tests.test_ui_design_blocks.DesignBlocksTest.test_every_new_ui_module_compiles", "tests.test_ui_design_blocks.DesignBlocksTest.test_tab_bar_is_for_many_tabs_only_and_follows_the_notebook"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.12}

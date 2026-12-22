@@ -1,0 +1,31 @@
+test_11_exempt_use_purchase_vat_goes_into_the_expense_cost (test_audit_vat.AuditNonDeductibleVat.test_11_exempt_use_purchase_vat_goes_into_the_expense_cost) ... ok
+test_12_non_deductible_line_part_has_no_input_vat (test_audit_vat.AuditNonDeductibleVat.test_12_non_deductible_line_part_has_no_input_vat) ... ok
+test_13_utilities_vat_edl_is_non_deductible_on_the_return (test_audit_vat.AuditNonDeductibleVat.test_13_utilities_vat_edl_is_non_deductible_on_the_return)
+Budget Law 2026 Art. 30 (as implemented from 10-02-2026): EDL / TEL / CELL / FUEL VAT is not deductible. ... ok
+test_14_utilities_vat_is_in_the_expense_cost_before_the_quarter_settlement (test_audit_vat.AuditNonDeductibleVat.test_14_utilities_vat_is_in_the_expense_cost_before_the_quarter_settlement)
+POLICY CHECK (the configured policy stated for this audit): non-deductible VAT on EDL, TEL, CELL and FUEL is part of ... ok
+test_15_utilities_settlement_does_not_book_the_vat_twice (test_audit_vat.AuditNonDeductibleVat.test_15_utilities_settlement_does_not_book_the_vat_twice)
+Approved policy (F-07): utilities VAT is in the expense when posted, so the quarter settlement adds no 6459 line ... ok
+test_15b_utilities_return_and_change_of_use_keep_cost_and_vat_consistent (test_audit_vat.AuditNonDeductibleVat.test_15b_utilities_return_and_change_of_use_keep_cost_and_vat_consistent) ... ok
+test_16_taxable_advance_splits_vat_out_of_the_receipt (test_audit_vat.AuditNonDeductibleVat.test_16_taxable_advance_splits_vat_out_of_the_receipt) ... ok
+test_01_standard_rate_and_half_up_rounding_edges (test_audit_vat.AuditVatComputation.test_01_standard_rate_and_half_up_rounding_edges) ... ok
+test_02_multi_line_invoice_vat_is_sum_of_line_vat (test_audit_vat.AuditVatComputation.test_02_multi_line_invoice_vat_is_sum_of_line_vat)
+Documents the rounding basis: VAT is rounded per line, then summed (3 x 0.05 -> 3 x 0.01 = 0.03), ... ok
+test_03_output_and_input_vat_post_to_control_accounts (test_audit_vat.AuditVatComputation.test_03_output_and_input_vat_post_to_control_accounts) ... ok
+test_04_zero_rated_and_exempt_sales_carry_no_vat (test_audit_vat.AuditVatComputation.test_04_zero_rated_and_exempt_sales_carry_no_vat) ... ok
+test_05_credit_note_entered_as_the_sales_screen_does_reduces_output_vat (test_audit_vat.AuditVatComputation.test_05_credit_note_entered_as_the_sales_screen_does_reduces_output_vat) ... ok
+test_05b_credit_note_posting_direction_does_not_depend_on_the_client (test_audit_vat.AuditVatComputation.test_05b_credit_note_posting_direction_does_not_depend_on_the_client)
+A document stored as a credit note must be booked as a credit note whatever client sends it. Without the ... ok
+test_06_sales_return_reverses_vat (test_audit_vat.AuditVatComputation.test_06_sales_return_reverses_vat) ... ok
+test_07_quarter_assignment_follows_invoice_date (test_audit_vat.AuditVatComputation.test_07_quarter_assignment_follows_invoice_date) ... ok
+test_08_return_agrees_with_vat_ledger_for_fully_deductible_purchases (test_audit_vat.AuditVatComputation.test_08_return_agrees_with_vat_ledger_for_fully_deductible_purchases) ... ok
+test_09_vat_payable_rounded_up_to_10000_lbp (test_audit_vat.AuditVatComputation.test_09_vat_payable_rounded_up_to_10000_lbp) ... ok
+test_10_settlement_books_the_rounded_payable_so_4425_reconciles (test_audit_vat.AuditVatComputation.test_10_settlement_books_the_rounded_payable_so_4425_reconciles)
+The amount filed and paid is the rounded payable. The settlement voucher should credit 4425 with that amount ... ok
+
+----------------------------------------------------------------------
+Ran 18 tests in 17.095s
+
+OK
+
+@@RESULT@@{"run": 18, "passed": ["test_audit_vat.AuditNonDeductibleVat.test_11_exempt_use_purchase_vat_goes_into_the_expense_cost", "test_audit_vat.AuditNonDeductibleVat.test_12_non_deductible_line_part_has_no_input_vat", "test_audit_vat.AuditNonDeductibleVat.test_13_utilities_vat_edl_is_non_deductible_on_the_return", "test_audit_vat.AuditNonDeductibleVat.test_14_utilities_vat_is_in_the_expense_cost_before_the_quarter_settlement", "test_audit_vat.AuditNonDeductibleVat.test_15_utilities_settlement_does_not_book_the_vat_twice", "test_audit_vat.AuditNonDeductibleVat.test_15b_utilities_return_and_change_of_use_keep_cost_and_vat_consistent", "test_audit_vat.AuditNonDeductibleVat.test_16_taxable_advance_splits_vat_out_of_the_receipt", "test_audit_vat.AuditVatComputation.test_01_standard_rate_and_half_up_rounding_edges", "test_audit_vat.AuditVatComputation.test_02_multi_line_invoice_vat_is_sum_of_line_vat", "test_audit_vat.AuditVatComputation.test_03_output_and_input_vat_post_to_control_accounts", "test_audit_vat.AuditVatComputation.test_04_zero_rated_and_exempt_sales_carry_no_vat", "test_audit_vat.AuditVatComputation.test_05_credit_note_entered_as_the_sales_screen_does_reduces_output_vat", "test_audit_vat.AuditVatComputation.test_05b_credit_note_posting_direction_does_not_depend_on_the_client", "test_audit_vat.AuditVatComputation.test_06_sales_return_reverses_vat", "test_audit_vat.AuditVatComputation.test_07_quarter_assignment_follows_invoice_date", "test_audit_vat.AuditVatComputation.test_08_return_agrees_with_vat_ledger_for_fully_deductible_purchases", "test_audit_vat.AuditVatComputation.test_09_vat_payable_rounded_up_to_10000_lbp", "test_audit_vat.AuditVatComputation.test_10_settlement_books_the_rounded_payable_so_4425_reconciles"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 17.1}

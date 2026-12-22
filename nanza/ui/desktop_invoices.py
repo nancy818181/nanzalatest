@@ -738,11 +738,8 @@ class InvoicesMixin(SalesInvoiceMixin):
     def export_invoices_excel(self):
         rows=list(getattr(self,"invoice_rows",{}).values())
         if not rows: return messagebox.showwarning("Invoices","No invoice data to export")
-        headers=["Invoice Number","Date","Customer / Supplier","Type","Currency","Before VAT Deductible","Before VAT Non-Deductible","VAT","Total","Payment Method","Paid Amount","Debit","Credit",
-                 "Supplier Account","VAT Account","Expense Account","Expense without VAT","Status","Source Row"]
-        values=[[r["invoice_number"],r["invoice_date"],r["party_name"],r.get("entry_type") or r["kind"],r["currency"],r.get("deductible_subtotal",r["subtotal"]),r.get("non_deductible_subtotal",0),
-                 r["vat"],r["total"],r.get("payment_method") or "",r.get("amount_paid") or 0,r["debit"],r["credit"],r["supplier_account"],r["vat_account"],
-                         r["expense_account"],r.get("expense_no_vat_account","601100001"),r["status"],r["source_row"]] for r in rows]
+        from report_export import INVOICE_EXPORT_HEADERS, invoice_export_rows  # Audit F-13: Paid Amount = settled amount
+        headers=list(INVOICE_EXPORT_HEADERS); values=invoice_export_rows(rows)
         path=filedialog.asksaveasfilename(defaultextension=".xlsx",filetypes=[("Excel workbook","*.xlsx")],
                                           initialfile="Nanza_Accounting_Invoices.xlsx")
         if not path: return

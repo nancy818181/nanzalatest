@@ -1,0 +1,33 @@
+test_01_every_stored_entry_balances_exactly (test_audit_gl_reconciliation.AuditGeneralLedgerReconciliation.test_01_every_stored_entry_balances_exactly) ... ok
+test_02_invoice_amounts_match_independent_vat_computation (test_audit_gl_reconciliation.AuditGeneralLedgerReconciliation.test_02_invoice_amounts_match_independent_vat_computation) ... ok
+test_03_raw_ledger_balances_match_hand_computation (test_audit_gl_reconciliation.AuditGeneralLedgerReconciliation.test_03_raw_ledger_balances_match_hand_computation) ... ok
+test_04_trial_balance_totals_and_accounts (test_audit_gl_reconciliation.AuditGeneralLedgerReconciliation.test_04_trial_balance_totals_and_accounts) ... ok
+test_05_trial_balance_agrees_with_general_ledger_for_every_account (test_audit_gl_reconciliation.AuditGeneralLedgerReconciliation.test_05_trial_balance_agrees_with_general_ledger_for_every_account) ... ok
+test_06_profit_and_loss_net_income (test_audit_gl_reconciliation.AuditGeneralLedgerReconciliation.test_06_profit_and_loss_net_income) ... ok
+test_07_balance_sheet_balances_and_matches_hand_totals (test_audit_gl_reconciliation.AuditGeneralLedgerReconciliation.test_07_balance_sheet_balances_and_matches_hand_totals) ... ok
+test_08_cash_flow_net_equals_change_in_cash (test_audit_gl_reconciliation.AuditGeneralLedgerReconciliation.test_08_cash_flow_net_equals_change_in_cash) ... ok
+test_09_customer_statements_agree_with_receivable_ledger (test_audit_gl_reconciliation.AuditGeneralLedgerReconciliation.test_09_customer_statements_agree_with_receivable_ledger) ... ok
+test_10_supplier_statement_is_settled (test_audit_gl_reconciliation.AuditGeneralLedgerReconciliation.test_10_supplier_statement_is_settled) ... ok
+test_11_ageing_outstanding_equals_receivable_ledger (test_audit_gl_reconciliation.AuditGeneralLedgerReconciliation.test_11_ageing_outstanding_equals_receivable_ledger) ... ok
+test_12_vat_report_agrees_with_vat_control_accounts (test_audit_gl_reconciliation.AuditGeneralLedgerReconciliation.test_12_vat_report_agrees_with_vat_control_accounts) ... ok
+test_13_invoice_paid_amounts_agree_with_allocations (test_audit_gl_reconciliation.AuditGeneralLedgerReconciliation.test_13_invoice_paid_amounts_agree_with_allocations) ... ok
+test_14_invoice_amount_paid_field_is_consistent_with_settlement (test_audit_gl_reconciliation.AuditGeneralLedgerReconciliation.test_14_invoice_amount_paid_field_is_consistent_with_settlement)
+The invoices table carries both amount_paid and settled/outstanding figures; they must not disagree. ... FAIL
+test_15_statement_of_changes_in_equity_and_built_in_checks (test_audit_gl_reconciliation.AuditGeneralLedgerReconciliation.test_15_statement_of_changes_in_equity_and_built_in_checks)
+Statement of changes in equity (financial_statements.period_data, USD basis): opening equity 0 before the ... ok
+
+======================================================================
+FAIL: test_14_invoice_amount_paid_field_is_consistent_with_settlement (test_audit_gl_reconciliation.AuditGeneralLedgerReconciliation.test_14_invoice_amount_paid_field_is_consistent_with_settlement)
+The invoices table carries both amount_paid and settled/outstanding figures; they must not disagree.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/claude/nancy818181/nanzalatest/audit/tests/test_audit_gl_reconciliation.py", line 181, in test_14_invoice_amount_paid_field_is_consistent_with_settlement
+    self.assertEqual(D(a["amount_paid"]), D("400.00"),
+AssertionError: Decimal('0.0') != Decimal('400.00') : amount_paid on the invoice record does not reflect the allocated receipt
+
+----------------------------------------------------------------------
+Ran 15 tests in 16.542s
+
+FAILED (failures=1)
+
+@@RESULT@@{"run": 15, "passed": ["test_audit_gl_reconciliation.AuditGeneralLedgerReconciliation.test_01_every_stored_entry_balances_exactly", "test_audit_gl_reconciliation.AuditGeneralLedgerReconciliation.test_02_invoice_amounts_match_independent_vat_computation", "test_audit_gl_reconciliation.AuditGeneralLedgerReconciliation.test_03_raw_ledger_balances_match_hand_computation", "test_audit_gl_reconciliation.AuditGeneralLedgerReconciliation.test_04_trial_balance_totals_and_accounts", "test_audit_gl_reconciliation.AuditGeneralLedgerReconciliation.test_05_trial_balance_agrees_with_general_ledger_for_every_account", "test_audit_gl_reconciliation.AuditGeneralLedgerReconciliation.test_06_profit_and_loss_net_income", "test_audit_gl_reconciliation.AuditGeneralLedgerReconciliation.test_07_balance_sheet_balances_and_matches_hand_totals", "test_audit_gl_reconciliation.AuditGeneralLedgerReconciliation.test_08_cash_flow_net_equals_change_in_cash", "test_audit_gl_reconciliation.AuditGeneralLedgerReconciliation.test_09_customer_statements_agree_with_receivable_ledger", "test_audit_gl_reconciliation.AuditGeneralLedgerReconciliation.test_10_supplier_statement_is_settled", "test_audit_gl_reconciliation.AuditGeneralLedgerReconciliation.test_11_ageing_outstanding_equals_receivable_ledger", "test_audit_gl_reconciliation.AuditGeneralLedgerReconciliation.test_12_vat_report_agrees_with_vat_control_accounts", "test_audit_gl_reconciliation.AuditGeneralLedgerReconciliation.test_13_invoice_paid_amounts_agree_with_allocations", "test_audit_gl_reconciliation.AuditGeneralLedgerReconciliation.test_15_statement_of_changes_in_equity_and_built_in_checks"], "failures": [["test_audit_gl_reconciliation.AuditGeneralLedgerReconciliation.test_14_invoice_amount_paid_field_is_consistent_with_settlement", "Traceback (most recent call last):\n  File \"/home/claude/nancy818181/nanzalatest/audit/tests/test_audit_gl_reconciliation.py\", line 181, in test_14_invoice_amount_paid_field_is_consistent_with_settlement\n    self.assertEqual(D(a[\"amount_paid\"]), D(\"400.00\"),\nAssertionError: Decimal('0.0') != Decimal('400.00') : amount_paid on the invoice record does not reflect the allocated receipt\n"]], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 16.54}

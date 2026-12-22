@@ -1,0 +1,14 @@
+test_icon_is_built_into_the_programs_and_the_installer (tests.test_v2_9_55.IconTest.test_icon_is_built_into_the_programs_and_the_installer)
+2.9.111: the product is named Nanza - its icon on the programs, the installer and the shortcuts. ... ok
+test_logo_is_a_real_png (tests.test_v2_9_55.LogoTest.test_logo_is_a_real_png) ... ok
+test_excel_rows_know_when_the_number_is_the_row (tests.test_v2_9_55.RepeatsTest.test_excel_rows_know_when_the_number_is_the_row) ... ok
+test_purchase_paid_in_full_goes_to_cash (tests.test_v2_9_55.RepeatsTest.test_purchase_paid_in_full_goes_to_cash) ... ok
+test_same_supplier_date_and_total_is_found_when_there_is_no_number (tests.test_v2_9_55.RepeatsTest.test_same_supplier_date_and_total_is_found_when_there_is_no_number) ... ok
+test_header_mark_and_login_logo_are_resized_cleanly (tests.test_v2_9_55.SharpLogoTest.test_header_mark_and_login_logo_are_resized_cleanly) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 1.072s
+
+OK
+
+@@RESULT@@{"run": 6, "passed": ["tests.test_v2_9_55.IconTest.test_icon_is_built_into_the_programs_and_the_installer", "tests.test_v2_9_55.LogoTest.test_logo_is_a_real_png", "tests.test_v2_9_55.RepeatsTest.test_excel_rows_know_when_the_number_is_the_row", "tests.test_v2_9_55.RepeatsTest.test_purchase_paid_in_full_goes_to_cash", "tests.test_v2_9_55.RepeatsTest.test_same_supplier_date_and_total_is_found_when_there_is_no_number", "tests.test_v2_9_55.SharpLogoTest.test_header_mark_and_login_logo_are_resized_cleanly"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 1.07}

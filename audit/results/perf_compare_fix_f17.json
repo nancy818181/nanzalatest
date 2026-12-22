@@ -1,0 +1,67 @@
+{
+ "root": "/home/claude/nancy818181/nanza-fix",
+ "n": 15000,
+ "batches": [
+  {
+   "phase": "invoices",
+   "done": 2500,
+   "per_second": 223.8
+  },
+  {
+   "phase": "invoices",
+   "done": 5000,
+   "per_second": 220.8
+  },
+  {
+   "phase": "invoices",
+   "done": 7500,
+   "per_second": 243.5
+  },
+  {
+   "phase": "invoices",
+   "done": 10000,
+   "per_second": 245.7
+  },
+  {
+   "phase": "invoices",
+   "done": 12500,
+   "per_second": 209.5
+  },
+  {
+   "phase": "invoices",
+   "done": 15000,
+   "per_second": 219.4
+  },
+  {
+   "phase": "receipts",
+   "done": 2500,
+   "per_second": 222.4
+  },
+  {
+   "phase": "receipts",
+   "done": 5000,
+   "per_second": 243.4
+  },
+  {
+   "phase": "receipts",
+   "done": 7500,
+   "per_second": 235.0
+  },
+  {
+   "phase": "receipts",
+   "done": 10000,
+   "per_second": 224.5
+  },
+  {
+   "phase": "receipts",
+   "done": 12500,
+   "per_second": 221.9
+  },
+  {
+   "phase": "receipts",
+   "done": 15000,
+   "per_second": 230.5
+  }
+ ],
+ "total_seconds": 131.7
+}

@@ -1,0 +1,14 @@
+test_allocations_apply_only_on_or_before_as_of_with_both_date_formats (tests.test_ageing_allocation_as_of.AgeingAllocationAsOfTest.test_allocations_apply_only_on_or_before_as_of_with_both_date_formats) ... ok
+test_cash_settlements_match_document_direction_and_journal (tests.test_ageing_allocation_as_of.AgeingAllocationAsOfTest.test_cash_settlements_match_document_direction_and_journal) ... ok
+test_incompatible_allocation_is_rejected_without_changing_existing_rows (tests.test_ageing_allocation_as_of.AgeingAllocationAsOfTest.test_incompatible_allocation_is_rejected_without_changing_existing_rows) ... ok
+test_manual_paid_is_additive_and_fully_allocated_invoice_is_excluded (tests.test_ageing_allocation_as_of.AgeingAllocationAsOfTest.test_manual_paid_is_additive_and_fully_allocated_invoice_is_excluded) ... ok
+test_paid_credit_note_reduces_the_credit_balance_in_all_three_views (tests.test_ageing_allocation_as_of.AgeingAllocationAsOfTest.test_paid_credit_note_reduces_the_credit_balance_in_all_three_views) ... ok
+test_unallocated_receipt_is_visible_even_without_an_open_invoice (tests.test_ageing_allocation_as_of.AgeingAllocationAsOfTest.test_unallocated_receipt_is_visible_even_without_an_open_invoice) ... ok
+test_unallocated_refund_increases_net_receivables (tests.test_ageing_allocation_as_of.AgeingAllocationAsOfTest.test_unallocated_refund_increases_net_receivables) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 1.430s
+
+OK
+
+@@RESULT@@{"run": 7, "passed": ["tests.test_ageing_allocation_as_of.AgeingAllocationAsOfTest.test_allocations_apply_only_on_or_before_as_of_with_both_date_formats", "tests.test_ageing_allocation_as_of.AgeingAllocationAsOfTest.test_cash_settlements_match_document_direction_and_journal", "tests.test_ageing_allocation_as_of.AgeingAllocationAsOfTest.test_incompatible_allocation_is_rejected_without_changing_existing_rows", "tests.test_ageing_allocation_as_of.AgeingAllocationAsOfTest.test_manual_paid_is_additive_and_fully_allocated_invoice_is_excluded", "tests.test_ageing_allocation_as_of.AgeingAllocationAsOfTest.test_paid_credit_note_reduces_the_credit_balance_in_all_three_views", "tests.test_ageing_allocation_as_of.AgeingAllocationAsOfTest.test_unallocated_receipt_is_visible_even_without_an_open_invoice", "tests.test_ageing_allocation_as_of.AgeingAllocationAsOfTest.test_unallocated_refund_increases_net_receivables"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 1.43}

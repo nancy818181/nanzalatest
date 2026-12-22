@@ -1,0 +1,14 @@
+test_generated_report_opens_in_editor_with_exported_pdf (tests.test_pdf_form_editor.PDFFormEditorIntegrationTests.test_generated_report_opens_in_editor_with_exported_pdf) ... ok
+test_legacy_payroll_form_shortcut_opens_cnss_form_for_selected_employee (tests.test_pdf_form_editor.PDFFormEditorIntegrationTests.test_legacy_payroll_form_shortcut_opens_cnss_form_for_selected_employee) ... ok
+test_fills_widget_and_overlay_on_multiple_pages_without_mutating_source (tests.test_pdf_form_editor.PDFFormEditorSaveTests.test_fills_widget_and_overlay_on_multiple_pages_without_mutating_source) ... ok
+test_rejects_overlay_outside_page (tests.test_pdf_form_editor.PDFFormEditorSaveTests.test_rejects_overlay_outside_page) ... ok
+test_rejects_overwriting_source (tests.test_pdf_form_editor.PDFFormEditorSaveTests.test_rejects_overwriting_source) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.163s
+
+OK
+
+Chart found at: /home/claude/nancy818181/nanza-fix/nanza/accounting/lebanese_accounts.py
+warning: The `fitz` API is deprecated and will be removed in future. Use `import pymupdf` instead.
+@@RESULT@@{"run": 5, "passed": ["tests.test_pdf_form_editor.PDFFormEditorIntegrationTests.test_generated_report_opens_in_editor_with_exported_pdf", "tests.test_pdf_form_editor.PDFFormEditorIntegrationTests.test_legacy_payroll_form_shortcut_opens_cnss_form_for_selected_employee", "tests.test_pdf_form_editor.PDFFormEditorSaveTests.test_fills_widget_and_overlay_on_multiple_pages_without_mutating_source", "tests.test_pdf_form_editor.PDFFormEditorSaveTests.test_rejects_overlay_outside_page", "tests.test_pdf_form_editor.PDFFormEditorSaveTests.test_rejects_overwriting_source"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.16}

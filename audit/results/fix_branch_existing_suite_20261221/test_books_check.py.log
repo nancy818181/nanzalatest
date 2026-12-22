@@ -1,0 +1,11 @@
+test_clean_books_pass (tests.test_books_check.BooksCheckTest.test_clean_books_pass) ... ok
+test_damage_is_found (tests.test_books_check.BooksCheckTest.test_damage_is_found) ... ok
+test_dates_and_duplicates (tests.test_books_check.BooksCheckTest.test_dates_and_duplicates) ... ok
+test_offline_start_writes_no_euro_rate_of_one (tests.test_books_check.BooksCheckTest.test_offline_start_writes_no_euro_rate_of_one) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.967s
+
+OK
+
+@@RESULT@@{"run": 4, "passed": ["tests.test_books_check.BooksCheckTest.test_clean_books_pass", "tests.test_books_check.BooksCheckTest.test_damage_is_found", "tests.test_books_check.BooksCheckTest.test_dates_and_duplicates", "tests.test_books_check.BooksCheckTest.test_offline_start_writes_no_euro_rate_of_one"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.97}

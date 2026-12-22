@@ -1,0 +1,9 @@
+test_cancel_restores_new_or_duplicate_form_without_saving (tests.test_journal_voucher_form_state.VoucherFormStateTests.test_cancel_restores_new_or_duplicate_form_without_saving) ... ok
+test_cancel_with_no_changes_does_not_prompt (tests.test_journal_voucher_form_state.VoucherFormStateTests.test_cancel_with_no_changes_does_not_prompt) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.001s
+
+OK
+
+@@RESULT@@{"run": 2, "passed": ["tests.test_journal_voucher_form_state.VoucherFormStateTests.test_cancel_restores_new_or_duplicate_form_without_saving", "tests.test_journal_voucher_form_state.VoucherFormStateTests.test_cancel_with_no_changes_does_not_prompt"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.0}

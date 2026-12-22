@@ -1,0 +1,10 @@
+test_marked_expense_is_listed_and_still_booked (tests.test_non_deductible_expenses.NonDeductibleExpensesTest.test_marked_expense_is_listed_and_still_booked) ... ok
+test_report_identifies_each_account_in_a_split_expense (tests.test_non_deductible_expenses.NonDeductibleExpensesTest.test_report_identifies_each_account_in_a_split_expense) ... ok
+test_unposted_expense_is_not_in_the_tax_addback_report (tests.test_non_deductible_expenses.NonDeductibleExpensesTest.test_unposted_expense_is_not_in_the_tax_addback_report) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.670s
+
+OK
+
+@@RESULT@@{"run": 3, "passed": ["tests.test_non_deductible_expenses.NonDeductibleExpensesTest.test_marked_expense_is_listed_and_still_booked", "tests.test_non_deductible_expenses.NonDeductibleExpensesTest.test_report_identifies_each_account_in_a_split_expense", "tests.test_non_deductible_expenses.NonDeductibleExpensesTest.test_unposted_expense_is_not_in_the_tax_addback_report"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.67}

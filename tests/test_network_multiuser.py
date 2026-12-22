@@ -39,7 +39,9 @@ class MultiUserNetworkTest(unittest.TestCase):
             try: ApiClient(cls.url).login("admin", "Admin-2025!"); break
             except Exception: time.sleep(0.05)
         admin = ApiClient(cls.url); admin.login("admin", "Admin-2025!")
-        cls.company = admin.create_company({"name": "Network Co", "year": 2026}); admin.select_company_year(cls.company["id"], 2026)
+        # Audit I-01: a new company starts with approval on; this test is about saving at the same time, so it is created
+        # without approval (the accountants' vouchers would otherwise wait for approval and not be in the trial balance)
+        cls.company = admin.create_company({"name": "Network Co", "year": 2026, "approval_types": []}); admin.select_company_year(cls.company["id"], 2026)
         admin.save_exchange_rate({"date_from": "01-01-2026", "date_to": "31-12-2026", "from_currency": "USD", "to_currency": "LBP", "rate": "89500"})
         for name, password in USERS[1:]:
             admin.save_user({"username": name, "password": password, "role": "accountant", "language": "en", "permissions": {"payroll": True, "vat": True}})

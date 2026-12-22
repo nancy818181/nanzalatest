@@ -1,0 +1,11 @@
+test_cash_profit_and_missing_comparison_are_distinct (tests.test_dashboard_brief.DashboardBriefTest.test_cash_profit_and_missing_comparison_are_distinct) ... ok
+test_client_restores_exact_decimal_cells_for_exports (tests.test_dashboard_brief.DashboardBriefTest.test_client_restores_exact_decimal_cells_for_exports) ... ok
+test_customer_advance_does_not_hide_another_customers_overdue_balance (tests.test_dashboard_brief.DashboardBriefTest.test_customer_advance_does_not_hide_another_customers_overdue_balance) ... ok
+test_prior_profit_and_leap_day_comparison (tests.test_dashboard_brief.DashboardBriefTest.test_prior_profit_and_leap_day_comparison) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.962s
+
+OK
+
+@@RESULT@@{"run": 4, "passed": ["tests.test_dashboard_brief.DashboardBriefTest.test_cash_profit_and_missing_comparison_are_distinct", "tests.test_dashboard_brief.DashboardBriefTest.test_client_restores_exact_decimal_cells_for_exports", "tests.test_dashboard_brief.DashboardBriefTest.test_customer_advance_does_not_hide_another_customers_overdue_balance", "tests.test_dashboard_brief.DashboardBriefTest.test_prior_profit_and_leap_day_comparison"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.96}

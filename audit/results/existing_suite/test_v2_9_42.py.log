@@ -1,0 +1,23 @@
+test_copy_missing_tables_fails (tests.test_v2_9_42.BackupCheckTest.test_copy_missing_tables_fails) ... Backup company_2026_partial.db failed its check (missing tables: admin_unposted_vouchers, app_settings, audit_log, bank_statement_lines, bank_statement_matches, bom_headers, bom_lines, branches, budgets, case_attachments, commercial_documents, commercial_events, currencies, departments, document_cases, employees, exchange_rate_samples, exchange_rates, expense_attachments, expenses, fiscal_years, fixed_asset_attachments, fixed_asset_postings, fixed_assets, held_journal_lines, income_exemptions, inventory_items, invoice_attachments, invoice_items, invoices, item_categories, item_units, journal_entries, journal_lines, landed_cost_parts, landed_cost_sources, leave_records, login_attempts, nssf_filed_wages, ocr_queue, parties, party_documents, payment_allocations, payment_vat_advance_applications, payment_vat_advances, payments, payroll_records, payroll_settings, physical_counts, projects, salary_payments, sessions, stock_documents, stock_movements, tax_flags, users, vat_adjustments, vat_returns, vat_settings, warehouses)
+ok
+test_damaged_copy_is_set_aside_and_reported (tests.test_v2_9_42.BackupCheckTest.test_damaged_copy_is_set_aside_and_reported) ... Backup company_2026_bad.db failed its check (cannot be opened: file is not a database)
+ok
+test_new_backup_is_checked_and_marked_ok (tests.test_v2_9_42.BackupCheckTest.test_new_backup_is_checked_and_marked_ok) ... ok
+test_older_backups_show_not_checked (tests.test_v2_9_42.BackupCheckTest.test_older_backups_show_not_checked) ... ok
+test_every_desktop_module_is_in_the_windows_build (tests.test_v2_9_42.PackagingTest.test_every_desktop_module_is_in_the_windows_build) ... ok
+test_installer_and_program_have_the_same_version (tests.test_v2_9_42.PackagingTest.test_installer_and_program_have_the_same_version) ... ok
+test_screens_moved_in_2_9_42_are_still_part_of_the_window (tests.test_v2_9_42.PackagingTest.test_screens_moved_in_2_9_42_are_still_part_of_the_window) ... ok
+test_user_guide_is_shipped_in_both_languages (tests.test_v2_9_42.PackagingTest.test_user_guide_is_shipped_in_both_languages) ... ok
+test_address_can_be_changed_or_switched_off (tests.test_v2_9_42.UpdateCheckTest.test_address_can_be_changed_or_switched_off) ... ok
+test_newer_release_is_reported_once_a_day (tests.test_v2_9_42.UpdateCheckTest.test_newer_release_is_reported_once_a_day) ... ok
+test_offline_or_broken_answer_never_raises (tests.test_v2_9_42.UpdateCheckTest.test_offline_or_broken_answer_never_raises) ... ok
+test_same_or_older_version_and_simple_file_format (tests.test_v2_9_42.UpdateCheckTest.test_same_or_older_version_and_simple_file_format) ... ok
+test_versions_compare_as_numbers (tests.test_v2_9_42.UpdateCheckTest.test_versions_compare_as_numbers) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.717s
+
+OK
+
+Chart found at: /home/claude/nancy818181/nanzalatest/nanza/accounting/lebanese_accounts.py
+@@RESULT@@{"run": 13, "passed": ["tests.test_v2_9_42.BackupCheckTest.test_copy_missing_tables_fails", "tests.test_v2_9_42.BackupCheckTest.test_damaged_copy_is_set_aside_and_reported", "tests.test_v2_9_42.BackupCheckTest.test_new_backup_is_checked_and_marked_ok", "tests.test_v2_9_42.BackupCheckTest.test_older_backups_show_not_checked", "tests.test_v2_9_42.PackagingTest.test_every_desktop_module_is_in_the_windows_build", "tests.test_v2_9_42.PackagingTest.test_installer_and_program_have_the_same_version", "tests.test_v2_9_42.PackagingTest.test_screens_moved_in_2_9_42_are_still_part_of_the_window", "tests.test_v2_9_42.PackagingTest.test_user_guide_is_shipped_in_both_languages", "tests.test_v2_9_42.UpdateCheckTest.test_address_can_be_changed_or_switched_off", "tests.test_v2_9_42.UpdateCheckTest.test_newer_release_is_reported_once_a_day", "tests.test_v2_9_42.UpdateCheckTest.test_offline_or_broken_answer_never_raises", "tests.test_v2_9_42.UpdateCheckTest.test_same_or_older_version_and_simple_file_format", "tests.test_v2_9_42.UpdateCheckTest.test_versions_compare_as_numbers"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.72}

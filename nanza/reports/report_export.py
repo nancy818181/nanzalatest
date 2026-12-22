@@ -131,6 +131,21 @@ def _right_to_left(workbook, rtl=None):
     for sheet in workbook.worksheets: sheet.sheet_view.rightToLeft = selected
 
 
+INVOICE_EXPORT_HEADERS = ["Invoice Number", "Date", "Customer / Supplier", "Type", "Currency", "Before VAT Deductible",
+                          "Before VAT Non-Deductible", "VAT", "Total", "Payment Method", "Paid Amount", "Debit", "Credit",
+                          "Supplier Account", "VAT Account", "Expense Account", "Expense without VAT", "Status", "Source Row"]
+
+
+def invoice_export_rows(rows):
+    """The rows of the invoice list's Excel export. Audit F-13: "Paid Amount" is what the invoice list shows - paid with the
+    invoice plus the receipts / payments allocated to it later (settled_amount) - not only the amount paid with the invoice."""
+    return [[r["invoice_number"], r["invoice_date"], r["party_name"], r.get("entry_type") or r["kind"], r["currency"],
+             r.get("deductible_subtotal", r["subtotal"]), r.get("non_deductible_subtotal", 0), r["vat"], r["total"],
+             r.get("payment_method") or "", r.get("settled_amount", r.get("amount_paid")) or 0, r["debit"], r["credit"],
+             r["supplier_account"], r["vat_account"], r["expense_account"], r.get("expense_no_vat_account", "601100001"),
+             r["status"], r["source_row"]] for r in rows]
+
+
 def export_excel(path, title, headers, rows):
     if arabic_reports():  # 2.9.119
         title = _ar(title); headers = [_ar(h) for h in headers]; rows = [[_ar(v) if isinstance(v, str) else v for v in row] for row in rows]

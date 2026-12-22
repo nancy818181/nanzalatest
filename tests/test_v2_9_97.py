@@ -81,7 +81,10 @@ class VatByPartyTest(unittest.TestCase):
         self.assertTrue(saved["settlement"]["closing_voucher"])
         for code in (cli_vat, sup_vat, ast_vat, "44270", "44210", "44263"):
             self.assertEqual(self.balance(code), 0, code)  # every VAT account of the quarter is closed
-        self.assertEqual(self.balance("4425"), Decimal(-(110 - 44 - 22) * 89500))  # VAT payable to the Ministry of Finance
+        # VAT payable to the Ministry of Finance. Audit F-06 (owner approved 18-12-2026): 4425 holds the amount filed and paid,
+        # rounded up to LBP 10,000 (3,938,000 -> 3,940,000); the 2,000 rounding is booked to the non-deductible VAT account 6459.
+        self.assertEqual(self.balance("4425"), Decimal(-3940000))
+        self.assertEqual(self.balance("6459"), Decimal(3940000 - (110 - 44 - 22) * 89500))
         closing = [l for l in saved["settlement"]["closing_lines"] if l["account_code"] == "44270"]
         self.assertEqual(closing[0]["amount"], str(110 * 89500))
         rows = self.db.trial_balance(to_date="31-03-2026")  # one row per account and currency

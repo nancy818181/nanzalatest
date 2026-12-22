@@ -1,0 +1,23 @@
+test_351_settlement_is_actual_minus_declared (tests.test_cnss_forms.AnnualFormsTest.test_351_settlement_is_actual_minus_declared) ... ok
+test_386_section_b_refers_to_the_schedule_sheet (tests.test_cnss_forms.AnnualFormsTest.test_386_section_b_refers_to_the_schedule_sheet) ... ok
+test_386_uses_payroll_months_when_nothing_was_saved (tests.test_cnss_forms.AnnualFormsTest.test_386_uses_payroll_months_when_nothing_was_saved) ... ok
+test_arabic_fields_are_used_and_nationality_translated (tests.test_cnss_forms.ArabicAndDatesTest.test_arabic_fields_are_used_and_nationality_translated) ... ok
+test_company_date_is_filled (tests.test_cnss_forms.ArabicAndDatesTest.test_company_date_is_filled) ... ok
+test_every_printed_leaving_reason_is_recognised (tests.test_cnss_forms.ArabicAndDatesTest.test_every_printed_leaving_reason_is_recognised) ... ok
+test_corrected_arabic_wins_and_spouse_is_filled (tests.test_cnss_forms.ArabicFromEnglishTest.test_corrected_arabic_wins_and_spouse_is_filled) ... ok
+test_english_details_come_out_in_arabic (tests.test_cnss_forms.ArabicFromEnglishTest.test_english_details_come_out_in_arabic) ... ok
+test_missing_payment_details_are_reported (tests.test_cnss_forms.Contributions190ATest.test_missing_payment_details_are_reported) ... ok
+test_payment_method_is_marked (tests.test_cnss_forms.Contributions190ATest.test_payment_method_is_marked) ... ok
+test_totals_are_formulas_and_amounts_are_numbers (tests.test_cnss_forms.Contributions190ATest.test_totals_are_formulas_and_amounts_are_numbers) ... ok
+test_wages_times_rate_gives_the_payroll_contributions (tests.test_cnss_forms.Contributions190ATest.test_wages_times_rate_gives_the_payroll_contributions) ... ok
+test_employee_needed_and_leaving_reason_is_read (tests.test_cnss_forms.EmployeeFormsTest.test_employee_needed_and_leaving_reason_is_read) ... ok
+test_r3_1_needs_no_employee (tests.test_cnss_forms.EmployeeFormsTest.test_r3_1_needs_no_employee) ... ok
+test_eight_forms_and_old_keys_still_open_them (tests.test_cnss_forms.FormsCatalogueTest.test_eight_forms_and_old_keys_still_open_them) ... ok
+test_every_form_builds_an_rtl_a4_workbook (tests.test_cnss_forms.FormsCatalogueTest.test_every_form_builds_an_rtl_a4_workbook) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 1.337s
+
+OK
+
+@@RESULT@@{"run": 16, "passed": ["tests.test_cnss_forms.AnnualFormsTest.test_351_settlement_is_actual_minus_declared", "tests.test_cnss_forms.AnnualFormsTest.test_386_section_b_refers_to_the_schedule_sheet", "tests.test_cnss_forms.AnnualFormsTest.test_386_uses_payroll_months_when_nothing_was_saved", "tests.test_cnss_forms.ArabicAndDatesTest.test_arabic_fields_are_used_and_nationality_translated", "tests.test_cnss_forms.ArabicAndDatesTest.test_company_date_is_filled", "tests.test_cnss_forms.ArabicAndDatesTest.test_every_printed_leaving_reason_is_recognised", "tests.test_cnss_forms.ArabicFromEnglishTest.test_corrected_arabic_wins_and_spouse_is_filled", "tests.test_cnss_forms.ArabicFromEnglishTest.test_english_details_come_out_in_arabic", "tests.test_cnss_forms.Contributions190ATest.test_missing_payment_details_are_reported", "tests.test_cnss_forms.Contributions190ATest.test_payment_method_is_marked", "tests.test_cnss_forms.Contributions190ATest.test_totals_are_formulas_and_amounts_are_numbers", "tests.test_cnss_forms.Contributions190ATest.test_wages_times_rate_gives_the_payroll_contributions", "tests.test_cnss_forms.EmployeeFormsTest.test_employee_needed_and_leaving_reason_is_read", "tests.test_cnss_forms.EmployeeFormsTest.test_r3_1_needs_no_employee", "tests.test_cnss_forms.FormsCatalogueTest.test_eight_forms_and_old_keys_still_open_them", "tests.test_cnss_forms.FormsCatalogueTest.test_every_form_builds_an_rtl_a4_workbook"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 1.34}

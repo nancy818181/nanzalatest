@@ -1,0 +1,19 @@
+test_a_failed_check_does_not_block_the_next_change (tests.test_balance_guard.BalanceGuardTest.test_a_failed_check_does_not_block_the_next_change) ... Unbalanced entry T-6 refused: debit 1, credit 0
+ok
+test_balanced_entry_is_saved (tests.test_balance_guard.BalanceGuardTest.test_balanced_entry_is_saved) ... ok
+test_changing_or_removing_a_line_cannot_unbalance_a_saved_entry (tests.test_balance_guard.BalanceGuardTest.test_changing_or_removing_a_line_cannot_unbalance_a_saved_entry) ... Unbalanced entry T-4 refused: debit 120, credit 100
+Unbalanced entry T-4 refused: debit 0, credit 100
+ok
+test_entries_saved_by_older_versions_are_listed_for_review (tests.test_balance_guard.BalanceGuardTest.test_entries_saved_by_older_versions_are_listed_for_review) ... ok
+test_one_sided_entry_is_refused (tests.test_balance_guard.BalanceGuardTest.test_one_sided_entry_is_refused) ... Unbalanced entry T-3 refused: debit 5, credit 0
+ok
+test_rounding_up_to_one_cent_is_accepted (tests.test_balance_guard.BalanceGuardTest.test_rounding_up_to_one_cent_is_accepted) ... ok
+test_unbalanced_entry_is_refused_and_nothing_is_saved (tests.test_balance_guard.BalanceGuardTest.test_unbalanced_entry_is_refused_and_nothing_is_saved) ... Unbalanced entry T-2 refused: debit 100, credit 90
+ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 1.184s
+
+OK
+
+@@RESULT@@{"run": 7, "passed": ["tests.test_balance_guard.BalanceGuardTest.test_a_failed_check_does_not_block_the_next_change", "tests.test_balance_guard.BalanceGuardTest.test_balanced_entry_is_saved", "tests.test_balance_guard.BalanceGuardTest.test_changing_or_removing_a_line_cannot_unbalance_a_saved_entry", "tests.test_balance_guard.BalanceGuardTest.test_entries_saved_by_older_versions_are_listed_for_review", "tests.test_balance_guard.BalanceGuardTest.test_one_sided_entry_is_refused", "tests.test_balance_guard.BalanceGuardTest.test_rounding_up_to_one_cent_is_accepted", "tests.test_balance_guard.BalanceGuardTest.test_unbalanced_entry_is_refused_and_nothing_is_saved"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 1.18}

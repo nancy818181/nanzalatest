@@ -1,0 +1,8 @@
+test_existing_and_new_documents (tests.test_document_org.DocumentOrgTest.test_existing_and_new_documents) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.265s
+
+OK
+
+@@RESULT@@{"run": 1, "passed": ["tests.test_document_org.DocumentOrgTest.test_existing_and_new_documents"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.27}

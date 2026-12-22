@@ -1,0 +1,14 @@
+test_authenticated_api_persists_and_idempotently_retrieves_asset_pdf (tests.test_asset_attachments.AssetAttachmentApiTests.test_authenticated_api_persists_and_idempotently_retrieves_asset_pdf) ... ok
+test_client_exposes_authenticated_asset_attachment_operations (tests.test_asset_attachments.AssetAttachmentTests.test_client_exposes_authenticated_asset_attachment_operations) ... ok
+test_pdf_attachment_carries_forward_with_asset_to_next_fiscal_database (tests.test_asset_attachments.AssetAttachmentTests.test_pdf_attachment_carries_forward_with_asset_to_next_fiscal_database) ... ok
+test_rejects_non_pdf_and_over_limit_uploads (tests.test_asset_attachments.AssetAttachmentTests.test_rejects_non_pdf_and_over_limit_uploads) ... ok
+test_same_pdf_can_be_attached_once_to_each_distinct_asset (tests.test_asset_attachments.AssetAttachmentTests.test_same_pdf_can_be_attached_once_to_each_distinct_asset) ... ok
+test_same_pdf_content_is_idempotent_for_asset_and_downloadable (tests.test_asset_attachments.AssetAttachmentTests.test_same_pdf_content_is_idempotent_for_asset_and_downloadable) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 1.858s
+
+OK
+
+Nanza Accounting server running at http://127.0.0.1:49719
+@@RESULT@@{"run": 6, "passed": ["tests.test_asset_attachments.AssetAttachmentApiTests.test_authenticated_api_persists_and_idempotently_retrieves_asset_pdf", "tests.test_asset_attachments.AssetAttachmentTests.test_client_exposes_authenticated_asset_attachment_operations", "tests.test_asset_attachments.AssetAttachmentTests.test_pdf_attachment_carries_forward_with_asset_to_next_fiscal_database", "tests.test_asset_attachments.AssetAttachmentTests.test_rejects_non_pdf_and_over_limit_uploads", "tests.test_asset_attachments.AssetAttachmentTests.test_same_pdf_can_be_attached_once_to_each_distinct_asset", "tests.test_asset_attachments.AssetAttachmentTests.test_same_pdf_content_is_idempotent_for_asset_and_downloadable"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 1.86}

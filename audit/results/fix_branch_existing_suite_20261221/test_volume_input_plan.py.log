@@ -1,0 +1,9 @@
+test_plan_is_reproducible_and_contains_combined_split_and_open_documents (tests.test_volume_input_plan.VolumeInputPlanTest.test_plan_is_reproducible_and_contains_combined_split_and_open_documents) ... ok
+test_unit_price_precision_discount_and_tax_have_independent_known_values (tests.test_volume_input_plan.VolumeInputPlanTest.test_unit_price_precision_discount_and_tax_have_independent_known_values) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.004s
+
+OK
+
+@@RESULT@@{"run": 2, "passed": ["tests.test_volume_input_plan.VolumeInputPlanTest.test_plan_is_reproducible_and_contains_combined_split_and_open_documents", "tests.test_volume_input_plan.VolumeInputPlanTest.test_unit_price_precision_discount_and_tax_have_independent_known_values"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.0}

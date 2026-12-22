@@ -55,19 +55,34 @@ class _Notebook(_Widget):
         self._current = tab
 
 
+class _AnyClassAttribute(type):
+    """Audit F-14: desktop_common (imported by desktop_design) wraps several widget methods when it loads; a missing
+    class attribute of a stand-in widget is a no-op instead of an AttributeError. Attributes defined here are unchanged."""
+    def __getattr__(cls, name):
+        if name.startswith("__"): raise AttributeError(name)
+        return lambda *args, **kwargs: None
+
+
 def _install_fakes():
     tk = types.ModuleType("tkinter"); ttk = types.ModuleType("tkinter.ttk")
-    for name in ("Frame", "Label", "Button", "Canvas", "Menu", "Toplevel", "Entry"): setattr(tk, name, type(name, (_Widget,), {}))
+    for name in ("Frame", "Label", "Button", "Canvas", "Menu", "Toplevel", "Entry"): setattr(tk, name, _AnyClassAttribute(name, (_Widget,), {}))
     tk.Misc = _Widget; tk.TclError = _TclError; tk.ttk = ttk
     ttk.Notebook = _Notebook; ttk.Style = _Style
-    ttk.Combobox = type("Combobox", (_Widget,), {}); ttk.Treeview = type("Treeview", (_Widget,), {})
-    saved = {k: sys.modules.get(k) for k in ("tkinter", "tkinter.ttk", "desktop_design")}
+    ttk.Combobox = _AnyClassAttribute("Combobox", (_Widget,), {}); ttk.Treeview = _AnyClassAttribute("Treeview", (_Widget,), {})
+    # Audit F-14: desktop_design imports desktop_common, which also needs these tkinter modules (stand-ins, no Tk)
+    extra = {name: types.ModuleType(f"tkinter.{name}") for name in ("filedialog", "messagebox", "font")}
+    for name, module in extra.items(): setattr(tk, name, module)
+    saved = {k: sys.modules.get(k) for k in ("tkinter", "tkinter.ttk", "desktop_design", "desktop_common",
+                                             *(f"tkinter.{n}" for n in extra))}
     sys.modules["tkinter"], sys.modules["tkinter.ttk"] = tk, ttk; sys.modules.pop("desktop_design", None)
+    sys.modules.pop("desktop_common", None)
+    for name, module in extra.items(): sys.modules[f"tkinter.{name}"] = module
     return saved
 
 
 class DesignBlocksTest(unittest.TestCase):
     def setUp(self):
+        self.modules_before = set(sys.modules)  # Audit F-14: modules imported under the stand-in are unloaded afterwards
         self.saved = _install_fakes()
         self.addCleanup(self._restore)
         import nanza_paths  # noqa: F401
@@ -77,6 +92,8 @@ class DesignBlocksTest(unittest.TestCase):
         for key, module in self.saved.items():
             if module is None: sys.modules.pop(key, None)
             else: sys.modules[key] = module
+        for name in set(sys.modules) - self.modules_before - set(self.saved):
+            sys.modules.pop(name, None)
 
     def test_cards_banners_chips_tiles_build(self):
         import tkinter as tk

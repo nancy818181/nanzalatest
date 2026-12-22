@@ -10,6 +10,7 @@ from database_common import (  # 2.9.102: the names this module uses (no more 'i
 )
 from database_common import _soft_iso  # noqa: F401
 from settlements import posted_payment_sql, settlement_amount
+from decimal import ROUND_HALF_UP  # Audit F-12
 
 
 class PaymentsStore:
@@ -94,6 +95,10 @@ class PaymentsStore:
         try: amount=Decimal(str(item.get("amount") or 0))
         except (ArithmeticError, ValueError, TypeError, KeyError) as exc: raise ValueError("Invalid payment amount") from exc
         if amount<=0: raise ValueError("Payment amount must be above zero")
+        # Audit F-11: every journal amount has 2 decimals (owner rule 2.9.132), as on vouchers and invoices
+        from decimal import ROUND_HALF_UP as _HALF_UP
+        if amount.is_finite(): amount=amount.quantize(Decimal("0.01"),rounding=_HALF_UP)
+        if amount<=0: raise ValueError("Payment amount must be above zero after rounding")
         if item.get('taxable_advance') is True:
             from decimal import ROUND_HALF_UP
             amount=amount.quantize(Decimal('.01'),rounding=ROUND_HALF_UP)
@@ -107,6 +112,8 @@ class PaymentsStore:
         if commission<0: raise ValueError("Bank commission cannot be negative")
         try: exchange_diff=Decimal(str(item.get("exchange_difference") or 0))
         except (ArithmeticError, ValueError, TypeError, KeyError) as exc: raise ValueError("Invalid exchange difference amount") from exc
+        if commission.is_finite(): commission=commission.quantize(Decimal("0.01"),rounding=_HALF_UP)  # F-11
+        if exchange_diff.is_finite(): exchange_diff=exchange_diff.quantize(Decimal("0.01"),rounding=_HALF_UP)  # F-11
         import chart_extra
         # 2.9.79: the bank commission and the exchange gain / loss go to the accounts chosen on the receipt / payment
         # (673900000 / 775100000 / 675100000 when none is chosen).
@@ -260,6 +267,8 @@ class PaymentsStore:
                 (user_id,"create","expense",expense_id,json.dumps({"total":str(total),"currency":currency}),utcnow()))
         if str(item.get("vat_recoverable",True)).strip().lower() in ("0","false","no"):
             self.set_vat_recoverable("expense",expense_id,False,user_id)
+        else:
+            self.sync_utilities_vat_cost("expense", expense_id, user_id)  # Audit F-07
         deductible=0 if str(item.get("tax_deductible",True)).strip().lower() in ("0","false","no") else 1  # 2.9.110
         with self.connect() as db: db.execute("UPDATE expenses SET tax_deductible=? WHERE id=?",(deductible,expense_id))
         return expense_id
@@ -309,11 +318,15 @@ class PaymentsStore:
     def exempt_income(self, year=None):
         """The income (class 7 lines) of the sales invoices marked not subject to income tax, with the legal reason."""
         with self.connect() as db:
-            rows = [{"entry_number": r[0], "date": r[1], "description": r[2], "account": r[3], "currency": r[4], "amount": round(r[5] or 0, 2), "reason": r[6]}
+            from db_reports import _report_number  # Audit F-12: exact Decimal, from the stored text
+            rows = [{"entry_number": r[0], "date": r[1], "description": r[2], "account": r[3], "currency": r[4],
+                     "amount": _report_number((Decimal(str(r[5] or 0)) - Decimal(str(r[7] or 0))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)), "reason": r[6]}
                     for r in db.execute("""SELECT e.entry_number,e.entry_date,e.description,a.code,e.currency,
-                        SUM(CAST(j.credit AS REAL)-CAST(j.debit AS REAL)),x.reason FROM journal_entries e JOIN journal_lines j ON j.entry_id=e.id
+                        DSUM_EXACT(j.credit),x.reason,DSUM_EXACT(j.debit) FROM journal_entries e JOIN journal_lines j ON j.entry_id=e.id
                         JOIN accounts a ON a.id=j.account_id JOIN income_exemptions x ON x.source_type='invoice' AND x.source_id=e.source_id
-                        WHERE e.source_type='invoice' AND substr(a.code,1,1)='7' GROUP BY e.id,a.code ORDER BY e.entry_date,e.id""")]
+                        WHERE e.source_type IN ('invoice','invoice_void') AND substr(a.code,1,1)='7' GROUP BY e.id,a.code ORDER BY e.entry_date,e.id""")]
+        # Audit F-02 / exemptions: an exempt invoice that is voided or edited is reversed by an 'invoice_void' entry (same
+        # source_id); the reversal is listed too, so the schedule nets to what is really in the books.
         if year: rows = [r for r in rows if str(r["date"])[:4] == str(year) or str(r["date"])[6:10] == str(year)]
         return rows
 
@@ -344,14 +357,15 @@ class PaymentsStore:
                     for code,amount in parts.items():
                         if amount: rows.append({**row,'expense_account':code,'subtotal':_report_number(amount)})
             for row in db.execute("""SELECT e.id,e.entry_number,e.entry_date,e.description,e.source_type,e.currency,a.code,
-                    SUM(CAST(j.debit AS REAL)-CAST(j.credit AS REAL)) amount FROM journal_entries e JOIN journal_lines j ON j.entry_id=e.id
+                    DSUM_EXACT(j.debit) debit,DSUM_EXACT(j.credit) credit FROM journal_entries e JOIN journal_lines j ON j.entry_id=e.id
                     JOIN accounts a ON a.id=j.account_id JOIN tax_flags t ON t.source_type=e.source_type
                     AND t.source_id=CASE WHEN e.source_type='journal_voucher' THEN e.id ELSE e.source_id END
                     WHERE substr(a.code,1,1)='6' GROUP BY e.id,a.code ORDER BY e.entry_date,e.id"""):
                 label = {"journal_voucher": "Journal voucher", "invoice": "Purchase", "payment": "Payment"}.get(row["source_type"], row["source_type"])
+                amount = _report_number((Decimal(str(row["debit"] or 0)) - Decimal(str(row["credit"] or 0))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))  # Audit F-12
                 rows.append({"id": None, "entry_id": row["id"], "expense_number": row["entry_number"], "expense_date": row["entry_date"],
-                             "description": row["description"], "category": label, "currency": row["currency"], "subtotal": round(row["amount"] or 0, 2),
-                             "vat": 0.0, "total": round(row["amount"] or 0, 2), "expense_account": row["code"], "reference": ""})
+                             "description": row["description"], "category": label, "currency": row["currency"], "subtotal": amount,
+                             "vat": 0.0, "total": amount, "expense_account": row["code"], "reference": ""})
         if year: rows=[r for r in rows if str(r["expense_date"])[:4]==str(year) or str(r["expense_date"])[6:10]==str(year)]
         return rows
 
@@ -605,15 +619,24 @@ class PaymentsStore:
     def open_documents(self, party_id):
         """Invoices of a customer / supplier with what is still unpaid (after amounts paid and allocations)."""
         with self.connect() as db:
-            rows = [dict(r) for r in db.execute(f"""SELECT i.id,i.invoice_number,i.invoice_date,i.kind,i.doc_subtype,i.currency,CAST(i.total AS REAL) total,
-                CAST(COALESCE(i.amount_paid,'0') AS REAL) paid,
-                (SELECT COALESCE(DSUM(CAST(a.amount AS REAL)),0) FROM payment_allocations a JOIN payments x ON x.id=a.payment_id
+            rows = [dict(r) for r in db.execute(f"""SELECT i.id,i.invoice_number,i.invoice_date,i.kind,i.doc_subtype,i.currency,i.total,
+                COALESCE(i.amount_paid,'0') paid,
+                (SELECT COALESCE(DSUM_EXACT(a.amount),'0') FROM payment_allocations a JOIN payments x ON x.id=a.payment_id
                  WHERE a.invoice_id=i.id AND {posted_payment_sql()}) allocated
                 FROM invoices i WHERE i.party_id=? AND i.status='posted' ORDER BY i.id""", (int(party_id),))]
+        from db_reports import _report_number
         for row in rows:
+            # Audit F-12: the open amount is worked out in Decimal (it is what Auto Allocate applies), not in REAL
+            def exact(value):
+                try:
+                    number = Decimal(str(value if value not in (None, "") else 0).strip())
+                    return number if number.is_finite() else Decimal("0")
+                except ArithmeticError: return Decimal("0")
             sign = -1 if row.get("doc_subtype") == "credit_note" else 1
-            row["open_amount"] = round(sign * (row["total"] - row["paid"] - row["allocated"]), 2)
-        return [r for r in rows if abs(r["open_amount"]) >= 0.01]
+            total, paid, allocated = exact(row["total"]), exact(row["paid"]), exact(row["allocated"])
+            row["open_amount"] = _report_number((sign * (total - paid - allocated)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+            row["total"], row["paid"], row["allocated"] = float(total), float(paid), float(allocated)  # shown only, as before
+        return [r for r in rows if abs(Decimal(str(r["open_amount"]))) >= Decimal("0.01")]
 
     @atomic  # 2.9.121
     def save_allocations(self, payment_id, allocations, user_id):

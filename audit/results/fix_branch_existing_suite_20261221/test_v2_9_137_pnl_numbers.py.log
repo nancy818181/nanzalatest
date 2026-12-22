@@ -1,0 +1,9 @@
+test_page_formatting_accepts_exact_text_from_json (tests.test_v2_9_137_pnl_numbers.ProfitAndLossNumbersTest.test_page_formatting_accepts_exact_text_from_json) ... ok
+test_rows_are_numbers_and_exact (tests.test_v2_9_137_pnl_numbers.ProfitAndLossNumbersTest.test_rows_are_numbers_and_exact) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.187s
+
+OK
+
+@@RESULT@@{"run": 2, "passed": ["tests.test_v2_9_137_pnl_numbers.ProfitAndLossNumbersTest.test_page_formatting_accepts_exact_text_from_json", "tests.test_v2_9_137_pnl_numbers.ProfitAndLossNumbersTest.test_rows_are_numbers_and_exact"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.19}

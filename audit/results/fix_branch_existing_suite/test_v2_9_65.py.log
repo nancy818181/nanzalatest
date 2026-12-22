@@ -1,0 +1,19 @@
+test_cost_follows_a_purchase_entered_later (tests.test_v2_9_65.ProductionTest.test_cost_follows_a_purchase_entered_later) ... ok
+test_delete_order_puts_materials_back (tests.test_v2_9_65.ProductionTest.test_delete_order_puts_materials_back) ... ok
+test_edit_order (tests.test_v2_9_65.ProductionTest.test_edit_order) ... ok
+test_fifo (tests.test_v2_9_65.ProductionTest.test_fifo) ... ok
+test_not_enough_material_asks_first (tests.test_v2_9_65.ProductionTest.test_not_enough_material_asks_first) ... Negative stock confirmed by the user: Stock movement PRD-2025-000001 on 10-02-2025 would make later stock negative (SHEET in MAIN: -899.000)
+ok
+test_product_already_sold_cannot_be_unmade (tests.test_v2_9_65.ProductionTest.test_product_already_sold_cannot_be_unmade) ... ok
+test_recipe_rules (tests.test_v2_9_65.ProductionTest.test_recipe_rules) ... ok
+test_recipe_scaled_and_cost_of_the_product (tests.test_v2_9_65.ProductionTest.test_recipe_scaled_and_cost_of_the_product) ... ok
+test_report_and_stock_card (tests.test_v2_9_65.ProductionTest.test_report_and_stock_card) ... ok
+test_special_order_changes_only_that_order (tests.test_v2_9_65.ProductionTest.test_special_order_changes_only_that_order) ... ok
+test_new_tables_trigger_the_upgrade (tests.test_v2_9_65.UpgradeTest.test_new_tables_trigger_the_upgrade) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 3.409s
+
+OK
+
+@@RESULT@@{"run": 11, "passed": ["tests.test_v2_9_65.ProductionTest.test_cost_follows_a_purchase_entered_later", "tests.test_v2_9_65.ProductionTest.test_delete_order_puts_materials_back", "tests.test_v2_9_65.ProductionTest.test_edit_order", "tests.test_v2_9_65.ProductionTest.test_fifo", "tests.test_v2_9_65.ProductionTest.test_not_enough_material_asks_first", "tests.test_v2_9_65.ProductionTest.test_product_already_sold_cannot_be_unmade", "tests.test_v2_9_65.ProductionTest.test_recipe_rules", "tests.test_v2_9_65.ProductionTest.test_recipe_scaled_and_cost_of_the_product", "tests.test_v2_9_65.ProductionTest.test_report_and_stock_card", "tests.test_v2_9_65.ProductionTest.test_special_order_changes_only_that_order", "tests.test_v2_9_65.UpgradeTest.test_new_tables_trigger_the_upgrade"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 3.41}

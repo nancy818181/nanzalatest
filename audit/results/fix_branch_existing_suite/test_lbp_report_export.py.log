@@ -1,0 +1,10 @@
+test_equal_debit_and_credit_remain_visible_with_zero_closing (tests.test_lbp_report_export.LbpReportExportTests.test_equal_debit_and_credit_remain_visible_with_zero_closing) ... ok
+test_lbp_amounts_keep_numeric_cells_and_two_decimal_places (tests.test_lbp_report_export.LbpReportExportTests.test_lbp_amounts_keep_numeric_cells_and_two_decimal_places) ... ok
+test_lbp_formats_in_report_view_and_pdf (tests.test_lbp_report_export.LbpReportExportTests.test_lbp_formats_in_report_view_and_pdf) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.227s
+
+OK
+
+@@RESULT@@{"run": 3, "passed": ["tests.test_lbp_report_export.LbpReportExportTests.test_equal_debit_and_credit_remain_visible_with_zero_closing", "tests.test_lbp_report_export.LbpReportExportTests.test_lbp_amounts_keep_numeric_cells_and_two_decimal_places", "tests.test_lbp_report_export.LbpReportExportTests.test_lbp_formats_in_report_view_and_pdf"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.23}

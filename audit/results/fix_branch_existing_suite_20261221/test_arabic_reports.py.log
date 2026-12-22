@@ -1,0 +1,11 @@
+test_arabic_excel_and_pdf (tests.test_arabic_reports.ArabicReportsTest.test_arabic_excel_and_pdf) ... ok
+test_arabic_footer_keeps_its_embedded_font (tests.test_arabic_reports.ArabicReportsTest.test_arabic_footer_keeps_its_embedded_font) ... ok
+test_english_unchanged (tests.test_arabic_reports.ArabicReportsTest.test_english_unchanged) ... ok
+test_expense_report_captions_preserve_year_and_language (tests.test_arabic_reports.ArabicReportsTest.test_expense_report_captions_preserve_year_and_language) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.338s
+
+OK
+
+@@RESULT@@{"run": 4, "passed": ["tests.test_arabic_reports.ArabicReportsTest.test_arabic_excel_and_pdf", "tests.test_arabic_reports.ArabicReportsTest.test_arabic_footer_keeps_its_embedded_font", "tests.test_arabic_reports.ArabicReportsTest.test_english_unchanged", "tests.test_arabic_reports.ArabicReportsTest.test_expense_report_captions_preserve_year_and_language"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.34}

@@ -1,0 +1,8 @@
+test_independent_visibility_preserves_journal_values (tests.test_dimension_visibility.DimensionVisibilityTests.test_independent_visibility_preserves_journal_values) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+OK
+
+@@RESULT@@{"run": 1, "passed": ["tests.test_dimension_visibility.DimensionVisibilityTests.test_independent_visibility_preserves_journal_values"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.0}

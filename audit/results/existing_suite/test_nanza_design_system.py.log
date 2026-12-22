@@ -1,0 +1,9 @@
+test_dashboard_cards_reflow_for_laptop_and_wide_layouts (tests.test_nanza_design_system.NanzaDesignSystemTest.test_dashboard_cards_reflow_for_laptop_and_wide_layouts) ... ok
+test_shared_navy_gold_and_surface_palette_is_consistent (tests.test_nanza_design_system.NanzaDesignSystemTest.test_shared_navy_gold_and_surface_palette_is_consistent) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.000s
+
+OK
+
+@@RESULT@@{"run": 2, "passed": ["tests.test_nanza_design_system.NanzaDesignSystemTest.test_dashboard_cards_reflow_for_laptop_and_wide_layouts", "tests.test_nanza_design_system.NanzaDesignSystemTest.test_shared_navy_gold_and_surface_palette_is_consistent"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.0}

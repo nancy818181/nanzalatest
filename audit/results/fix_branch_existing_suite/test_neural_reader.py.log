@@ -1,0 +1,19 @@
+test_busy_reader_returns_immediately_instead_of_queuing_more_work (tests.test_neural_reader.NeuralReaderTest.test_busy_reader_returns_immediately_instead_of_queuing_more_work) ... ok
+test_failed_reader_preserves_local_result_with_warning (tests.test_neural_reader.NeuralReaderTest.test_failed_reader_preserves_local_result_with_warning) ... ok
+test_full_neural_reading_is_reviewed_and_disagreement_is_visible (tests.test_neural_reader.NeuralReaderTest.test_full_neural_reading_is_reviewed_and_disagreement_is_visible) ... ok
+test_install_prepares_models_before_marking_reader_ready (tests.test_neural_reader.NeuralReaderTest.test_install_prepares_models_before_marking_reader_ready) ... ok
+test_malformed_response_is_rejected (tests.test_neural_reader.NeuralReaderTest.test_malformed_response_is_rejected) ... ok
+test_phone_below_an_empty_heading_is_not_invoice_number (tests.test_neural_reader.NeuralReaderTest.test_phone_below_an_empty_heading_is_not_invoice_number) ... ok
+test_reader_can_be_disabled_without_removing_models (tests.test_neural_reader.NeuralReaderTest.test_reader_can_be_disabled_without_removing_models) ... ok
+test_single_scan_uses_extra_reader_when_tesseract_is_unavailable (tests.test_neural_reader.NeuralReaderTest.test_single_scan_uses_extra_reader_when_tesseract_is_unavailable) ... ok
+test_timeout_stops_the_extra_reader_and_is_recoverable (tests.test_neural_reader.NeuralReaderTest.test_timeout_stops_the_extra_reader_and_is_recoverable) ... ok
+test_tokens_are_joined_only_on_their_physical_row (tests.test_neural_reader.NeuralReaderTest.test_tokens_are_joined_only_on_their_physical_row) ... ok
+test_unreadable_tokens_and_bad_coordinates_are_ignored (tests.test_neural_reader.NeuralReaderTest.test_unreadable_tokens_and_bad_coordinates_are_ignored) ... ok
+test_worker_is_packaged_with_existing_offline_ocr_assets (tests.test_neural_reader.NeuralReaderTest.test_worker_is_packaged_with_existing_offline_ocr_assets) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 2.077s
+
+OK
+
+@@RESULT@@{"run": 12, "passed": ["tests.test_neural_reader.NeuralReaderTest.test_busy_reader_returns_immediately_instead_of_queuing_more_work", "tests.test_neural_reader.NeuralReaderTest.test_failed_reader_preserves_local_result_with_warning", "tests.test_neural_reader.NeuralReaderTest.test_full_neural_reading_is_reviewed_and_disagreement_is_visible", "tests.test_neural_reader.NeuralReaderTest.test_install_prepares_models_before_marking_reader_ready", "tests.test_neural_reader.NeuralReaderTest.test_malformed_response_is_rejected", "tests.test_neural_reader.NeuralReaderTest.test_phone_below_an_empty_heading_is_not_invoice_number", "tests.test_neural_reader.NeuralReaderTest.test_reader_can_be_disabled_without_removing_models", "tests.test_neural_reader.NeuralReaderTest.test_single_scan_uses_extra_reader_when_tesseract_is_unavailable", "tests.test_neural_reader.NeuralReaderTest.test_timeout_stops_the_extra_reader_and_is_recoverable", "tests.test_neural_reader.NeuralReaderTest.test_tokens_are_joined_only_on_their_physical_row", "tests.test_neural_reader.NeuralReaderTest.test_unreadable_tokens_and_bad_coordinates_are_ignored", "tests.test_neural_reader.NeuralReaderTest.test_worker_is_packaged_with_existing_offline_ocr_assets"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 2.08}

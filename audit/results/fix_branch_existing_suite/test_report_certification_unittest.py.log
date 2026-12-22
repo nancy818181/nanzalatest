@@ -1,0 +1,28 @@
+test_balance_sheet_and_net_income_reconcile_for_usd_fixture (tests.test_report_certification_unittest.SyntheticReportCertification.test_balance_sheet_and_net_income_reconcile_for_usd_fixture) ... ok
+test_combined_invoice_payment_statement_ageing_and_vat_fixture (tests.test_report_certification_unittest.SyntheticReportCertification.test_combined_invoice_payment_statement_ageing_and_vat_fixture)
+One synthetic company with invoices, partial allocations, voids, and journal entries. ... ok
+test_f4_real_cast_preserves_large_lbp_cents (tests.test_report_certification_unittest.SyntheticReportCertification.test_f4_real_cast_preserves_large_lbp_cents) ... ok
+test_trial_balance_native_totals_per_currency (tests.test_report_certification_unittest.SyntheticReportCertification.test_trial_balance_native_totals_per_currency) ... ok
+test_vat_control_account_arithmetic (tests.test_report_certification_unittest.SyntheticReportCertification.test_vat_control_account_arithmetic) ... ok
+test_voided_sale_gl_readers_reconcile_and_vat_lists_exclude_it (tests.test_report_certification_unittest.SyntheticReportCertification.test_voided_sale_gl_readers_reconcile_and_vat_lists_exclude_it) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 2.787s
+
+OK
+
+CERTIFICATION TABLE | report | line | expected | app | difference | result
+trial balance | USD debit=credit | 1795.74 | 1795.74 | 0.00 | PASS
+trial balance | LBP debit=credit | 9039500.00 | 9039500.00 | 0.00 | PASS
+trial balance | EUR debit=credit | 4.45 | 4.45 | 0.00 | PASS
+balance sheet | USD assets | 1395.71 | 1395.71 | 0.00 | PASS
+balance sheet | USD liabilities | 88.55 | 88.55 | 0.00 | PASS
+balance sheet | USD total equity | 1307.16 | 1307.16 | 0.00 | PASS
+balance sheet | current-year result | 107.16 | 107.16 | 0.00 | PASS
+income statement | USD net income | 107.16 | 107.16 | 0.00 | PASS
+statement of account | customer net debit | 71.00 | 71.00 | 0.00 | PASS
+statement of account | supplier net credit | 35.50 | 35.50 | 0.00 | PASS
+ageing | customer open balance | 71.00 | 71.00 | 0.00 | PASS
+VAT return | sales base / VAT | 100.00 / 11.00 | 100.00 / 11.00 | 0.00 | PASS
+VAT return | purchases base / VAT | 50.00 / 5.50 | 50.00 / 5.50 | 0.00 | PASS
+@@RESULT@@{"run": 6, "passed": ["tests.test_report_certification_unittest.SyntheticReportCertification.test_balance_sheet_and_net_income_reconcile_for_usd_fixture", "tests.test_report_certification_unittest.SyntheticReportCertification.test_combined_invoice_payment_statement_ageing_and_vat_fixture", "tests.test_report_certification_unittest.SyntheticReportCertification.test_f4_real_cast_preserves_large_lbp_cents", "tests.test_report_certification_unittest.SyntheticReportCertification.test_trial_balance_native_totals_per_currency", "tests.test_report_certification_unittest.SyntheticReportCertification.test_vat_control_account_arithmetic", "tests.test_report_certification_unittest.SyntheticReportCertification.test_voided_sale_gl_readers_reconcile_and_vat_lists_exclude_it"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 2.79}

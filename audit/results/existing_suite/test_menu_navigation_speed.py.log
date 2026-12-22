@@ -1,0 +1,17 @@
+test_cached_rate_client_uses_read_only_route (tests.test_menu_navigation_speed.MenuNavigationSpeedTest.test_cached_rate_client_uses_read_only_route) ... ok
+test_each_builder_scopes_design_to_its_page (tests.test_menu_navigation_speed.MenuNavigationSpeedTest.test_each_builder_scopes_design_to_its_page) ... ok
+test_empty_invoice_list_does_not_request_fx_history (tests.test_menu_navigation_speed.MenuNavigationSpeedTest.test_empty_invoice_list_does_not_request_fx_history) ... ok
+test_hidden_subtabs_remain_enforced_on_scoped_page (tests.test_menu_navigation_speed.MenuNavigationSpeedTest.test_hidden_subtabs_remain_enforced_on_scoped_page) ... ok
+test_known_lazy_widgets_still_load (tests.test_menu_navigation_speed.MenuNavigationSpeedTest.test_known_lazy_widgets_still_load) ... ok
+test_saved_rates_do_not_trigger_network (tests.test_menu_navigation_speed.MenuNavigationSpeedTest.test_saved_rates_do_not_trigger_network) ... ok
+test_tree_column_fit_deduplicates_repeated_measurements (tests.test_menu_navigation_speed.MenuNavigationSpeedTest.test_tree_column_fit_deduplicates_repeated_measurements) ... ok
+test_unknown_lazy_attribute_does_not_build_every_screen (tests.test_menu_navigation_speed.MenuNavigationSpeedTest.test_unknown_lazy_attribute_does_not_build_every_screen) ... ok
+test_unregistered_builder_falls_back_safely (tests.test_menu_navigation_speed.MenuNavigationSpeedTest.test_unregistered_builder_falls_back_safely) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.364s
+
+OK
+
+Chart found at: /home/claude/nancy818181/nanzalatest/nanza/accounting/lebanese_accounts.py
+@@RESULT@@{"run": 9, "passed": ["tests.test_menu_navigation_speed.MenuNavigationSpeedTest.test_cached_rate_client_uses_read_only_route", "tests.test_menu_navigation_speed.MenuNavigationSpeedTest.test_each_builder_scopes_design_to_its_page", "tests.test_menu_navigation_speed.MenuNavigationSpeedTest.test_empty_invoice_list_does_not_request_fx_history", "tests.test_menu_navigation_speed.MenuNavigationSpeedTest.test_hidden_subtabs_remain_enforced_on_scoped_page", "tests.test_menu_navigation_speed.MenuNavigationSpeedTest.test_known_lazy_widgets_still_load", "tests.test_menu_navigation_speed.MenuNavigationSpeedTest.test_saved_rates_do_not_trigger_network", "tests.test_menu_navigation_speed.MenuNavigationSpeedTest.test_tree_column_fit_deduplicates_repeated_measurements", "tests.test_menu_navigation_speed.MenuNavigationSpeedTest.test_unknown_lazy_attribute_does_not_build_every_screen", "tests.test_menu_navigation_speed.MenuNavigationSpeedTest.test_unregistered_builder_falls_back_safely"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.36}

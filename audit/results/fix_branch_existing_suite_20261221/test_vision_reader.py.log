@@ -1,0 +1,31 @@
+test_cancel_does_not_start_another_reader (tests.test_vision_reader.InvoiceDispatchTest.test_cancel_does_not_start_another_reader) ... ok
+test_enabled_reader_runs_before_legacy_ocr_for_a_photo (tests.test_vision_reader.InvoiceDispatchTest.test_enabled_reader_runs_before_legacy_ocr_for_a_photo) ... ok
+test_reader_failure_preserves_legacy_result_with_a_warning (tests.test_vision_reader.InvoiceDispatchTest.test_reader_failure_preserves_legacy_result_with_a_warning) ... Handwriting reader unavailable: not enough RAM
+ok
+test_ambiguous_year_and_unreadable_invoice_number_stay_empty (tests.test_vision_reader.LiteralInvoiceTest.test_ambiguous_year_and_unreadable_invoice_number_stay_empty) ... ok
+test_arabic_digits_are_numeric_and_every_reading_requires_review (tests.test_vision_reader.LiteralInvoiceTest.test_arabic_digits_are_numeric_and_every_reading_requires_review) ... ok
+test_bad_json_is_reported_instead_of_filling_fields (tests.test_vision_reader.LiteralInvoiceTest.test_bad_json_is_reported_instead_of_filling_fields) ... ok
+test_disagreement_clears_the_amount_and_dependent_asset_cost (tests.test_vision_reader.LiteralInvoiceTest.test_disagreement_clears_the_amount_and_dependent_asset_cost) ... ok
+test_equivalent_decimal_formats_do_not_create_a_false_conflict (tests.test_vision_reader.LiteralInvoiceTest.test_equivalent_decimal_formats_do_not_create_a_false_conflict) ... ok
+test_missing_total_and_vat_are_not_calculated (tests.test_vision_reader.LiteralInvoiceTest.test_missing_total_and_vat_are_not_calculated) ... ok
+test_nonliteral_and_nonfinite_amounts_are_rejected (tests.test_vision_reader.LiteralInvoiceTest.test_nonliteral_and_nonfinite_amounts_are_rejected) ... ok
+test_zero_vat_stays_zero_but_a_missing_base_is_not_inferred (tests.test_vision_reader.LiteralInvoiceTest.test_zero_vat_stays_zero_but_a_missing_base_is_not_inferred) ... ok
+test_archive_cannot_write_outside_the_reader_folder (tests.test_vision_reader.ReaderInstallationTest.test_archive_cannot_write_outside_the_reader_folder) ... ok
+test_bad_download_never_becomes_a_model (tests.test_vision_reader.ReaderInstallationTest.test_bad_download_never_becomes_a_model) ... ok
+test_cancelled_download_can_resume_later (tests.test_vision_reader.ReaderInstallationTest.test_cancelled_download_can_resume_later) ... ok
+test_missing_platform_executable_never_marks_setup_ready (tests.test_vision_reader.ReaderInstallationTest.test_missing_platform_executable_never_marks_setup_ready) ... ok
+test_normal_reading_never_downloads_models (tests.test_vision_reader.ReaderInstallationTest.test_normal_reading_never_downloads_models) ... ok
+test_partial_download_resumes_and_checks_its_checksum (tests.test_vision_reader.ReaderInstallationTest.test_partial_download_resumes_and_checks_its_checksum) ... ok
+test_setup_marks_ready_only_after_verified_files_and_runtime_check (tests.test_vision_reader.ReaderInstallationTest.test_setup_marks_ready_only_after_verified_files_and_runtime_check) ... ok
+test_large_and_failed_outputs_are_not_used (tests.test_vision_reader.ReaderProcessTest.test_large_and_failed_outputs_are_not_used) ... Local handwriting reader stopped (3): 
+ok
+test_large_pdf_is_bounded_before_the_renderer_allocates_pixels (tests.test_vision_reader.ReaderProcessTest.test_large_pdf_is_bounded_before_the_renderer_allocates_pixels) ... ok
+test_photo_preparation_preserves_the_original (tests.test_vision_reader.ReaderProcessTest.test_photo_preparation_preserves_the_original) ... ok
+test_timeout_and_cancel_kill_the_reader (tests.test_vision_reader.ReaderProcessTest.test_timeout_and_cancel_kill_the_reader) ... ok
+
+----------------------------------------------------------------------
+Ran 22 tests in 0.743s
+
+OK
+
+@@RESULT@@{"run": 22, "passed": ["tests.test_vision_reader.InvoiceDispatchTest.test_cancel_does_not_start_another_reader", "tests.test_vision_reader.InvoiceDispatchTest.test_enabled_reader_runs_before_legacy_ocr_for_a_photo", "tests.test_vision_reader.InvoiceDispatchTest.test_reader_failure_preserves_legacy_result_with_a_warning", "tests.test_vision_reader.LiteralInvoiceTest.test_ambiguous_year_and_unreadable_invoice_number_stay_empty", "tests.test_vision_reader.LiteralInvoiceTest.test_arabic_digits_are_numeric_and_every_reading_requires_review", "tests.test_vision_reader.LiteralInvoiceTest.test_bad_json_is_reported_instead_of_filling_fields", "tests.test_vision_reader.LiteralInvoiceTest.test_disagreement_clears_the_amount_and_dependent_asset_cost", "tests.test_vision_reader.LiteralInvoiceTest.test_equivalent_decimal_formats_do_not_create_a_false_conflict", "tests.test_vision_reader.LiteralInvoiceTest.test_missing_total_and_vat_are_not_calculated", "tests.test_vision_reader.LiteralInvoiceTest.test_nonliteral_and_nonfinite_amounts_are_rejected", "tests.test_vision_reader.LiteralInvoiceTest.test_zero_vat_stays_zero_but_a_missing_base_is_not_inferred", "tests.test_vision_reader.ReaderInstallationTest.test_archive_cannot_write_outside_the_reader_folder", "tests.test_vision_reader.ReaderInstallationTest.test_bad_download_never_becomes_a_model", "tests.test_vision_reader.ReaderInstallationTest.test_cancelled_download_can_resume_later", "tests.test_vision_reader.ReaderInstallationTest.test_missing_platform_executable_never_marks_setup_ready", "tests.test_vision_reader.ReaderInstallationTest.test_normal_reading_never_downloads_models", "tests.test_vision_reader.ReaderInstallationTest.test_partial_download_resumes_and_checks_its_checksum", "tests.test_vision_reader.ReaderInstallationTest.test_setup_marks_ready_only_after_verified_files_and_runtime_check", "tests.test_vision_reader.ReaderProcessTest.test_large_and_failed_outputs_are_not_used", "tests.test_vision_reader.ReaderProcessTest.test_large_pdf_is_bounded_before_the_renderer_allocates_pixels", "tests.test_vision_reader.ReaderProcessTest.test_photo_preparation_preserves_the_original", "tests.test_vision_reader.ReaderProcessTest.test_timeout_and_cancel_kill_the_reader"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.74}

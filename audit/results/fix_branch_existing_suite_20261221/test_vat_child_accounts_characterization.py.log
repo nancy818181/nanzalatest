@@ -1,0 +1,11 @@
+test_sales_vat_child_balance_across_three_account_type_states (tests.test_vat_child_accounts_characterization.VatChildAccountsCharacterizationTest.test_sales_vat_child_balance_across_three_account_type_states) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.211s
+
+OK
+
+CURRENT BEHAVIOR, NOT VERIFIED CORRECT: current types; account_code=442700001; section=liability; signed_balance=-11.0
+CURRENT BEHAVIOR, NOT VERIFIED CORRECT: after 4427-only liability change; account_code=442700001; section=liability; signed_balance=-11.0
+CURRENT BEHAVIOR, NOT VERIFIED CORRECT: after 4427 and descendants liability change; account_code=442700001; section=liability; signed_balance=-11.0
+@@RESULT@@{"run": 1, "passed": ["tests.test_vat_child_accounts_characterization.VatChildAccountsCharacterizationTest.test_sales_vat_child_balance_across_three_account_type_states"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.21}

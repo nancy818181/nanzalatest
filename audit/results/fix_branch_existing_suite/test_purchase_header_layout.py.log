@@ -1,0 +1,313 @@
+test_ai_accountant_query_runs_from_the_bilingual_application_page (tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_ai_accountant_query_runs_from_the_bilingual_application_page) ... Comparative trial balance failed
+Traceback (most recent call last):
+  File "/home/claude/nancy818181/nanza-fix/nanza/ui/desktop_reports.py", line 874, in fetch
+    try: ctb=client.comparative_trial_balance(dates[0],dates[1],currency)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 398, in comparative_trial_balance
+    result=self.request("GET",f"/api/comparative-trial-balance?{query}")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 158, in request
+    raise RuntimeError(message)
+RuntimeError: Historical data for FY 2025 unavailable - cannot compare
+Comparative trial balance failed
+Traceback (most recent call last):
+  File "/home/claude/nancy818181/nanza-fix/nanza/ui/desktop_reports.py", line 874, in fetch
+    try: ctb=client.comparative_trial_balance(dates[0],dates[1],currency)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 398, in comparative_trial_balance
+    result=self.request("GET",f"/api/comparative-trial-balance?{query}")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 158, in request
+    raise RuntimeError(message)
+RuntimeError: Historical data for FY 2025 unavailable - cannot compare
+ok
+test_arabic_header_puts_each_label_right_of_its_field (tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_arabic_header_puts_each_label_right_of_its_field) ... invalid command name "139895919526144<lambda>"
+    while executing
+"139895919526144<lambda>"
+    ("after" script)
+ok
+test_cancel_language_change_preserves_unsaved_sales (tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_cancel_language_change_preserves_unsaved_sales) ... invalid command name "139895924457856<lambda>"
+    while executing
+"139895924457856<lambda>"
+    ("after" script)
+ok
+test_dashboard_loading_keeps_tk_responsive_and_rejects_stale_company_results (tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_dashboard_loading_keeps_tk_responsive_and_rejects_stale_company_results) ... invalid command name "139895892199808edit_new_line"
+    while executing
+"139895892199808edit_new_line"
+    ("after" script)
+invalid command name "139895891147136<lambda>"
+    while executing
+"139895891147136<lambda>"
+    ("after" script)
+invalid command name "139895891147584schedule_fit"
+    while executing
+"139895891147584schedule_fit"
+    ("after" script)
+invalid command name "139895925333376<lambda>"
+    while executing
+"139895925333376<lambda>"
+    ("after" script)
+ok
+test_english_header_is_aligned_and_a_purchase_still_saves (tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_english_header_is_aligned_and_a_purchase_still_saves) ... invalid command name "139895892563712<lambda>"
+    while executing
+"139895892563712<lambda>"
+    ("after" script)
+ok
+test_english_save_captions_across_main_pages (tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_english_save_captions_across_main_pages)
+English page creation must not leak the Arabic save caption. ... invalid command name "139895924958976<lambda>"
+    while executing
+"139895924958976<lambda>"
+    ("after" script)
+Comparative trial balance failed
+Traceback (most recent call last):
+  File "/home/claude/nancy818181/nanza-fix/nanza/ui/desktop_reports.py", line 874, in fetch
+    try: ctb=client.comparative_trial_balance(dates[0],dates[1],currency)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 398, in comparative_trial_balance
+    result=self.request("GET",f"/api/comparative-trial-balance?{query}")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 158, in request
+    raise RuntimeError(message)
+RuntimeError: Historical data for FY 2025 unavailable - cannot compare
+ok
+test_five_line_purchase_has_four_complete_rows_at_laptop_scaling (tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_five_line_purchase_has_four_complete_rows_at_laptop_scaling) ... ok
+test_icon_and_text_buttons_of_a_row_get_one_height (tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_icon_and_text_buttons_of_a_row_get_one_height)
+Windows draws an icon button 2 px lower than a text one with the same padding (CI 26-10-2026: 28 vs 30). ... ok
+test_invoice_discount_editor_reconciles_mixed_lines_on_reopen (tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_invoice_discount_editor_reconciles_mixed_lines_on_reopen) ... invalid command name "139896205377152<lambda>"
+    while executing
+"139896205377152<lambda>"
+    ("after" script)
+ok
+test_narrow_window_stacks_pairs_instead_of_hiding_fields (tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_narrow_window_stacks_pairs_instead_of_hiding_fields) ... invalid command name "139896207691200edit_new_line"
+    while executing
+"139896207691200edit_new_line"
+    ("after" script)
+invalid command name "139895917676288<lambda>"
+    while executing
+"139895917676288<lambda>"
+    ("after" script)
+invalid command name "139896206271616schedule_fit"
+    while executing
+"139896206271616schedule_fit"
+    ("after" script)
+invalid command name "139896206275584schedule_fit"
+    while executing
+"139896206275584schedule_fit"
+    ("after" script)
+invalid command name "139896206270976schedule_fit"
+    while executing
+"139896206270976schedule_fit"
+    ("after" script)
+invalid command name "139896206275776schedule_fit"
+    while executing
+"139896206275776schedule_fit"
+    ("after" script)
+invalid command name "139896205438144<lambda>"
+    while executing
+"139896205438144<lambda>"
+    ("after" script)
+invalid command name "139896206262336schedule_fit"
+    while executing
+"139896206262336schedule_fit"
+    ("after" script)
+invalid command name "139896206270528schedule_fit"
+    while executing
+"139896206270528schedule_fit"
+    ("after" script)
+invalid command name "139896206269952schedule_fit"
+    while executing
+"139896206269952schedule_fit"
+    ("after" script)
+invalid command name "139896206265216schedule_fit"
+    while executing
+"139896206265216schedule_fit"
+    ("after" script)
+invalid command name "139896206266816schedule_fit"
+    while executing
+"139896206266816schedule_fit"
+    ("after" script)
+ok
+test_purchase_first_item_is_inside_every_scroll_viewport (tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_purchase_first_item_is_inside_every_scroll_viewport) ... invalid command name "139895892236416<lambda>"
+    while executing
+"139895892236416<lambda>"
+    ("after" script)
+ok
+test_purchase_item_edit_and_reopen (tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_purchase_item_edit_and_reopen) ... invalid command name "139896204159040<lambda>"
+    while executing
+"139896204159040<lambda>"
+    ("after" script)
+ok
+test_purchase_on_account_partial_and_full_payment_survive_reopen (tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_purchase_on_account_partial_and_full_payment_survive_reopen) ... bgerror failed to handle background error.
+    Original error: invalid command name "139896148989184<lambda>"
+    Error in bgerror: can't invoke "tk" command: application has been destroyed
+ok
+test_purchase_resize_matrix_keeps_totals_and_editable_lines (tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_purchase_resize_matrix_keeps_totals_and_editable_lines) ... invalid command name "139896206215872<lambda>"
+    while executing
+"139896206215872<lambda>"
+    ("after" script)
+ok
+test_rapid_switching_keeps_input_and_refreshes_company_year (tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_rapid_switching_keeps_input_and_refreshes_company_year) ... Comparative trial balance failed
+Traceback (most recent call last):
+  File "/home/claude/nancy818181/nanza-fix/nanza/ui/desktop_reports.py", line 874, in fetch
+    try: ctb=client.comparative_trial_balance(dates[0],dates[1],currency)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 398, in comparative_trial_balance
+    result=self.request("GET",f"/api/comparative-trial-balance?{query}")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 158, in request
+    raise RuntimeError(message)
+RuntimeError: Historical data for FY 2025 unavailable - cannot compare
+invalid command name "139896164073280collect"
+    while executing
+"139896164073280collect"
+    ("after" script)
+invalid command name "139895920921088collect"
+    while executing
+"139895920921088collect"
+    ("after" script)
+invalid command name "139896148774080collect"
+    while executing
+"139896148774080collect"
+    ("after" script)
+invalid command name "139895923014656collect"
+    while executing
+"139895923014656collect"
+    ("after" script)
+ok
+test_rate_refresh_reads_change_from_a_second_session (tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_rate_refresh_reads_change_from_a_second_session) ... invalid command name "139895912036544<lambda>"
+    while executing
+"139895912036544<lambda>"
+    ("after" script)
+invalid command name "139895913347712<lambda>"
+    while executing
+"139895913347712<lambda>"
+    ("after" script)
+invalid command name "139895925235520collect"
+    while executing
+"139895925235520collect"
+    ("after" script)
+ok
+test_rule_updates_review_is_bilingual_read_only_and_reachable (tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_rule_updates_review_is_bilingual_read_only_and_reachable) ... invalid command name "139895908082880<lambda>"
+    while executing
+"139895908082880<lambda>"
+    ("after" script)
+invalid command name "139895908087168run"
+    while executing
+"139895908087168run"
+    ("after" script)
+invalid command name "139895916870848<lambda>"
+    while executing
+"139895916870848<lambda>"
+    ("after" script)
+invalid command name "139895924460480collect"
+    while executing
+"139895924460480collect"
+    ("after" script)
+ok
+test_sales_five_line_edit_save_reopen_and_resize_matrix (tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_sales_five_line_edit_save_reopen_and_resize_matrix) ... invalid command name "139895907881792<lambda>"
+    while executing
+"139895907881792<lambda>"
+    ("after" script)
+invalid command name "139896149170752collect"
+    while executing
+"139896149170752collect"
+    ("after" script)
+invalid command name "139895922605184collect"
+    while executing
+"139895922605184collect"
+    ("after" script)
+invalid command name "139895923020416collect"
+    while executing
+"139895923020416collect"
+    ("after" script)
+invalid command name "139896294301952collect"
+    while executing
+"139896294301952collect"
+    ("after" script)
+invalid command name "139895916744384collect"
+    while executing
+"139895916744384collect"
+    ("after" script)
+bgerror failed to handle background error.
+    Original error: invalid command name "139896149508352collect"
+    Error in bgerror: can't invoke "tk" command: application has been destroyed
+invalid command name "139896164007552collect"
+    while executing
+"139896164007552collect"
+    ("after" script)
+invalid command name "139895918185600collect"
+    while executing
+"139895918185600collect"
+    ("after" script)
+invalid command name "139895919264640collect"
+    while executing
+"139895919264640collect"
+    ("after" script)
+ok
+test_sales_menu_quotation_search_conversion_and_post (tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_sales_menu_quotation_search_conversion_and_post) ... invalid command name "139895907086016<lambda>"
+    while executing
+"139895907086016<lambda>"
+    ("after" script)
+ok
+test_sales_save_uses_selected_language_after_reset (tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_sales_save_uses_selected_language_after_reset) ... ok
+test_sales_summary_stays_visible_while_header_and_items_scroll (tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_sales_summary_stays_visible_while_header_and_items_scroll) ... invalid command name "139895901784960edit_new_line"
+    while executing
+"139895901784960edit_new_line"
+    ("after" script)
+invalid command name "139895904420288<lambda>"
+    while executing
+"139895904420288<lambda>"
+    ("after" script)
+ok
+test_taxable_advance_receipt_ui_and_allocation_preserve_one_receipt (tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_taxable_advance_receipt_ui_and_allocation_preserve_one_receipt) ... invalid command name "139895895514048<lambda>"
+    while executing
+"139895895514048<lambda>"
+    ("after" script)
+Comparative trial balance failed
+Traceback (most recent call last):
+  File "/home/claude/nancy818181/nanza-fix/nanza/ui/desktop_reports.py", line 874, in fetch
+    try: ctb=client.comparative_trial_balance(dates[0],dates[1],currency)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 398, in comparative_trial_balance
+    result=self.request("GET",f"/api/comparative-trial-balance?{query}")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 158, in request
+    raise RuntimeError(message)
+RuntimeError: Historical data for FY 2025 unavailable - cannot compare
+invalid command name "139896149615040collect"
+    while executing
+"139896149615040collect"
+    ("after" script)
+invalid command name "139896208440320collect"
+    while executing
+"139896208440320collect"
+    ("after" script)
+invalid command name "139896204149120collect"
+    while executing
+"139896204149120collect"
+    ("after" script)
+Comparative trial balance failed
+Traceback (most recent call last):
+  File "/home/claude/nancy818181/nanza-fix/nanza/ui/desktop_reports.py", line 874, in fetch
+    try: ctb=client.comparative_trial_balance(dates[0],dates[1],currency)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 398, in comparative_trial_balance
+    result=self.request("GET",f"/api/comparative-trial-balance?{query}")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/nanza/core/client.py", line 158, in request
+    raise RuntimeError(message)
+RuntimeError: Historical data for FY 2025 unavailable - cannot compare
+ok
+test_three_pair_header_respects_wide_field_minimums (tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_three_pair_header_respects_wide_field_minimums) ... ok
+
+----------------------------------------------------------------------
+Ran 23 tests in 52.090s
+
+OK
+
+Nanza Accounting server running at http://127.0.0.1:42051
+Chart found at: /home/claude/nancy818181/nanza-fix/nanza/accounting/lebanese_accounts.py
+PILOT_LAYOUT [{"language": "en", "tk_scaling": 1.3348876577408433, "rows": 5, "table_height": 287, "window": "1366x768+0+0"}, {"language": "ar", "tk_scaling": 1.3348876577408433, "rows": 5, "table_height": 287, "window": "1366x768+0+0"}, {"language": "en", "tk_scaling": 1.6674548250672816, "rows": 5, "table_height": 287, "window": "1366x768+0+0"}, {"language": "ar", "tk_scaling": 1.6674548250672816, "rows": 5, "table_height": 287, "window": "1366x768+0+0"}, {"language": "en", "tk_scaling": 1.9995620101429228, "rows": 5, "table_height": 287, "window": "1366x768+0+0"}, {"language": "ar", "tk_scaling": 1.9995620101429228, "rows": 5, "table_height": 287, "window": "1366x768+0+0"}]
+PILOT_PURCHASE_RESIZE [{"language": "en", "requested": [1280, 720], "actual": "1280x720+0+0", "rows": 4, "table_height": 167}, {"language": "en", "requested": [1366, 768], "actual": "1366x768+0+0", "rows": 5, "table_height": 231}, {"language": "en", "requested": [1600, 900], "actual": "1600x900+0+0", "rows": 5, "table_height": 275}, {"language": "en", "requested": [1920, 1080], "actual": "1920x1080+0+0", "rows": 5, "table_height": 528}, {"language": "en", "requested": [1366, 768], "actual": "1366x768+0+0", "rows": 5, "table_height": 231}, {"language": "ar", "requested": [1280, 720], "actual": "1280x720+0+0", "rows": 4, "table_height": 167}, {"language": "ar", "requested": [1366, 768], "actual": "1366x768+0+0", "rows": 5, "table_height": 219}, {"language": "ar", "requested": [1600, 900], "actual": "1600x900+0+0", "rows": 5, "table_height": 275}, {"language": "ar", "requested": [1920, 1080], "actual": "1920x1080+0+0", "rows": 5, "table_height": 528}, {"language": "ar", "requested": [1366, 768], "actual": "1366x768+0+0", "rows": 5, "table_height": 231}]
+PILOT_SALES_MATRIX [{"language": "en", "requested": [1280, 720], "actual": "1280x720+0+0", "tk_scaling": 1.3348876577408433, "rows": 5, "add_line_y": 272, "table_height": 187, "blocks": [["Frame", 133, 133], ["Frame", 144, 144], ["Frame", 78, 78], ["Frame", 187, 213]]}, {"language": "en", "requested": [1366, 768], "actual": "1366x768+0+0", "tk_scaling": 1.3348876577408433, "rows": 5, "add_line_y": 342, "table_height": 217, "blocks": [["Frame", 122, 122], ["Frame", 214, 214], ["Frame", 37, 37], ["Frame", 217, 213]]}, {"language": "en", "requested": [1600, 900], "actual": "1600x900+0+0", "tk_scaling": 1.3348876577408433, "rows": 5, "add_line_y": 342, "table_height": 349, "blocks": [["Frame", 122, 122], ["Frame", 214, 214], ["Frame", 37, 37], ["Frame", 349, 213]]}, {"language": "en", "requested": [1920, 1080], "actual": "1920x1080+0+0", "tk_scaling": 1.3348876577408433, "rows": 5, "add_line_y": 342, "table_height": 560, "blocks": [["Frame", 91, 91], ["Frame", 214, 214], ["Frame", 37, 37], ["Frame", 560, 213]]}, {"language": "en", "requested": [1366, 768], "actual": "1366x768+0+0", "tk_scaling": 1.3348876577408433, "rows": 5, "add_line_y": 342, "table_height": 217, "blocks": [["Frame", 122, 122], ["Frame", 214, 214], ["Frame", 37, 37], ["Frame", 217, 213]]}, {"language": "en", "requested": [1280, 720], "actual": "1280x720+0+0", "tk_scaling": 1.6674548250672816, "rows": 5, "add_line_y": 265, "table_height": 194, "blocks": [["Frame", 133, 133], ["Frame", 137, 137], ["Frame", 78, 78], ["Frame", 194, 213]]}, {"language": "en", "requested": [1366, 768], "actual": "1366x768+0+0", "tk_scaling": 1.6674548250672816, "rows": 5, "add_line_y": 342, "table_height": 217, "blocks": [["Frame", 122, 122], ["Frame", 214, 214], ["Frame", 37, 37], ["Frame", 217, 213]]}, {"language": "en", "requested": [1600, 900], "actual": "1600x900+0+0", "tk_scaling": 1.6674548250672816, "rows": 5, "add_line_y": 342, "table_height": 349, "blocks": [["Frame", 122, 122], ["Frame", 214, 214], ["Frame", 37, 37], ["Frame", 349, 213]]}, {"language": "en", "requested": [1920, 1080], "actual": "1920x1080+0+0", "tk_scaling": 1.6674548250672816, "rows": 5, "add_line_y": 342, "table_height": 560, "blocks": [["Frame", 91, 91], ["Frame", 214, 214], ["Frame", 37, 37], ["Frame", 560, 213]]}, {"language": "en", "requested": [1366, 768], "actual": "1366x768+0+0", "tk_scaling": 1.6674548250672816, "rows": 5, "add_line_y": 342, "table_height": 217, "blocks": [["Frame", 122, 122], ["Frame", 214, 214], ["Frame", 37, 37], ["Frame", 217, 213]]}, {"language": "en", "requested": [1280, 720], "actual": "1280x720+0+0", "tk_scaling": 1.9995620101429228, "rows": 5, "add_line_y": 257, "table_height": 202, "blocks": [["Frame", 133, 133], ["Frame", 129, 129], ["Frame", 78, 78], ["Frame", 202, 213]]}, {"language": "en", "requested": [1366, 768], "actual": "1366x768+0+0", "tk_scaling": 1.9995620101429228, "rows": 5, "add_line_y": 342, "table_height": 217, "blocks": [["Frame", 122, 122], ["Frame", 214, 214], ["Frame", 37, 37], ["Frame", 217, 213]]}, {"language": "en", "requested": [1600, 900], "actual": "1600x900+0+0", "tk_scaling": 1.9995620101429228, "rows": 5, "add_line_y": 342, "table_height": 349, "blocks": [["Frame", 122, 122], ["Frame", 214, 214], ["Frame", 37, 37], ["Frame", 349, 213]]}, {"language": "en", "requested": [1920, 1080], "actual": "1920x1080+0+0", "tk_scaling": 1.9995620101429228, "rows": 5, "add_line_y": 342, "table_height": 560, "blocks": [["Frame", 91, 91], ["Frame", 214, 214], ["Frame", 37, 37], ["Frame", 560, 213]]}, {"language": "en", "requested": [1366, 768], "actual": "1366x768+0+0", "tk_scaling": 1.9995620101429228, "rows": 5, "add_line_y": 342, "table_height": 217, "blocks": [["Frame", 122, 122], ["Frame", 214, 214], ["Frame", 37, 37], ["Frame", 217, 213]]}, {"language": "ar", "requested": [1280, 720], "actual": "1280x720+0+0", "tk_scaling": 1.3348876577408433, "rows": 5, "add_line_y": 272, "table_height": 187, "blocks": [["Frame", 133, 133], ["Frame", 144, 144], ["Frame", 78, 78], ["Frame", 187, 213]]}, {"language": "ar", "requested": [1366, 768], "actual": "1366x768+0+0", "tk_scaling": 1.3348876577408433, "rows": 5, "add_line_y": 342, "table_height": 217, "blocks": [["Frame", 122, 122], ["Frame", 214, 214], ["Frame", 37, 37], ["Frame", 217, 213]]}, {"language": "ar", "requested": [1600, 900], "actual": "1600x900+0+0", "tk_scaling": 1.3348876577408433, "rows": 5, "add_line_y": 342, "table_height": 349, "blocks": [["Frame", 122, 122], ["Frame", 214, 214], ["Frame", 37, 37], ["Frame", 349, 213]]}, {"language": "ar", "requested": [1920, 1080], "actual": "1920x1080+0+0", "tk_scaling": 1.3348876577408433, "rows": 5, "add_line_y": 342, "table_height": 560, "blocks": [["Frame", 91, 91], ["Frame", 214, 214], ["Frame", 37, 37], ["Frame", 560, 213]]}, {"language": "ar", "requested": [1366, 768], "actual": "1366x768+0+0", "tk_scaling": 1.3348876577408433, "rows": 5, "add_line_y": 342, "table_height": 217, "blocks": [["Frame", 122, 122], ["Frame", 214, 214], ["Frame", 37, 37], ["Frame", 217, 213]]}, {"language": "ar", "requested": [1280, 720], "actual": "1280x720+0+0", "tk_scaling": 1.6674548250672816, "rows": 5, "add_line_y": 265, "table_height": 194, "blocks": [["Frame", 133, 133], ["Frame", 137, 137], ["Frame", 78, 78], ["Frame", 194, 213]]}, {"language": "ar", "requested": [1366, 768], "actual": "1366x768+0+0", "tk_scaling": 1.6674548250672816, "rows": 5, "add_line_y": 342, "table_height": 217, "blocks": [["Frame", 122, 122], ["Frame", 214, 214], ["Frame", 37, 37], ["Frame", 217, 213]]}, {"language": "ar", "requested": [1600, 900], "actual": "1600x900+0+0", "tk_scaling": 1.6674548250672816, "rows": 5, "add_line_y": 342, "table_height": 349, "blocks": [["Frame", 122, 122], ["Frame", 214, 214], ["Frame", 37, 37], ["Frame", 349, 213]]}, {"language": "ar", "requested": [1920, 1080], "actual": "1920x1080+0+0", "tk_scaling": 1.6674548250672816, "rows": 5, "add_line_y": 342, "table_height": 560, "blocks": [["Frame", 91, 91], ["Frame", 214, 214], ["Frame", 37, 37], ["Frame", 560, 213]]}, {"language": "ar", "requested": [1366, 768], "actual": "1366x768+0+0", "tk_scaling": 1.6674548250672816, "rows": 5, "add_line_y": 342, "table_height": 217, "blocks": [["Frame", 122, 122], ["Frame", 214, 214], ["Frame", 37, 37], ["Frame", 217, 213]]}, {"language": "ar", "requested": [1280, 720], "actual": "1280x720+0+0", "tk_scaling": 1.9995620101429228, "rows": 5, "add_line_y": 257, "table_height": 202, "blocks": [["Frame", 133, 133], ["Frame", 129, 129], ["Frame", 78, 78], ["Frame", 202, 213]]}, {"language": "ar", "requested": [1366, 768], "actual": "1366x768+0+0", "tk_scaling": 1.9995620101429228, "rows": 5, "add_line_y": 342, "table_height": 217, "blocks": [["Frame", 122, 122], ["Frame", 214, 214], ["Frame", 37, 37], ["Frame", 217, 213]]}, {"language": "ar", "requested": [1600, 900], "actual": "1600x900+0+0", "tk_scaling": 1.9995620101429228, "rows": 5, "add_line_y": 342, "table_height": 349, "blocks": [["Frame", 122, 122], ["Frame", 214, 214], ["Frame", 37, 37], ["Frame", 349, 213]]}, {"language": "ar", "requested": [1920, 1080], "actual": "1920x1080+0+0", "tk_scaling": 1.9995620101429228, "rows": 5, "add_line_y": 342, "table_height": 560, "blocks": [["Frame", 91, 91], ["Frame", 214, 214], ["Frame", 37, 37], ["Frame", 560, 213]]}, {"language": "ar", "requested": [1366, 768], "actual": "1366x768+0+0", "tk_scaling": 1.9995620101429228, "rows": 5, "add_line_y": 342, "table_height": 217, "blocks": [["Frame", 122, 122], ["Frame", 214, 214], ["Frame", 37, 37], ["Frame", 217, 213]]}]
+@@RESULT@@{"run": 23, "passed": ["tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_ai_accountant_query_runs_from_the_bilingual_application_page", "tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_arabic_header_puts_each_label_right_of_its_field", "tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_cancel_language_change_preserves_unsaved_sales", "tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_dashboard_loading_keeps_tk_responsive_and_rejects_stale_company_results", "tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_english_header_is_aligned_and_a_purchase_still_saves", "tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_english_save_captions_across_main_pages", "tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_five_line_purchase_has_four_complete_rows_at_laptop_scaling", "tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_icon_and_text_buttons_of_a_row_get_one_height", "tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_invoice_discount_editor_reconciles_mixed_lines_on_reopen", "tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_narrow_window_stacks_pairs_instead_of_hiding_fields", "tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_purchase_first_item_is_inside_every_scroll_viewport", "tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_purchase_item_edit_and_reopen", "tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_purchase_on_account_partial_and_full_payment_survive_reopen", "tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_purchase_resize_matrix_keeps_totals_and_editable_lines", "tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_rapid_switching_keeps_input_and_refreshes_company_year", "tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_rate_refresh_reads_change_from_a_second_session", "tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_rule_updates_review_is_bilingual_read_only_and_reachable", "tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_sales_five_line_edit_save_reopen_and_resize_matrix", "tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_sales_menu_quotation_search_conversion_and_post", "tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_sales_save_uses_selected_language_after_reset", "tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_sales_summary_stays_visible_while_header_and_items_scroll", "tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_taxable_advance_receipt_ui_and_allocation_preserve_one_receipt", "tests.test_purchase_header_layout.PurchaseHeaderLayoutTest.test_three_pair_header_respects_wide_field_minimums"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 52.09}

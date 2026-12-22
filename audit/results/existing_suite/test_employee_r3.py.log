@@ -1,0 +1,13 @@
+test_nssf_2026_ceiling_change_and_manual_sickness_override (tests.test_employee_r3.EmployeeRegistrationTest.test_nssf_2026_ceiling_change_and_manual_sickness_override) ... ok
+test_nssf_declaration_frequency_counts_roster_at_selected_month (tests.test_employee_r3.EmployeeRegistrationTest.test_nssf_declaration_frequency_counts_roster_at_selected_month) ... ok
+test_nssf_roster_counts_employees_without_payroll (tests.test_employee_r3.EmployeeRegistrationTest.test_nssf_roster_counts_employees_without_payroll) ... ok
+test_nssf_settlement_requires_filed_months_and_reconciles_saved_wages (tests.test_employee_r3.EmployeeRegistrationTest.test_nssf_settlement_requires_filed_months_and_reconciles_saved_wages) ... ok
+test_registration_fields_are_saved_and_preserved_on_edit (tests.test_employee_r3.EmployeeRegistrationTest.test_registration_fields_are_saved_and_preserved_on_edit) ... ok
+test_salary_tax_uses_only_half_child_deduction_when_spouse_works (tests.test_employee_r3.EmployeeRegistrationTest.test_salary_tax_uses_only_half_child_deduction_when_spouse_works) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 1.076s
+
+OK
+
+@@RESULT@@{"run": 6, "passed": ["tests.test_employee_r3.EmployeeRegistrationTest.test_nssf_2026_ceiling_change_and_manual_sickness_override", "tests.test_employee_r3.EmployeeRegistrationTest.test_nssf_declaration_frequency_counts_roster_at_selected_month", "tests.test_employee_r3.EmployeeRegistrationTest.test_nssf_roster_counts_employees_without_payroll", "tests.test_employee_r3.EmployeeRegistrationTest.test_nssf_settlement_requires_filed_months_and_reconciles_saved_wages", "tests.test_employee_r3.EmployeeRegistrationTest.test_registration_fields_are_saved_and_preserved_on_edit", "tests.test_employee_r3.EmployeeRegistrationTest.test_salary_tax_uses_only_half_child_deduction_when_spouse_works"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 1.08}

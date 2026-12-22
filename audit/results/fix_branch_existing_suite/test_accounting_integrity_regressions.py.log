@@ -1,0 +1,17 @@
+test_allocation_cannot_exceed_settlement_after_negative_fx (tests.test_accounting_integrity_regressions.AccountingIntegrityTest.test_allocation_cannot_exceed_settlement_after_negative_fx) ... ok
+test_exchange_difference_is_part_of_the_party_settlement (tests.test_accounting_integrity_regressions.AccountingIntegrityTest.test_exchange_difference_is_part_of_the_party_settlement) ... ok
+test_failed_approval_rolls_back_each_document_kind_and_journal (tests.test_accounting_integrity_regressions.AccountingIntegrityTest.test_failed_approval_rolls_back_each_document_kind_and_journal) ... ok
+test_held_expense_is_not_in_document_vat_summary (tests.test_accounting_integrity_regressions.AccountingIntegrityTest.test_held_expense_is_not_in_document_vat_summary) ... ok
+test_held_receipt_and_its_allocation_do_not_reduce_posted_balances (tests.test_accounting_integrity_regressions.AccountingIntegrityTest.test_held_receipt_and_its_allocation_do_not_reduce_posted_balances) ... ok
+test_invoice_list_preserves_direct_paid_but_includes_approved_allocations (tests.test_accounting_integrity_regressions.AccountingIntegrityTest.test_invoice_list_preserves_direct_paid_but_includes_approved_allocations) ... ok
+test_physical_integrity_failure_stops_accounting_checks (tests.test_accounting_integrity_regressions.AccountingIntegrityTest.test_physical_integrity_failure_stops_accounting_checks) ... ok
+test_refund_increases_receivables_in_both_reports (tests.test_accounting_integrity_regressions.AccountingIntegrityTest.test_refund_increases_receivables_in_both_reports) ... ok
+test_review_invoice_is_separate_from_posted_receivables (tests.test_accounting_integrity_regressions.AccountingIntegrityTest.test_review_invoice_is_separate_from_posted_receivables) ... ok
+test_vat_summary_credit_note_matches_output_vat_ledger (tests.test_accounting_integrity_regressions.AccountingIntegrityTest.test_vat_summary_credit_note_matches_output_vat_ledger) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 2.171s
+
+OK
+
+@@RESULT@@{"run": 10, "passed": ["tests.test_accounting_integrity_regressions.AccountingIntegrityTest.test_allocation_cannot_exceed_settlement_after_negative_fx", "tests.test_accounting_integrity_regressions.AccountingIntegrityTest.test_exchange_difference_is_part_of_the_party_settlement", "tests.test_accounting_integrity_regressions.AccountingIntegrityTest.test_failed_approval_rolls_back_each_document_kind_and_journal", "tests.test_accounting_integrity_regressions.AccountingIntegrityTest.test_held_expense_is_not_in_document_vat_summary", "tests.test_accounting_integrity_regressions.AccountingIntegrityTest.test_held_receipt_and_its_allocation_do_not_reduce_posted_balances", "tests.test_accounting_integrity_regressions.AccountingIntegrityTest.test_invoice_list_preserves_direct_paid_but_includes_approved_allocations", "tests.test_accounting_integrity_regressions.AccountingIntegrityTest.test_physical_integrity_failure_stops_accounting_checks", "tests.test_accounting_integrity_regressions.AccountingIntegrityTest.test_refund_increases_receivables_in_both_reports", "tests.test_accounting_integrity_regressions.AccountingIntegrityTest.test_review_invoice_is_separate_from_posted_receivables", "tests.test_accounting_integrity_regressions.AccountingIntegrityTest.test_vat_summary_credit_note_matches_output_vat_ledger"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 2.17}

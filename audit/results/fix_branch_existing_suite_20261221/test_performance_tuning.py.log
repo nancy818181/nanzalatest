@@ -1,0 +1,14 @@
+test_current_database_startup_does_not_reseed_or_scan (tests.test_performance_tuning.PerformanceTuningTests.test_current_database_startup_does_not_reseed_or_scan) ... ok
+test_expected_indexes_exist (tests.test_performance_tuning.PerformanceTuningTests.test_expected_indexes_exist) ... ok
+test_failed_upgrade_is_retried (tests.test_performance_tuning.PerformanceTuningTests.test_failed_upgrade_is_retried) ... ok
+test_foreign_keys_still_enforced (tests.test_performance_tuning.PerformanceTuningTests.test_foreign_keys_still_enforced) ... ok
+test_index_used_for_invoice_lookup (tests.test_performance_tuning.PerformanceTuningTests.test_index_used_for_invoice_lookup) ... ok
+test_older_or_unmarked_database_is_upgraded (tests.test_performance_tuning.PerformanceTuningTests.test_older_or_unmarked_database_is_upgraded) ... ok
+test_wal_journal_mode_enabled (tests.test_performance_tuning.PerformanceTuningTests.test_wal_journal_mode_enabled) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 1.451s
+
+OK
+
+@@RESULT@@{"run": 7, "passed": ["tests.test_performance_tuning.PerformanceTuningTests.test_current_database_startup_does_not_reseed_or_scan", "tests.test_performance_tuning.PerformanceTuningTests.test_expected_indexes_exist", "tests.test_performance_tuning.PerformanceTuningTests.test_failed_upgrade_is_retried", "tests.test_performance_tuning.PerformanceTuningTests.test_foreign_keys_still_enforced", "tests.test_performance_tuning.PerformanceTuningTests.test_index_used_for_invoice_lookup", "tests.test_performance_tuning.PerformanceTuningTests.test_older_or_unmarked_database_is_upgraded", "tests.test_performance_tuning.PerformanceTuningTests.test_wal_journal_mode_enabled"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 1.45}

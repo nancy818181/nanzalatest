@@ -1,0 +1,10 @@
+test_check_then_import (tests.test_onboarding.OnboardingTest.test_check_then_import) ... ok
+test_every_wrong_line_is_listed_and_nothing_saved (tests.test_onboarding.OnboardingTest.test_every_wrong_line_is_listed_and_nothing_saved) ... ok
+test_failure_while_saving_opening_stock_rolls_back_the_whole_company_import (tests.test_onboarding.OnboardingTest.test_failure_while_saving_opening_stock_rolls_back_the_whole_company_import) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.728s
+
+OK
+
+@@RESULT@@{"run": 3, "passed": ["tests.test_onboarding.OnboardingTest.test_check_then_import", "tests.test_onboarding.OnboardingTest.test_every_wrong_line_is_listed_and_nothing_saved", "tests.test_onboarding.OnboardingTest.test_failure_while_saving_opening_stock_rolls_back_the_whole_company_import"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.73}

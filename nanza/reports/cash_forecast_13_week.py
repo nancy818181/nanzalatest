@@ -106,7 +106,7 @@ def build(database, today=None):
             "amount": str(outstanding), "due_date": due.isoformat(), "estimated_due_date": False})
 
     with database.connect() as db:
-        paid_rows = db.execute("""SELECT s.payroll_id,COALESCE(DSUM(CAST(s.amount AS REAL)),0) paid
+        paid_rows = db.execute("""SELECT s.payroll_id,COALESCE(DSUM(s.amount),0) paid
             FROM salary_payments s JOIN journal_entries e ON e.id=s.entry_id
             WHERE s.status='active' AND e.approval_status IS NULL GROUP BY s.payroll_id""").fetchall()
     paid_by_payroll = {row["payroll_id"]: _amount(row["paid"]) for row in paid_rows}

@@ -1,0 +1,10 @@
+test_filters (tests.test_v2_9_68.UploadedDataFiltersTest.test_filters) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.864s
+
+OK
+
+Nanza Accounting server running at http://127.0.0.1:43047
+Chart found at: /home/claude/nancy818181/nanzalatest/nanza/accounting/lebanese_accounts.py
+@@RESULT@@{"run": 1, "passed": ["tests.test_v2_9_68.UploadedDataFiltersTest.test_filters"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.86}

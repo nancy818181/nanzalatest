@@ -1,0 +1,19 @@
+test_500_message_names_the_request_and_error (tests.test_v2_9_61.ErrorDetailTests.test_500_message_names_the_request_and_error) ... ok
+test_json_values (tests.test_v2_9_61.ErrorDetailTests.test_json_values) ... ok
+test_open_entry_reports_the_step (tests.test_v2_9_61.ErrorDetailTests.test_open_entry_reports_the_step) ... Opening entry INV-1249 failed while reading the invoice list
+Traceback (most recent call last):
+  File "/home/claude/nancy818181/nanza-fix/nanza/ui/desktop_balance_reports.py", line 339, in open_entry_source
+    invoice = next((r for r in self.client.invoices() if r["id"] == source_id), None)
+                               ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/nancy818181/nanza-fix/tests/test_v2_9_61.py", line 24, in broken
+    def broken(): raise RuntimeError("boom")
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: boom
+ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.030s
+
+OK
+
+@@RESULT@@{"run": 3, "passed": ["tests.test_v2_9_61.ErrorDetailTests.test_500_message_names_the_request_and_error", "tests.test_v2_9_61.ErrorDetailTests.test_json_values", "tests.test_v2_9_61.ErrorDetailTests.test_open_entry_reports_the_step"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.03}

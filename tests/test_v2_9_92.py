@@ -37,7 +37,13 @@ class Budget2026Test(unittest.TestCase):
         self.assertNotIn("restricted", q1["totals_lbp"])  # January: before the law
         lines = vat_return.settlement_lines(self.db, q2)["lines"]
         nd = [l for l in lines if l["account_code"] == "6459" and "2026" in l["description"]]
-        self.assertEqual(Decimal(nd[0]["amount"]), restricted)
+        # Audit F-07 (owner approved 18-12-2026): utilities VAT is put in the expense cost when the expense is posted, so the
+        # quarter settlement books only the passenger-car part; the return still shows both as restricted (above).
+        self.assertEqual(Decimal(nd[0]["amount"]), Decimal(1100 * 89500))
+        self.assertEqual(q2["totals_lbp"]["restricted_in_cost"], Decimal(110 * 89500))
+        with self.db.connect() as connection:
+            reclass = connection.execute("SELECT COUNT(*) FROM journal_entries WHERE source_type='vat_reclass' AND entry_number LIKE 'VATND-EXP-%'").fetchone()[0]
+        self.assertEqual(reclass, 1)  # only the May expense (after the law); January stays deductible
 
     def test_food_allowance_limit(self):
         self.db.apply_lebanese_payroll_rules(1)

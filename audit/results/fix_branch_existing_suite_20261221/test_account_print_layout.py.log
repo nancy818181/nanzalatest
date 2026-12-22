@@ -1,0 +1,14 @@
+test_all_figures_and_closing_totals_remain_in_pdf (tests.test_account_print_layout.AccountPrintLayoutTest.test_all_figures_and_closing_totals_remain_in_pdf) ... ok
+test_classic_trial_balance_headers_and_period_figures_share_page (tests.test_account_print_layout.AccountPrintLayoutTest.test_classic_trial_balance_headers_and_period_figures_share_page) ... ok
+test_excel_print_fits_page_width_and_keeps_numeric_cells (tests.test_account_print_layout.AccountPrintLayoutTest.test_excel_print_fits_page_width_and_keeps_numeric_cells) ... ok
+test_long_statement_paginates_vertically_without_losing_a_transaction (tests.test_account_print_layout.AccountPrintLayoutTest.test_long_statement_paginates_vertically_without_losing_a_transaction) ... ok
+test_show_columns_keep_both_currencies_and_split_totals (tests.test_account_print_layout.AccountPrintLayoutTest.test_show_columns_keep_both_currencies_and_split_totals) ... ok
+test_single_currency_and_balance_columns_keep_all_output (tests.test_account_print_layout.AccountPrintLayoutTest.test_single_currency_and_balance_columns_keep_all_output) ... ok
+test_two_currency_trial_balance_and_statement_fit_one_page_in_both_languages (tests.test_account_print_layout.AccountPrintLayoutTest.test_two_currency_trial_balance_and_statement_fit_one_page_in_both_languages) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 1.957s
+
+OK
+
+@@RESULT@@{"run": 7, "passed": ["tests.test_account_print_layout.AccountPrintLayoutTest.test_all_figures_and_closing_totals_remain_in_pdf", "tests.test_account_print_layout.AccountPrintLayoutTest.test_classic_trial_balance_headers_and_period_figures_share_page", "tests.test_account_print_layout.AccountPrintLayoutTest.test_excel_print_fits_page_width_and_keeps_numeric_cells", "tests.test_account_print_layout.AccountPrintLayoutTest.test_long_statement_paginates_vertically_without_losing_a_transaction", "tests.test_account_print_layout.AccountPrintLayoutTest.test_show_columns_keep_both_currencies_and_split_totals", "tests.test_account_print_layout.AccountPrintLayoutTest.test_single_currency_and_balance_columns_keep_all_output", "tests.test_account_print_layout.AccountPrintLayoutTest.test_two_currency_trial_balance_and_statement_fit_one_page_in_both_languages"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 1.96}

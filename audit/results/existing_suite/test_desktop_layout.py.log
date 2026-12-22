@@ -1,0 +1,11 @@
+test_initial_window_size_fits_available_screen_and_caps_large_defaults (tests.test_desktop_layout.DesktopLayoutTest.test_initial_window_size_fits_available_screen_and_caps_large_defaults) ... ok
+test_initial_window_size_preserves_usable_short_screen_bounds (tests.test_desktop_layout.DesktopLayoutTest.test_initial_window_size_preserves_usable_short_screen_bounds) ... ok
+test_initial_window_size_scales_defaults_without_exceeding_display (tests.test_desktop_layout.DesktopLayoutTest.test_initial_window_size_scales_defaults_without_exceeding_display) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.000s
+
+OK
+
+Chart found at: /home/claude/nancy818181/nanzalatest/nanza/accounting/lebanese_accounts.py
+@@RESULT@@{"run": 3, "passed": ["tests.test_desktop_layout.DesktopLayoutTest.test_initial_window_size_fits_available_screen_and_caps_large_defaults", "tests.test_desktop_layout.DesktopLayoutTest.test_initial_window_size_preserves_usable_short_screen_bounds", "tests.test_desktop_layout.DesktopLayoutTest.test_initial_window_size_scales_defaults_without_exceeding_display"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.0}

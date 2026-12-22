@@ -1,0 +1,15 @@
+test_disputed_tax_identity_is_not_selected_from_one_reader (tests.test_v127_reader_improvements.ReaderImprovementsTest.test_disputed_tax_identity_is_not_selected_from_one_reader) ... ok
+test_existing_literal_schema_is_preserved (tests.test_v127_reader_improvements.ReaderImprovementsTest.test_existing_literal_schema_is_preserved) ... ok
+test_french_and_arabic_explicit_separators (tests.test_v127_reader_improvements.ReaderImprovementsTest.test_french_and_arabic_explicit_separators) ... ok
+test_more_than_four_rows_remain_separate_evidence (tests.test_v127_reader_improvements.ReaderImprovementsTest.test_more_than_four_rows_remain_separate_evidence) ... ok
+test_nested_uncertainty_withholds_tax_id_and_line_amount (tests.test_v127_reader_improvements.ReaderImprovementsTest.test_nested_uncertainty_withholds_tax_id_and_line_amount) ... ok
+test_owner_schema_reads_supplier_tax_id_original_script_and_explicit_amounts (tests.test_v127_reader_improvements.ReaderImprovementsTest.test_owner_schema_reads_supplier_tax_id_original_script_and_explicit_amounts) ... ok
+test_self_confidence_and_payment_status_do_not_authorize_posting (tests.test_v127_reader_improvements.ReaderImprovementsTest.test_self_confidence_and_payment_status_do_not_authorize_posting) ... ok
+test_unreadable_values_are_not_repaired_from_arithmetic (tests.test_v127_reader_improvements.ReaderImprovementsTest.test_unreadable_values_are_not_repaired_from_arithmetic) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.024s
+
+OK
+
+@@RESULT@@{"run": 8, "passed": ["tests.test_v127_reader_improvements.ReaderImprovementsTest.test_disputed_tax_identity_is_not_selected_from_one_reader", "tests.test_v127_reader_improvements.ReaderImprovementsTest.test_existing_literal_schema_is_preserved", "tests.test_v127_reader_improvements.ReaderImprovementsTest.test_french_and_arabic_explicit_separators", "tests.test_v127_reader_improvements.ReaderImprovementsTest.test_more_than_four_rows_remain_separate_evidence", "tests.test_v127_reader_improvements.ReaderImprovementsTest.test_nested_uncertainty_withholds_tax_id_and_line_amount", "tests.test_v127_reader_improvements.ReaderImprovementsTest.test_owner_schema_reads_supplier_tax_id_original_script_and_explicit_amounts", "tests.test_v127_reader_improvements.ReaderImprovementsTest.test_self_confidence_and_payment_status_do_not_authorize_posting", "tests.test_v127_reader_improvements.ReaderImprovementsTest.test_unreadable_values_are_not_repaired_from_arithmetic"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.02}

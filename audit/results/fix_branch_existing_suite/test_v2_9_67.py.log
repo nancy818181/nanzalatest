@@ -1,0 +1,10 @@
+test_checks (tests.test_v2_9_67.MoveChosenLinesTest.test_checks) ... ok
+test_keep_the_supplier_when_asked (tests.test_v2_9_67.MoveChosenLinesTest.test_keep_the_supplier_when_asked) ... ok
+test_only_chosen_lines_move_and_the_invoice_follows (tests.test_v2_9_67.MoveChosenLinesTest.test_only_chosen_lines_move_and_the_invoice_follows) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.827s
+
+OK
+
+@@RESULT@@{"run": 3, "passed": ["tests.test_v2_9_67.MoveChosenLinesTest.test_checks", "tests.test_v2_9_67.MoveChosenLinesTest.test_keep_the_supplier_when_asked", "tests.test_v2_9_67.MoveChosenLinesTest.test_only_chosen_lines_move_and_the_invoice_follows"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.83}

@@ -1,0 +1,9 @@
+test_new_installation_has_no_company_and_the_first_one_is_created_by_the_user (tests.test_v2_9_74.NewInstallationTest.test_new_installation_has_no_company_and_the_first_one_is_created_by_the_user) ... ok
+test_old_main_file_with_books_opens_as_its_own_company (tests.test_v2_9_74.NewInstallationTest.test_old_main_file_with_books_opens_as_its_own_company) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.560s
+
+OK
+
+@@RESULT@@{"run": 2, "passed": ["tests.test_v2_9_74.NewInstallationTest.test_new_installation_has_no_company_and_the_first_one_is_created_by_the_user", "tests.test_v2_9_74.NewInstallationTest.test_old_main_file_with_books_opens_as_its_own_company"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.56}

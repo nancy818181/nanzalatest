@@ -1,0 +1,11 @@
+test_base_only_gives_vat_stamp_and_rounded_total (tests.test_edl_photo.EdlBillTest.test_base_only_gives_vat_stamp_and_rounded_total) ... ok
+test_parse_edl_text (tests.test_edl_photo.EdlBillTest.test_parse_edl_text) ... ok
+test_photo_becomes_a_pdf (tests.test_edl_photo.EdlBillTest.test_photo_becomes_a_pdf) ... ok
+test_vat_registration_number_is_not_the_vat (tests.test_edl_photo.EdlBillTest.test_vat_registration_number_is_not_the_vat) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.139s
+
+OK
+
+@@RESULT@@{"run": 4, "passed": ["tests.test_edl_photo.EdlBillTest.test_base_only_gives_vat_stamp_and_rounded_total", "tests.test_edl_photo.EdlBillTest.test_parse_edl_text", "tests.test_edl_photo.EdlBillTest.test_photo_becomes_a_pdf", "tests.test_edl_photo.EdlBillTest.test_vat_registration_number_is_not_the_vat"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.14}

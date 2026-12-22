@@ -1,0 +1,17 @@
+test_allocated_receipt_still_goes_to_its_invoice (tests.test_v2_9_80.AgeingTest.test_allocated_receipt_still_goes_to_its_invoice) ... ok
+test_unallocated_receipt_and_credit_note_settle_the_oldest_invoices (tests.test_v2_9_80.AgeingTest.test_unallocated_receipt_and_credit_note_settle_the_oldest_invoices) ... ok
+test_converted_cash_flow_leaves_out_the_opening_balances (tests.test_v2_9_80.ConvertedPlanningTest.test_converted_cash_flow_leaves_out_the_opening_balances) ... ok
+test_lbp_payroll_and_sales_are_in_the_usd_planning_figures (tests.test_v2_9_80.ConvertedPlanningTest.test_lbp_payroll_and_sales_are_in_the_usd_planning_figures) ... ok
+test_purchase_of_a_raw_material_goes_to_its_cost_account_on_every_path (tests.test_v2_9_80.ItemCostAccountTest.test_purchase_of_a_raw_material_goes_to_its_cost_account_on_every_path) ... ok
+test_manager_on_6316_and_a_chosen_account_is_kept (tests.test_v2_9_80.PayrollAccountsTest.test_manager_on_6316_and_a_chosen_account_is_kept) ... ok
+test_old_automatic_account_is_cleared_once (tests.test_v2_9_80.PayrollAccountsTest.test_old_automatic_account_is_cleared_once) ... ok
+test_salaries_on_6311_and_employer_nssf_on_6351 (tests.test_v2_9_80.PayrollAccountsTest.test_salaries_on_6311_and_employer_nssf_on_6351) ... ok
+test_credit_of_q1_reaches_q3_when_q2_is_not_saved (tests.test_v2_9_80.VatCreditChainTest.test_credit_of_q1_reaches_q3_when_q2_is_not_saved) ... ok
+test_nothing_before_the_first_document (tests.test_v2_9_80.VatCreditChainTest.test_nothing_before_the_first_document) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 1.996s
+
+OK
+
+@@RESULT@@{"run": 10, "passed": ["tests.test_v2_9_80.AgeingTest.test_allocated_receipt_still_goes_to_its_invoice", "tests.test_v2_9_80.AgeingTest.test_unallocated_receipt_and_credit_note_settle_the_oldest_invoices", "tests.test_v2_9_80.ConvertedPlanningTest.test_converted_cash_flow_leaves_out_the_opening_balances", "tests.test_v2_9_80.ConvertedPlanningTest.test_lbp_payroll_and_sales_are_in_the_usd_planning_figures", "tests.test_v2_9_80.ItemCostAccountTest.test_purchase_of_a_raw_material_goes_to_its_cost_account_on_every_path", "tests.test_v2_9_80.PayrollAccountsTest.test_manager_on_6316_and_a_chosen_account_is_kept", "tests.test_v2_9_80.PayrollAccountsTest.test_old_automatic_account_is_cleared_once", "tests.test_v2_9_80.PayrollAccountsTest.test_salaries_on_6311_and_employer_nssf_on_6351", "tests.test_v2_9_80.VatCreditChainTest.test_credit_of_q1_reaches_q3_when_q2_is_not_saved", "tests.test_v2_9_80.VatCreditChainTest.test_nothing_before_the_first_document"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 2.0}

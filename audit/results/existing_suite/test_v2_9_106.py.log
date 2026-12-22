@@ -1,0 +1,9 @@
+test_group_boxes_go_only_to_their_items (tests.test_v2_9_106.CustomsGroupsTest.test_group_boxes_go_only_to_their_items) ... ok
+test_group_without_items_is_shared_by_all (tests.test_v2_9_106.CustomsGroupsTest.test_group_without_items_is_shared_by_all) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.478s
+
+OK
+
+@@RESULT@@{"run": 2, "passed": ["tests.test_v2_9_106.CustomsGroupsTest.test_group_boxes_go_only_to_their_items", "tests.test_v2_9_106.CustomsGroupsTest.test_group_without_items_is_shared_by_all"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.48}

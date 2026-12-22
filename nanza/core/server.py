@@ -899,7 +899,7 @@ class ApiHandler(BaseHTTPRequestHandler):
             if user["role"] != "admin": return self._json(403, {"error":"Administrator permission required"})
             with self.db.connect() as db:
                 rows = [dict(r) for r in db.execute("""SELECT e.id, e.entry_number number,e.entry_date date,e.currency,e.description,
-                    SUM(CAST(h.debit AS REAL)) debit FROM admin_unposted_vouchers v JOIN journal_entries e ON e.id=v.entry_id
+                    DSUM(h.debit) debit FROM admin_unposted_vouchers v JOIN journal_entries e ON e.id=v.entry_id
                     JOIN held_journal_lines h ON h.entry_id=e.id GROUP BY e.id""")]
             return self._json(200, {"items":rows})
         if path == "/api/journal":
@@ -1005,7 +1005,10 @@ class ApiHandler(BaseHTTPRequestHandler):
         try:
             import approvals
             return kind in approvals.types_on(self.db)  # 2.9.100: chosen per company and per kind of document
-        except Exception: return False
+        except Exception:
+            # Audit F-08: fail closed - when the setting cannot be read, the document waits for approval instead of posting
+            log.warning("Approval setting not readable - %s held for approval", kind, exc_info=True)
+            return True
 
     def _hold_for_approval(self, user, kind, result):
         """2.9.100: a voucher / payment / expense of a kind that needs approval, saved by a user without 'Can approve', waits."""

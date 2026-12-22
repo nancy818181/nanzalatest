@@ -1,0 +1,22 @@
+test_azure_computed_subtotal_and_missing_item_quantity_are_explicit (tests.test_invoice_intake.IntakeSafetyTest.test_azure_computed_subtotal_and_missing_item_quantity_are_explicit) ... ok
+test_azure_requires_explicit_reader_selection (tests.test_invoice_intake.IntakeSafetyTest.test_azure_requires_explicit_reader_selection) ... ok
+test_custom_chart_types_override_numbering_and_headings_are_excluded (tests.test_invoice_intake.IntakeSafetyTest.test_custom_chart_types_override_numbering_and_headings_are_excluded) ... ok
+test_digital_pdf_uses_embedded_text_without_ocr (tests.test_invoice_intake.IntakeSafetyTest.test_digital_pdf_uses_embedded_text_without_ocr) ... ok
+test_duplicates_match_supplier_and_number_not_only_amount (tests.test_invoice_intake.IntakeSafetyTest.test_duplicates_match_supplier_and_number_not_only_amount) ... ok
+test_embedded_french_and_arabic_pdf_text_remains_local (tests.test_invoice_intake.IntakeSafetyTest.test_embedded_french_and_arabic_pdf_text_remains_local) ... ok
+test_every_header_has_provenance_unknown_confidence_and_review (tests.test_invoice_intake.IntakeSafetyTest.test_every_header_has_provenance_unknown_confidence_and_review) ... ok
+test_handwriting_abstention_is_preserved (tests.test_invoice_intake.IntakeSafetyTest.test_handwriting_abstention_is_preserved) ... ok
+test_inferred_missing_uncertain_fields_are_not_presented_as_certain (tests.test_invoice_intake.IntakeSafetyTest.test_inferred_missing_uncertain_fields_are_not_presented_as_certain) ... ok
+test_invoice_and_line_accounts_belong_to_active_company_chart (tests.test_invoice_intake.IntakeSafetyTest.test_invoice_and_line_accounts_belong_to_active_company_chart) ... ok
+test_item_sum_is_checked_without_replacing_the_read_subtotal (tests.test_invoice_intake.IntakeSafetyTest.test_item_sum_is_checked_without_replacing_the_read_subtotal) ... ok
+test_languages_document_categories_and_original_descriptions (tests.test_invoice_intake.IntakeSafetyTest.test_languages_document_categories_and_original_descriptions) ... ok
+test_mismatches_are_flagged_not_mathematically_repaired (tests.test_invoice_intake.IntakeSafetyTest.test_mismatches_are_flagged_not_mathematically_repaired) ... ok
+test_missing_read_currency_cannot_fall_back_to_default_at_purchase_save (tests.test_invoice_intake.IntakeSafetyTest.test_missing_read_currency_cannot_fall_back_to_default_at_purchase_save) ... ok
+test_scanned_pdf_and_photo_use_local_ocr_with_review (tests.test_invoice_intake.IntakeSafetyTest.test_scanned_pdf_and_photo_use_local_ocr_with_review) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 0.208s
+
+OK
+
+@@RESULT@@{"run": 15, "passed": ["tests.test_invoice_intake.IntakeSafetyTest.test_azure_computed_subtotal_and_missing_item_quantity_are_explicit", "tests.test_invoice_intake.IntakeSafetyTest.test_azure_requires_explicit_reader_selection", "tests.test_invoice_intake.IntakeSafetyTest.test_custom_chart_types_override_numbering_and_headings_are_excluded", "tests.test_invoice_intake.IntakeSafetyTest.test_digital_pdf_uses_embedded_text_without_ocr", "tests.test_invoice_intake.IntakeSafetyTest.test_duplicates_match_supplier_and_number_not_only_amount", "tests.test_invoice_intake.IntakeSafetyTest.test_embedded_french_and_arabic_pdf_text_remains_local", "tests.test_invoice_intake.IntakeSafetyTest.test_every_header_has_provenance_unknown_confidence_and_review", "tests.test_invoice_intake.IntakeSafetyTest.test_handwriting_abstention_is_preserved", "tests.test_invoice_intake.IntakeSafetyTest.test_inferred_missing_uncertain_fields_are_not_presented_as_certain", "tests.test_invoice_intake.IntakeSafetyTest.test_invoice_and_line_accounts_belong_to_active_company_chart", "tests.test_invoice_intake.IntakeSafetyTest.test_item_sum_is_checked_without_replacing_the_read_subtotal", "tests.test_invoice_intake.IntakeSafetyTest.test_languages_document_categories_and_original_descriptions", "tests.test_invoice_intake.IntakeSafetyTest.test_mismatches_are_flagged_not_mathematically_repaired", "tests.test_invoice_intake.IntakeSafetyTest.test_missing_read_currency_cannot_fall_back_to_default_at_purchase_save", "tests.test_invoice_intake.IntakeSafetyTest.test_scanned_pdf_and_photo_use_local_ocr_with_review"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.21}

@@ -1,0 +1,15 @@
+test_account_creation_persists_arabic_and_french_names (tests.test_free_accountant_accounts.FreeAccountantChartTests.test_account_creation_persists_arabic_and_french_names) ... ok
+test_builtin_chart_loads_without_source_file_discovery (tests.test_free_accountant_accounts.FreeAccountantChartTests.test_builtin_chart_loads_without_source_file_discovery) ... ok
+test_chart_is_discovered_and_contains_real_base_accounts (tests.test_free_accountant_accounts.FreeAccountantChartTests.test_chart_is_discovered_and_contains_real_base_accounts) ... ok
+test_electricity_suggestion_and_two_detail_accounts (tests.test_free_accountant_accounts.FreeAccountantChartTests.test_electricity_suggestion_and_two_detail_accounts) ... ok
+test_rent_detail_and_provider_description (tests.test_free_accountant_accounts.FreeAccountantChartTests.test_rent_detail_and_provider_description) ... ok
+test_repeated_detail_reuses_existing_account (tests.test_free_accountant_accounts.FreeAccountantChartTests.test_repeated_detail_reuses_existing_account) ... ok
+test_suggestion_creates_and_reuses_a_real_company_account (tests.test_free_accountant_accounts.FreeAccountantChartTests.test_suggestion_creates_and_reuses_a_real_company_account) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.469s
+
+OK
+
+Chart found at: /home/claude/nancy818181/nanza-fix/nanza/accounting/lebanese_accounts.py
+@@RESULT@@{"run": 7, "passed": ["tests.test_free_accountant_accounts.FreeAccountantChartTests.test_account_creation_persists_arabic_and_french_names", "tests.test_free_accountant_accounts.FreeAccountantChartTests.test_builtin_chart_loads_without_source_file_discovery", "tests.test_free_accountant_accounts.FreeAccountantChartTests.test_chart_is_discovered_and_contains_real_base_accounts", "tests.test_free_accountant_accounts.FreeAccountantChartTests.test_electricity_suggestion_and_two_detail_accounts", "tests.test_free_accountant_accounts.FreeAccountantChartTests.test_rent_detail_and_provider_description", "tests.test_free_accountant_accounts.FreeAccountantChartTests.test_repeated_detail_reuses_existing_account", "tests.test_free_accountant_accounts.FreeAccountantChartTests.test_suggestion_creates_and_reuses_a_real_company_account"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.47}

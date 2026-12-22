@@ -1,0 +1,8 @@
+test_targeted_invoice_lookup_matches_full_list_and_indexes_preserve_reports (tests.test_task7b_db_paths.Task7bDatabasePathTest.test_targeted_invoice_lookup_matches_full_list_and_indexes_preserve_reports) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.429s
+
+OK
+
+@@RESULT@@{"run": 1, "passed": ["tests.test_task7b_db_paths.Task7bDatabasePathTest.test_targeted_invoice_lookup_matches_full_list_and_indexes_preserve_reports"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.43}

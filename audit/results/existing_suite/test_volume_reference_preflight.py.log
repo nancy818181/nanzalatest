@@ -1,0 +1,8 @@
+test_document_values_and_atomic_allocations_in_three_currencies (tests.test_volume_reference_preflight.VolumeReferencePreflight.test_document_values_and_atomic_allocations_in_three_currencies) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.482s
+
+OK
+
+@@RESULT@@{"run": 1, "passed": ["tests.test_volume_reference_preflight.VolumeReferencePreflight.test_document_values_and_atomic_allocations_in_three_currencies"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.48}

@@ -1,0 +1,11 @@
+test_dot_company_name_and_registry_path_cannot_escape_data_directory (tests.test_company_named_files.CompanyNamedFilesTest.test_dot_company_name_and_registry_path_cannot_escape_data_directory) ... ok
+test_existing_files_are_moved_to_company_named_folders_with_their_data (tests.test_company_named_files.CompanyNamedFilesTest.test_existing_files_are_moved_to_company_named_folders_with_their_data) ... ok
+test_new_company_and_new_year_use_the_company_name (tests.test_company_named_files.CompanyNamedFilesTest.test_new_company_and_new_year_use_the_company_name) ... ok
+test_renamed_company_files_and_backups_follow_the_new_name (tests.test_company_named_files.CompanyNamedFilesTest.test_renamed_company_files_and_backups_follow_the_new_name) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 1.301s
+
+OK
+
+@@RESULT@@{"run": 4, "passed": ["tests.test_company_named_files.CompanyNamedFilesTest.test_dot_company_name_and_registry_path_cannot_escape_data_directory", "tests.test_company_named_files.CompanyNamedFilesTest.test_existing_files_are_moved_to_company_named_folders_with_their_data", "tests.test_company_named_files.CompanyNamedFilesTest.test_new_company_and_new_year_use_the_company_name", "tests.test_company_named_files.CompanyNamedFilesTest.test_renamed_company_files_and_backups_follow_the_new_name"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 1.3}

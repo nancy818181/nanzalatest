@@ -1,0 +1,12 @@
+test_editing_same_party_does_not_warn_about_itself (tests.test_party_similarity.PartySimilarityTests.test_editing_same_party_does_not_warn_about_itself) ... ok
+test_exact_name_does_not_silently_update_existing_party (tests.test_party_similarity.PartySimilarityTests.test_exact_name_does_not_silently_update_existing_party) ... ok
+test_near_match_can_be_reviewed_or_saved_after_confirmation (tests.test_party_similarity.PartySimilarityTests.test_near_match_can_be_reviewed_or_saved_after_confirmation) ... ok
+test_normalization_and_ninety_percent_boundary (tests.test_party_similarity.PartySimilarityTests.test_normalization_and_ninety_percent_boundary) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.189s
+
+OK
+
+Chart found at: /home/claude/nancy818181/nanza-fix/nanza/accounting/lebanese_accounts.py
+@@RESULT@@{"run": 4, "passed": ["tests.test_party_similarity.PartySimilarityTests.test_editing_same_party_does_not_warn_about_itself", "tests.test_party_similarity.PartySimilarityTests.test_exact_name_does_not_silently_update_existing_party", "tests.test_party_similarity.PartySimilarityTests.test_near_match_can_be_reviewed_or_saved_after_confirmation", "tests.test_party_similarity.PartySimilarityTests.test_normalization_and_ninety_percent_boundary"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.19}

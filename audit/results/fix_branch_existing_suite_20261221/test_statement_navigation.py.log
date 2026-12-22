@@ -1,0 +1,11 @@
+test_escape_on_an_editing_screen_returns_to_the_report (tests.test_statement_navigation.StatementNavigationTests.test_escape_on_an_editing_screen_returns_to_the_report) ... ok
+test_escape_steps_back_one_level_and_keeps_the_open_tabs (tests.test_statement_navigation.StatementNavigationTests.test_escape_steps_back_one_level_and_keeps_the_open_tabs) ... ok
+test_known_start_account_fills_second_row_without_overwriting_custom_range (tests.test_statement_navigation.StatementNavigationTests.test_known_start_account_fills_second_row_without_overwriting_custom_range) ... ok
+test_partial_or_unknown_account_does_not_fill_second_row (tests.test_statement_navigation.StatementNavigationTests.test_partial_or_unknown_account_does_not_fill_second_row) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.001s
+
+OK
+
+@@RESULT@@{"run": 4, "passed": ["tests.test_statement_navigation.StatementNavigationTests.test_escape_on_an_editing_screen_returns_to_the_report", "tests.test_statement_navigation.StatementNavigationTests.test_escape_steps_back_one_level_and_keeps_the_open_tabs", "tests.test_statement_navigation.StatementNavigationTests.test_known_start_account_fills_second_row_without_overwriting_custom_range", "tests.test_statement_navigation.StatementNavigationTests.test_partial_or_unknown_account_does_not_fill_second_row"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.0}

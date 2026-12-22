@@ -1,0 +1,11 @@
+test_ticked_values_are_sent_as_lists (tests.test_v2_9_62.DesktopOptionsTest.test_ticked_values_are_sent_as_lists) ... ok
+test_branches (tests.test_v2_9_62.SeveralFiltersTest.test_branches) ... ok
+test_departments (tests.test_v2_9_62.SeveralFiltersTest.test_departments) ... ok
+test_filter_text_in_header (tests.test_v2_9_62.SeveralFiltersTest.test_filter_text_in_header) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.797s
+
+OK
+
+@@RESULT@@{"run": 4, "passed": ["tests.test_v2_9_62.DesktopOptionsTest.test_ticked_values_are_sent_as_lists", "tests.test_v2_9_62.SeveralFiltersTest.test_branches", "tests.test_v2_9_62.SeveralFiltersTest.test_departments", "tests.test_v2_9_62.SeveralFiltersTest.test_filter_text_in_header"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.8}

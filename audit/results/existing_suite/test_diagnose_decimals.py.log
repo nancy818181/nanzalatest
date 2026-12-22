@@ -1,0 +1,8 @@
+test_counts_exactly_and_database_is_read_only (tests.test_diagnose_decimals.DiagnoseDecimalsTest.test_counts_exactly_and_database_is_read_only) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.039s
+
+OK
+
+@@RESULT@@{"run": 1, "passed": ["tests.test_diagnose_decimals.DiagnoseDecimalsTest.test_counts_exactly_and_database_is_read_only"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.04}

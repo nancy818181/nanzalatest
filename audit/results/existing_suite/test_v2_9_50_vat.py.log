@@ -1,0 +1,9 @@
+test_matches_the_worksheet (tests.test_v2_9_50_vat.RecoverableRateSheetTest.test_matches_the_worksheet) ... ok
+test_requires_all_currencies (tests.test_v2_9_50_vat.RecoverableRateSheetTest.test_requires_all_currencies) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.001s
+
+OK
+
+@@RESULT@@{"run": 2, "passed": ["tests.test_v2_9_50_vat.RecoverableRateSheetTest.test_matches_the_worksheet", "tests.test_v2_9_50_vat.RecoverableRateSheetTest.test_requires_all_currencies"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 0.0}

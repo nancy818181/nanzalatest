@@ -1,0 +1,14 @@
+test_company_year_routing_and_closed_year_draft_permissions (tests.test_financial_statements.FinancialStatementsApiTest.test_company_year_routing_and_closed_year_draft_permissions) ... ok
+test_comparatives_are_separate_and_latest_first (tests.test_financial_statements.FinancialStatementsTest.test_comparatives_are_separate_and_latest_first) ... ok
+test_exports_include_years_and_disclosures (tests.test_financial_statements.FinancialStatementsTest.test_exports_include_years_and_disclosures) ... ok
+test_missing_disclosures_not_assumed_zero_and_loss_sign (tests.test_financial_statements.FinancialStatementsTest.test_missing_disclosures_not_assumed_zero_and_loss_sign) ... ok
+test_profit_opening_closing_and_balance_equation (tests.test_financial_statements.FinancialStatementsTest.test_profit_opening_closing_and_balance_equation) ... ok
+test_saved_text_mapping_currency_and_cash_reconciliation (tests.test_financial_statements.FinancialStatementsTest.test_saved_text_mapping_currency_and_cash_reconciliation) ... ok
+test_validation_and_lebanese_classification (tests.test_financial_statements.FinancialStatementsTest.test_validation_and_lebanese_classification) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 3.619s
+
+OK
+
+@@RESULT@@{"run": 7, "passed": ["tests.test_financial_statements.FinancialStatementsApiTest.test_company_year_routing_and_closed_year_draft_permissions", "tests.test_financial_statements.FinancialStatementsTest.test_comparatives_are_separate_and_latest_first", "tests.test_financial_statements.FinancialStatementsTest.test_exports_include_years_and_disclosures", "tests.test_financial_statements.FinancialStatementsTest.test_missing_disclosures_not_assumed_zero_and_loss_sign", "tests.test_financial_statements.FinancialStatementsTest.test_profit_opening_closing_and_balance_equation", "tests.test_financial_statements.FinancialStatementsTest.test_saved_text_mapping_currency_and_cash_reconciliation", "tests.test_financial_statements.FinancialStatementsTest.test_validation_and_lebanese_classification"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 3.62}

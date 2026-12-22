@@ -1,0 +1,25 @@
+test_view_pdf_pages (tests.test_v2_9_97.AttachmentViewerTest.test_view_pdf_pages) ... ok
+test_audit_report (tests.test_v2_9_97.AuditTrailTest.test_audit_report) ... ok
+test_chain_refuses_changes_and_detects_outside_edits (tests.test_v2_9_97.AuditTrailTest.test_chain_refuses_changes_and_detects_outside_edits) ... ok
+test_control_sheet_content_matches_excel_and_pdf_exports (tests.test_v2_9_97.AuditTrailTest.test_control_sheet_content_matches_excel_and_pdf_exports) ... ok
+test_control_sheet_distinguishes_flags_from_reconciliation_work (tests.test_v2_9_97.AuditTrailTest.test_control_sheet_distinguishes_flags_from_reconciliation_work) ... ok
+test_profile_logo_and_contents_pages (tests.test_v2_9_97.AuditedStatementsTest.test_profile_logo_and_contents_pages) ... ok
+test_cancel_wrong_purchase (tests.test_v2_9_97.CancelPurchaseTest.test_cancel_wrong_purchase) ... ok
+test_many_small_amounts_add_exactly (tests.test_v2_9_97.ExactMoneyTest.test_many_small_amounts_add_exactly) ... ok
+test_categories_and_supplier (tests.test_v2_9_97.ExpensePdfTest.test_categories_and_supplier) ... ok
+test_expense_form_amounts (tests.test_v2_9_97.ExpensePdfTest.test_expense_form_amounts) ... ok
+test_nine_digit_account_opened (tests.test_v2_9_97.ExpensePdfTest.test_nine_digit_account_opened) ... ok
+test_proforma_with_dollar_after_amounts (tests.test_v2_9_97.PdfReadingTest.test_proforma_with_dollar_after_amounts) ... ok
+test_scanned_rows_and_copies (tests.test_v2_9_97.PdfReadingTest.test_scanned_rows_and_copies) ... ok
+test_table_lines_removed (tests.test_v2_9_97.PdfReadingTest.test_table_lines_removed) ... ok
+test_count_posts_quantities_and_voucher (tests.test_v2_9_97.PhysicalCountTest.test_count_posts_quantities_and_voucher) ... ok
+test_rules_list (tests.test_v2_9_97.TaxReviewTest.test_rules_list) ... ok
+test_own_vat_account_and_closing (tests.test_v2_9_97.VatByPartyTest.test_own_vat_account_and_closing) ... ok
+test_rule_off_keeps_the_general_account_and_test_finds_gaps (tests.test_v2_9_97.VatByPartyTest.test_rule_off_keeps_the_general_account_and_test_finds_gaps) ... ok
+
+----------------------------------------------------------------------
+Ran 18 tests in 17.634s
+
+OK
+
+@@RESULT@@{"run": 18, "passed": ["tests.test_v2_9_97.AttachmentViewerTest.test_view_pdf_pages", "tests.test_v2_9_97.AuditTrailTest.test_audit_report", "tests.test_v2_9_97.AuditTrailTest.test_chain_refuses_changes_and_detects_outside_edits", "tests.test_v2_9_97.AuditTrailTest.test_control_sheet_content_matches_excel_and_pdf_exports", "tests.test_v2_9_97.AuditTrailTest.test_control_sheet_distinguishes_flags_from_reconciliation_work", "tests.test_v2_9_97.AuditedStatementsTest.test_profile_logo_and_contents_pages", "tests.test_v2_9_97.CancelPurchaseTest.test_cancel_wrong_purchase", "tests.test_v2_9_97.ExactMoneyTest.test_many_small_amounts_add_exactly", "tests.test_v2_9_97.ExpensePdfTest.test_categories_and_supplier", "tests.test_v2_9_97.ExpensePdfTest.test_expense_form_amounts", "tests.test_v2_9_97.ExpensePdfTest.test_nine_digit_account_opened", "tests.test_v2_9_97.PdfReadingTest.test_proforma_with_dollar_after_amounts", "tests.test_v2_9_97.PdfReadingTest.test_scanned_rows_and_copies", "tests.test_v2_9_97.PdfReadingTest.test_table_lines_removed", "tests.test_v2_9_97.PhysicalCountTest.test_count_posts_quantities_and_voucher", "tests.test_v2_9_97.TaxReviewTest.test_rules_list", "tests.test_v2_9_97.VatByPartyTest.test_own_vat_account_and_closing", "tests.test_v2_9_97.VatByPartyTest.test_rule_off_keeps_the_general_account_and_test_finds_gaps"], "failures": [], "errors": [], "skipped": [], "expected_failures": [], "unexpected_successes": [], "seconds": 17.63}
