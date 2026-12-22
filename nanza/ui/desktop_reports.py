@@ -176,7 +176,8 @@ class ReportsMixin:
             vouchers=[(n,n) for n in numbers if n in rows and rows[n].get("source_type") in kinds]
             skipped=[n for n in numbers if not (n in rows and rows[n].get("source_type") in kinds)]
             if not vouchers: return messagebox.showwarning("General Journal","None of the selected entries is a Journal Voucher: system entries are changed from their own screen")
-            text=f"Delete {len(vouchers)} entr(ies) with their documents and all their lines?"+(f"\n\n{len(skipped)} other entr(ies) are not vouchers and are kept: {', '.join(skipped[:8])}" if skipped else "")
+            text=f"Delete {len(vouchers)} entr(ies) with their documents and all their lines?"+(
+                f"\n\n{len(skipped)} other entr(ies) are not vouchers and are kept: {', '.join(skipped[:8])}" if skipped else "")
             if not messagebox.askyesno("Delete Journal Vouchers",text+"\nThis is recorded in the audit log."): return
             bulk_action("Delete Journal Vouchers",vouchers,lambda number: delete_entry(self,rows[number]) if admin else delete_voucher(self,rows[number]["entry_id"]))
             self.load_journal(); self.load_invoices(); self.load_dashboard(); self.load_trial(); return
@@ -195,7 +196,8 @@ class ReportsMixin:
             except Exception as exc: return messagebox.showerror("Delete Opening Voucher",str(exc))
             self.load_journal(); self.load_trial(); return messagebox.showinfo("Opening Voucher","Opening voucher deleted")
         if row.get("source_type") in ("invoice","payment") and (self.current_user or {}).get("role")=="admin":
-            if not messagebox.askyesno("General Journal",f"Delete {entry_number} with its {'invoice' if row['source_type']=='invoice' else 'receipt / payment'}?\nA copy stays in the audit log."): return
+            document='invoice' if row['source_type']=='invoice' else 'receipt / payment'
+            if not messagebox.askyesno("General Journal",f"Delete {entry_number} with its {document}?\nA copy stays in the audit log."): return
             try: delete_entry(self,row)
             except Exception as exc: return messagebox.showerror("General Journal",str(exc))
             self.load_journal(); self.load_invoices(); self.load_dashboard(); self.load_trial(); return

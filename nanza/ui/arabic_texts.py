@@ -8,7 +8,8 @@ AR = {
     'Waiting for approval': 'بانتظار الموافقة',
     'Unposted by administrator': 'أعاده المدير إلى مسودة',
     'Select an entry first': 'اختر قيداً أولاً',
-    'Arrows: move between cells  |  Enter or typing: edit  |  F2: find account': 'الأسهم: التنقل بين الخانات  |  Enter أو الكتابة: تعديل  |  F2: بحث عن حساب',
+    'Arrows: move between cells  |  Enter or typing: edit  |  F2: find account':
+        'الأسهم: التنقل بين الخانات  |  Enter أو الكتابة: تعديل  |  F2: بحث عن حساب',
     'Enter the amount of the line first': 'أدخل مبلغ السطر أولاً',
     'Enter valid amounts to check the difference.': 'أدخل مبالغ صحيحة للتحقق من الفرق.',
     'Difference: {difference} {currency} — original total {total}; reconcile the entered amounts before saving.': 'الفرق: {difference} {currency} — الإجمالي الأصلي {total}؛ طابق المبالغ المدخلة قبل الحفظ.',

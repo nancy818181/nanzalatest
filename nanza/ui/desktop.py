@@ -720,7 +720,8 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, ReportsExtrasMix
                 frame._resize_purchase_view = resize_page
             setattr(self,attribute,frame); notebook.add(container,text=name); self.main_tab_pages.append(container)
         account_notebook=ttk.Notebook(self.account_reports_tab); account_notebook.pack(fill="both",expand=True,padx=8,pady=8)
-        for attribute,name in (("trial_tab",tr(lang,"trial_balance")),("statement_tab",tr(lang,"statement_account")),("accounts_tab",tr(lang,"chart_accounts")),("unposted_tab","Unposted Entries")):
+        for attribute,name in (("trial_tab",tr(lang,"trial_balance")),("statement_tab",tr(lang,"statement_account")),
+                               ("accounts_tab",tr(lang,"chart_accounts")),("unposted_tab","Unposted Entries")):
             frame=tk.Frame(account_notebook,bg=LIGHT); setattr(self,attribute,frame); account_notebook.add(frame,text=name)
         import desktop_design
         desktop_design.tab_bar(account_notebook,min_tabs=3)
