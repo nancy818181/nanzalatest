@@ -10,5 +10,7 @@ jobs:
       - uses: actions/setup-python@v6
         with: {python-version: "3.13", cache: pip}
       - run: python -m pip install -q -r requirements.txt
+      - shell: pwsh
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
       - run: python -m unittest -v tests.test_purchase_header_layout tests.test_reports_current_2_9_150 tests.test_light_reader_2_9_150 tests.test_ui_v2_9_18 tests.test_invoice_screens_2_9_150 tests.test_v2_9_82 tests.test_ai_everyday_questions_2_9_150
         env: {PYTHONIOENCODING: utf-8, PYTHONUTF8: "1"}
