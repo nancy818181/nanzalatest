@@ -68,7 +68,7 @@ def _fmt(value):
     try: number = float(str(value or 0).replace(",", ""))
     except ValueError: return str(value)
     if not number: return ""
-    return f"{number:,.0f}" if number == int(number) else f"{number:,.2f}"
+    return f"{number:,.2f}"
 
 
 def payload_for(row, period_end):

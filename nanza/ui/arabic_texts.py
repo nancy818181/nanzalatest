@@ -2,6 +2,8 @@
 
 # English text -> Arabic text. Generated from the screens; edit freely.
 AR = {
+    'Balance Due': 'الرصيد المتبقي',
+    'Check amount': 'راجع المبلغ',
     'It is removed with its journal entries. A copy stays in the audit log.': 'يُحذف مع قيوده، وتبقى نسخة في سجل التدقيق.',
     'Unposted Entries': 'القيود غير المرحّلة',
     'Everything is posted.': 'كل القيود مرحّلة.',

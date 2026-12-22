@@ -580,7 +580,7 @@ class PayrollMixin:
             tk.Entry(line,textvariable=var,width=5).pack(side="left")
         rates=(Decimal(str(rules.get("schooling_public_child") or 0)),Decimal(str(rules.get("schooling_public_cap") or 0)),
                Decimal(str(rules.get("schooling_private_child") or 0)),Decimal(str(rules.get("schooling_private_cap") or 0)))
-        tk.Label(window,text=f"Public: {rates[0]:,.0f} / child (cap {rates[1]:,.0f})  |  Private: {rates[2]:,.0f} / child (cap {rates[3]:,.0f}) LBP",
+        tk.Label(window,text=f"Public: {rates[0]:,.2f} / child (cap {rates[1]:,.2f})  |  Private: {rates[2]:,.2f} / child (cap {rates[3]:,.2f}) LBP",
             bg=LIGHT,fg=NAVY,wraplength=470).pack(anchor="w",padx=12,pady=8)
         tk.Label(window,text="Annual grant, paid once for the school year. Check supporting documents and prior payments. Tax-exempt amount is a separate setting.",
             bg=LIGHT,fg="#8B1E1E",wraplength=470,justify="left").pack(anchor="w",padx=12,pady=5)
@@ -679,13 +679,13 @@ class PayrollMixin:
         rules=result.get("settings_period") or {}
         period=f' | Rules from {safe_display_date(rules["date_from"])}' if rules.get("date_from") else ""
         self.payroll_breakdown.config(text=f'Worked {result.get("worked_days","?")}/{result.get("calendar_days","?")} days | Tax: regular {result.get("regular_tax",0):,.2f} + bonus/13th {result.get("one_off_tax",0):,.2f} + retro {result.get("retro_tax",0):,.2f}   |   Exempt: transport {result.get("exempt_transport",0):,.2f} ({result.get("transport_days","")} days), schooling {result.get("exempt_schooling",0):,.2f}   |   NSSF family allowance paid: {result.get("family_allowance",0):,.2f} {result["currency"]}')
-        tax_detail=(f"Annualized recurring {result.get('annualized_recurring_lbp',0):,.0f} LBP"
-                    f" - family deduction {result.get('family_deduction_lbp',0):,.0f} LBP"
-                    f" = taxable {result.get('annualized_taxable_lbp',0):,.0f} LBP")
+        tax_detail=(f"Annualized recurring {result.get('annualized_recurring_lbp',0):,.2f} LBP"
+                    f" - family deduction {result.get('family_deduction_lbp',0):,.2f} LBP"
+                    f" = taxable {result.get('annualized_taxable_lbp',0):,.2f} LBP")
         self.payroll_breakdown.config(text=self.payroll_breakdown.cget("text")+"  |  "+tax_detail)
         self.payroll_notes.config(text=("Check: "+"  |  ".join(result.get("compliance_notes") or [])) if result.get("compliance_notes") else "Compliant with the rules of this period")
         self.payroll_notes.config(fg="#8B1E1E" if result.get("compliance_notes") else NAVY)
-        self.payroll_result.set(f'Gross: {result["gross_salary"]:,.2f} | Tax: {result["income_tax"]:,.2f} {result["currency"]} ({result["income_tax_lbp"]:,.0f} LBP){retro} | Employee NSSF: {result["employee_nssf"]:,.2f} | Employer NSSF: {result["employer_medical"]+result["employer_family"]+result["employer_end_service"]:,.2f} | Net: {result["net_salary"]:,.2f}{period}')
+        self.payroll_result.set(f'Gross: {result["gross_salary"]:,.2f} | Tax: {result["income_tax"]:,.2f} {result["currency"]} ({result["income_tax_lbp"]:,.2f} LBP){retro} | Employee NSSF: {result["employee_nssf"]:,.2f} | Employer NSSF: {result["employer_medical"]+result["employer_family"]+result["employer_end_service"]:,.2f} | Net: {result["net_salary"]:,.2f}{period}')
         try:  # 2.9.134: the same figures as tiles, and a status line
             cur=result["currency"]; tiles=getattr(self,"payroll_tiles",{})
             employer=result["employer_medical"]+result["employer_family"]+result["employer_end_service"]

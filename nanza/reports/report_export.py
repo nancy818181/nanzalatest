@@ -334,7 +334,7 @@ def export_invoice_pdf(path, invoice, items, logo_path=None, company=None):
         rate_value=float(invoice['lbp_rate']); rate_shown=f"{rate_value:,.0f}" if rate_value>=100 else f"{rate_value:,.4f}"
         trows.append([lab(f"VAT {vat_cur} Rate",tlg),Paragraph(rate_shown,trg)]); grey_rows.append(len(trows)-1)
     if invoice.get("vat_lbp") is not None:
-        amount_shown=f"{float(invoice['vat_lbp']):,.0f}" if vat_cur=="LBP" else money(float(invoice['vat_lbp']))
+        amount_shown=f"{float(invoice['vat_lbp']):,.2f}" if vat_cur=="LBP" else money(float(invoice['vat_lbp']))
         trows.append([lab(f"VAT {rate_text} ({vat_cur})",tlg),Paragraph(f"{amount_shown} {vat_cur}",trg)]); grey_rows.append(len(trows)-1)
     trows.append([lab("Balance Due",tlw,True),Paragraph(f"{money(balance)} {'DB' if balance>=0 else 'CR'}",trw)])
     balance_row=len(trows)-1
@@ -401,10 +401,9 @@ def _formatted(value):
     if isinstance(value, bool): return str(value)
     if isinstance(value, int): return f"{value:,}"
     if isinstance(value, Decimal):
-        return f"{value:,.0f}" if value == value.to_integral_value() else f"{value:,.2f}"
+        return f"{value:,.2f}"
     if isinstance(value, float):
-        number = value
-        return f"{number:,.0f}" if abs(number - round(number)) < 1e-9 else f"{number:,.2f}"
+        return f"{value if abs(value) >= 0.005 else 0.0:,.2f}"  # 2.9.150: always two decimals, never "-0"
     return str(value)
 
 
@@ -676,7 +675,7 @@ def export_sections_excel(path, title, meta, sections):
             for column, value in enumerate(values, 1):
                 c = ws.cell(row, column, _plain(value))
                 if isinstance(c.value, (int, float)) and not isinstance(c.value, bool):
-                    c.number_format = "#,##0.00;-#,##0.00;\"-\"" if isinstance(c.value, float) and abs(c.value - round(c.value)) > 1e-9 else "#,##0;-#,##0;\"-\""
+                    c.number_format = "#,##0.00;-#,##0.00;\"-\"" if isinstance(c.value, float) else "#,##0;-#,##0;\"-\""
                     if column in currency_columns:
                         c.number_format = "#,##0.00"
                     c.alignment = Alignment(horizontal="right")

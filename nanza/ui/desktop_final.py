@@ -34,8 +34,8 @@ def _display(value):
 def _fmt(value):
     if isinstance(value, bool) or value is None: return "" if value is None else str(value)
     if isinstance(value, (int, float)):
-        if abs(value) < 0.005: value = 0  # never "-0"
-        return f"{value:,.0f}" if abs(value - round(value)) < 1e-9 else f"{value:,.2f}"
+        if isinstance(value, float) and abs(value) < 0.005: value = 0.0  # never "-0"
+        return f"{value:,}" if isinstance(value, int) else f"{value:,.2f}"  # amounts always with two decimals; counts are whole
     return str(value)
 
 
@@ -275,7 +275,7 @@ class FinalFeaturesMixin:
         if not result["record_count"]:
             note += "  |  No posted payroll in this period. Post payroll records, or tick 'Include draft payroll' to preview."
         if result.get("report") == "NSSF": note += (f"  |  {result['employee_count']} employee(s) in period, "
-            f"{result['payroll_employee_count']} with payroll  |  Net payable: {result['net_payable_lbp']:,.0f} LBP")
+            f"{result['payroll_employee_count']} with payroll  |  Net payable: {result['net_payable_lbp']:,.2f} LBP")
         if result.get("report") == "SETTLEMENT" and not result.get("complete"):
             note += "  |  Add the filed wage bases and payments for every month to complete the settlement."
         controls = result.get("controls") or {}
@@ -331,7 +331,7 @@ class FinalFeaturesMixin:
         def save():
             try: saved = self.client.record_nssf_payment({**{k: v.get().strip() for k, v in values.items()}, "currency": "LBP", "period_label": result["period_label"]})
             except Exception as exc: return messagebox.showerror("NSSF Payment", str(exc), parent=window)
-            window.destroy(); messagebox.showinfo("NSSF Payment", f'Payment voucher {saved["voucher"]} saved: Dr NSSF payable / Cr cash {saved["amount"]:,.0f} LBP')
+            window.destroy(); messagebox.showinfo("NSSF Payment", f'Payment voucher {saved["voucher"]} saved: Dr NSSF payable / Cr cash {saved["amount"]:,.2f} LBP')
             self.load_journal(); self.load_trial()
         self.action_button(window, "Save Payment", save).grid(row=4, column=0, columnspan=2, pady=10)
 

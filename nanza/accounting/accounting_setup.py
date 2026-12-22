@@ -187,7 +187,7 @@ def year_end_check(db, year, previous_year_db=None):
     usd = sum((r["signed"]["USD"] or ZERO for r in lines), ZERO); lbp = sum((r["signed"]["LBP"] or ZERO for r in lines), ZERO)
     unbalanced = db.unbalanced_entries() if hasattr(db, "unbalanced_entries") else []
     if abs(usd) >= Decimal("0.05") or abs(lbp) >= 5 or unbalanced:
-        add(ERROR, "Trial balance", f"Difference USD {usd:,.2f} / LBP {lbp:,.0f}; {len(unbalanced)} unbalanced entr{'y' if len(unbalanced) == 1 else 'ies'}",
+        add(ERROR, "Trial balance", f"Difference USD {usd:,.2f} / LBP {lbp:,.2f}; {len(unbalanced)} unbalanced entr{'y' if len(unbalanced) == 1 else 'ies'}",
             "General Journal: correct the entries listed in Security / Backup > unbalanced entries")
     else: add(OK, "Trial balance", "Debit = credit in USD and in LBP; every entry is balanced")
     with db.connect() as connection:
@@ -224,7 +224,7 @@ def year_end_check(db, year, previous_year_db=None):
     for r in lines:
         if vat_return.vat_account_role(r["code"]): vat_left[str(r["code"])] = vat_left.get(str(r["code"]), ZERO) + (r["signed"]["LBP"] or ZERO)
     vat_left = {k: v for k, v in vat_left.items() if abs(v) >= 1}
-    add(WARNING if vat_left else OK, "VAT accounts settled", ("Balances left: " + ", ".join(f"{k} {v:,.0f} LBP" for k, v in sorted(vat_left.items()))) if vat_left else "4427 and 442... are settled",
+    add(WARNING if vat_left else OK, "VAT accounts settled", ("Balances left: " + ", ".join(f"{k} {v:,.2f} LBP" for k, v in sorted(vat_left.items()))) if vat_left else "4427 and 442... are settled",
         "Quarterly VAT: post the VAT Settlement Entry of each quarter" if vat_left else "")
     # 6. receipts / payments not allocated
     with db.connect() as connection:

@@ -3,7 +3,7 @@ from __future__ import annotations
 from desktop_common import ask_permanent_delete, bulk_action, search_arrows  # 2.9.78
 from desktop_tax_flag import tax_tick, save_tax_flag, load_tax_flag, place as place_tick  # 2.9.113
 import logging
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from desktop_stage3_common import (  # 2.9.102: the names this module uses (no more 'import *')
     ask_new_item_details, asked_item_details, filedialog, GOLD, LIGHT, messagebox,
@@ -11,7 +11,7 @@ from desktop_stage3_common import (  # 2.9.102: the names this module uses (no m
     read_invoice_pdf, RED, resolve_item, run_with_progress, simpledialog, tk, ttk
 )
 from desktop_common import flow_toolbars, vat_rate, vat_rate_text, vat_currency  # compact responsive invoice fields
-from desktop_common import invoice_discount_editor, main_currency  # 2.9.71
+from desktop_common import account_label, default_account_code, invoice_discount_editor, main_currency  # 2.9.71
 from desktop_stage3_common import _dd, _num
 
 
@@ -333,11 +333,6 @@ class PurchasesMixin:
         totals_box = tk.Frame(totals_parent or page, bg=card_bg, padx=6, pady=2,
                               highlightthickness=1, highlightbackground="#DDE4EC")
         r2 = tk.Frame(header_parent, bg=card_bg)
-        payment_amount = tk.Frame(r2, bg=card_bg)
-        payment_amount.pack(side="left", padx=(0, 8))
-        tk.Label(payment_amount, text="Amount Paid (blank = full)", bg=card_bg, fg=MUTED).pack(side="left")
-        f["paid_amount_entry"] = tk.Entry(payment_amount, textvariable=f["paid_amount"], width=15)
-        f["paid_amount_entry"].pack(side="left", padx=3)
         # Amount overrides are advanced controls; keep the live summary fixed.
         for label, key, width in (("Taxable Amount", "taxable", 12), ("Exempt Amount", "exempt", 11),
                                   ("VAT %", "rate", 5), ("VAT", "vat", 11)):
@@ -353,6 +348,7 @@ class PurchasesMixin:
         for column, (key, label) in enumerate((
             ("gross_summary", "Total"), ("discount_value", "Discount"),
             ("ht_summary", "Total HT"), ("vat_summary", "VAT"), ("total", "TOTAL TTC"),
+            ("paid_amount_entry", "Amount Paid"), ("paid_balance", "Balance Due"),
         )):
             accent = key == "total"
             pair_bg = "#F7EACB" if accent else card_bg
@@ -361,12 +357,19 @@ class PurchasesMixin:
             summary.grid_columnconfigure(column, weight=1, uniform="purchase_totals")
             pair.grid(row=0, column=column, sticky="nsew", padx=2)
             tk.Label(pair, text=label, bg=pair_bg, fg=NAVY if key == "total" else MUTED,font=("Segoe UI",8)).pack(anchor="w")
+            if key == "paid_amount_entry":  # beside the total: filled when the invoice is paid, and can be changed
+                f[key] = tk.Entry(pair, textvariable=f["paid_amount"], width=13, justify="right", font=("Segoe UI", 10, "bold"))
+                f[key].bind("<KeyRelease>", lambda _event: self.purchase_paid_changed(typed=True))
+                f[key].bind("<FocusOut>", lambda _event: self.purchase_paid_changed())
+                f[key].pack(anchor="w"); continue
             f[key] = tk.Label(pair, text="0.00", bg=pair_bg, fg=NAVY,
                               font=("Segoe UI", 13 if key == "total" else 10, "bold"))
             f[key].pack(anchor="w")
         f["discount_summary"] = tk.Label(totals_box, text="", bg=card_bg, fg=RED)
         f["discount_summary"].pack(side="bottom", anchor="w")
         f["discount_summary"].pack_forget()
+        f["paid_by"].trace_add("write", lambda *_args: self.purchase_paid_changed())
+        f["doc"].trace_add("write", lambda *_args: self.purchase_paid_changed())
         # Keep the invoice header focused on supplier, account and payment details.
         # The treatment/dimension controls are placed after the items table below,
         # where they remain part of this same invoice workflow and scroll together.
@@ -720,8 +723,8 @@ class PurchasesMixin:
         except ValueError as exc:
             f["discount_summary"].config(text=str(exc))
             f["discount_summary"].pack(side="bottom", anchor="w")
-            for key in ("discount_value", "ht_summary", "vat_summary", "total"):
-                f[key].config(text="—")
+            for key in ("discount_value", "ht_summary", "vat_summary", "total", "paid_balance"):
+                if key in f: f[key].config(text="—")
             return
         net_taxable, _ = _discounted_bases(taxable, exempt, discount, f.get("legacy_discount"))
         if not f["vat_typed"] and not f.get("pdf_vat_review"): v["vat"].set(f"{_cent(net_taxable * rate / 100):.2f}" if taxable else "")
@@ -734,6 +737,35 @@ class PurchasesMixin:
         f["ht_summary"].config(text=f"{taxable+exempt-discount:,.2f}")
         f["vat_summary"].config(text=f"{vat:,.2f}")
         f["total"].config(text=f"{taxable+exempt-discount+vat:,.2f} {v['currency'].get()}")
+        f["total_value"] = _cent(taxable+exempt-discount+vat)
+        self.purchase_paid_changed()
+
+    def purchase_paid_changed(self, typed=False):
+        """Amount Paid and Balance Due beside the total. Paid by cash, bank, cheque or card: the full total is filled in and
+        follows the total until another amount is typed. On account, or a credit note / return: nothing is paid."""
+        f = self.purchase_form
+        if "paid_balance" not in f or f.get("paid_busy"): return
+        f["paid_busy"] = True
+        try:
+            total = f.get("total_value", Decimal(0)); shown = f["paid_amount"].get().strip()
+            follows = shown.lower() in ("", "full") or shown == f.get("paid_filled")
+            account = f["paid_account"].get().split(" - ", 1)[0].strip(); method = f["paid_by"].get()
+            if method == PAID_BY[0] or f["doc"].get() in ("Return", "Credit Note"):
+                f["paid_amount"].set(""); f["paid_filled"] = None; paid = Decimal(0)
+                if account and account == f.get("paid_account_filled"): f["paid_account"].set("")
+                f["paid_account_filled"] = None; f["paid_amount_entry"].config(state="disabled")
+            else:
+                f["paid_amount_entry"].config(state="normal")
+                if not account or account == f.get("paid_account_filled"):  # the account the payment will be taken from
+                    f["paid_account_filled"] = default_account_code(self, "cash") if method == "Cash" else "512"
+                    f["paid_account"].set(account_label(self, f["paid_account_filled"]))
+                if follows and not typed:
+                    f["paid_filled"] = f"{total:.2f}"; f["paid_amount"].set(f["paid_filled"]); shown = f["paid_filled"]
+                try: paid = total if shown.lower() in ("", "full") else _cent(shown.replace(",", ""))
+                except (InvalidOperation, ValueError): paid = None
+            valid = paid is not None and paid.is_finite() and 0 <= paid <= total
+            f["paid_balance"].config(text=f"{total - paid:,.2f}" if valid else "Check amount", fg=NAVY if valid else RED)
+        finally: f["paid_busy"] = False
 
     def new_purchase(self):
         f = self.purchase_form; v = f["vars"]; f["id"] = None; f["pdf"] = None; f["pdf_pending_invoice_id"] = None
@@ -746,7 +778,7 @@ class PurchasesMixin:
         f["legacy_discount"] = False
         f["select_discount"]("percent"); f["discount_mode"]="percent"; f["discount_percent"].set("0"); f["discount_amount"].set("0")
         if "doc" in f: f["doc"].set("Invoice")
-        if "paid_by" in f: f["paid_by"].set(PAID_BY[0]); f["paid_account"].set(""); f["paid_amount"].set("")
+        if "paid_by" in f: f["paid_amount"].set(""); f["paid_account"].set(""); f["paid_by"].set(PAID_BY[0])
         f["pdf_label"].config(text="No PDF", fg=MUTED); f["selected_id"] = None
         if "status_label" in f: f["status_label"].config(text="DRAFT")
         f["items_sheet"].clear(); f["find"].set("")
@@ -987,7 +1019,7 @@ class PurchasesMixin:
         paid_by = f["paid_by"].get() if "paid_by" in f else PAID_BY[0]
         if doc in ("Invoice", "Debit Note") and paid_by != PAID_BY[0]:
             raw_paid=f["paid_amount"].get().strip()
-            paid_amount="full" if raw_paid.lower() in ("", "full") else _cent(raw_paid)
+            paid_amount="full" if raw_paid.lower() in ("", "full") or raw_paid == f.get("paid_filled") else _cent(raw_paid.replace(",", ""))
             if paid_amount != "full" and (not paid_amount.is_finite() or paid_amount < 0 or paid_amount > net_taxable + net_exempt + vat):
                 raise ValueError("Amount paid must be between zero and the invoice total")
             invoice.update(payment_method=paid_by, amount_paid=str(paid_amount),
@@ -1267,8 +1299,10 @@ class PurchasesMixin:
                 "Mixed (partial deduction)")); f["reverse"].set(row.get("vat_treatment") == "reverse_charge")
         if "paid_by" in f:
             paid = float(row.get("amount_paid") or 0); method = row.get("payment_method") or ""
-            f["paid_by"].set(method if paid and method in PAID_BY else PAID_BY[0]); f["paid_account"].set(row.get("payment_account") or "")
-            f["paid_amount"].set(str(row.get("amount_paid") or "0"))
+            f["paid_filled"] = f["paid_account_filled"] = None; f["paid_amount"].set(f"{paid:.2f}" if paid else "")
+            f["paid_account"].set(row.get("payment_account") or "")
+            f["paid_by"].set(method if paid and method in PAID_BY else PAID_BY[0])
+            if paid and _cent(row.get("amount_paid")) == _cent(row.get("total")): f["paid_filled"] = f"{paid:.2f}"  # paid in full: follows the total
         if "doc" in f: f["doc"].set("Return" if row.get("doc_subtype") == "credit_note" and row.get("is_return") else
                                     {"credit_note": "Credit Note", "debit_note": "Debit Note"}.get(row.get("doc_subtype") or "", "Invoice"))
         f["pdf_label"].config(text=f"Editing {row['invoice_number']} ({row.get('attachment_count') or 0} document(s) attached)", fg=NAVY); self.purchase_amounts_changed("none")

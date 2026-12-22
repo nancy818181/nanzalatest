@@ -86,7 +86,7 @@ def post_eos_provision(db, as_of, user_id):
     if not result["entry"]: raise ValueError("The provision booked already equals the provision needed")
     lines = [{"account_code": code, "line_currency": "LBP", "side": "D" if debit else "C", "amount": str(debit or credit)} for code, debit, credit in result["entry"]]
     voucher = db.save_journal_voucher({"entry_date": display_date(result["date"]), "currency": "LBP", "voucher_type": "06",
-                                       "description": f"END OF SERVICE PROVISION - {display_date(result['date'])}: needed {result['total_lbp']:,.0f} LBP, booked before {result['booked_lbp']:,.0f}"},
+                                       "description": f"END OF SERVICE PROVISION - {display_date(result['date'])}: needed {result['total_lbp']:,.2f} LBP, booked before {result['booked_lbp']:,.2f}"},
                                                lines, user_id)
     return {**result, "voucher": voucher["voucher"]["entry_number"]}
 

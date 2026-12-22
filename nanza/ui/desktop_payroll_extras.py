@@ -96,8 +96,8 @@ class PayrollExtrasMixin:
         except Exception as exc: return messagebox.showerror("End of Service", str(exc))
         change = float(result["change_lbp"])
         if not change: return messagebox.showinfo("End of Service", "The provision booked already equals the provision needed.")
-        if not messagebox.askyesno("End of Service", f"Provision needed {float(result['total_lbp']):,.0f} LBP, booked {float(result['booked_lbp']):,.0f} LBP.\n"
-                                   f"Post {'an increase' if change > 0 else 'a decrease'} of {abs(change):,.0f} LBP at {self.px_date.get()}?"): return
+        if not messagebox.askyesno("End of Service", f"Provision needed {float(result['total_lbp']):,.2f} LBP, booked {float(result['booked_lbp']):,.2f} LBP.\n"
+                                   f"Post {'an increase' if change > 0 else 'a decrease'} of {abs(change):,.2f} LBP at {self.px_date.get()}?"): return
         try: posted = self.client.post_eos_provision(self.px_date.get())
         except Exception as exc: return messagebox.showerror("End of Service", str(exc))
         messagebox.showinfo("End of Service", f'Voucher {posted["voucher"]} posted.'); self.show_eos_provision(); self.load_journal(); self.load_trial()

@@ -598,7 +598,7 @@ class BrainsScreensMixin(BalanceReportsMixin):
     def recalculate_voucher_line(self, row):
         amount = _num(row.get("amount")); rate_lbp = _num(row.get("rate_lbp")) or 1; rate_usd = _num(row.get("rate_usd")) or 1
         row["amount_lbp"] = amount * rate_lbp; row["amount_usd"] = amount / rate_usd if row.get("line_currency") == "LBP" else amount * rate_usd
-        row["_display"] = {"amount": _fmt(amount, 3) if row.get("amount") not in ("", None) else "", "amount_lbp": _fmt(row["amount_lbp"], 2), "amount_usd": _fmt(row["amount_usd"], 3),
+        row["_display"] = {"amount": _fmt(amount, 2) if row.get("amount") not in ("", None) else "", "amount_lbp": _fmt(row["amount_lbp"], 2), "amount_usd": _fmt(row["amount_usd"], 2),
                            "rate_lbp": f"{rate_lbp:,.4f}", "rate_usd": f"{rate_usd:,.4f}"}
         return row
 
@@ -665,7 +665,7 @@ class BrainsScreensMixin(BalanceReportsMixin):
         try: amount = Decimal(str(row.get("amount") or 0).replace(",", "")); value = Decimal(typed)
         except InvalidOperation: amount = value = Decimal(0)
         if amount <= 0: messagebox.showwarning("Journal Voucher", "Enter the amount of the line first"); return False
-        value = value.quantize(Decimal("0.01") if key == "amount_lbp" else Decimal("0.001"), rounding=ROUND_HALF_UP) if value.is_finite() else Decimal(0)
+        value = value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP) if value.is_finite() else Decimal(0)
         if value <= 0: messagebox.showwarning("Journal Voucher", "Enter a positive number"); return False
         rate = amount / value if row.get("line_currency") == "LBP" else value / amount
         row[rate_key] = format(rate, "f")
@@ -720,8 +720,8 @@ class BrainsScreensMixin(BalanceReportsMixin):
         if not row or not row.get("account"): self.manual_line_info.config(text=""); return
         name = row.get("account_name") or (self.account_by_code(row.get("account")) or {}).get("name_en", "")
         self.manual_line_info.config(text=(
-            f"{row.get('account') or ''}  {name}      {_fmt(row.get('amount'), 3)} {row.get('line_currency')}      "
-            f"{_fmt(row.get('amount_lbp'), 2)} LBP      {_fmt(row.get('amount_usd'), 3)} USD"))
+            f"{row.get('account') or ''}  {name}      {_fmt(row.get('amount'), 2)} {row.get('line_currency')}      "
+            f"{_fmt(row.get('amount_lbp'), 2)} LBP      {_fmt(row.get('amount_usd'), 2)} USD"))
 
     def add_manual_item(self, edit=True):
         row=self.new_voucher_line()
@@ -1191,11 +1191,11 @@ class BrainsScreensMixin(BalanceReportsMixin):
         if not lines: return messagebox.showwarning("Journal Voucher", "No lines to export")
         headers = ["#", "Account", "Account Name", "Currency", "D/C", "Amount", "Amount LBP", "Amount USD", "Due Date", "Reference", "Rate LBP", "Rate USD"]
         rows = [[r["line"], r["account"], (self.account_by_code(r["account"]) or {}).get("name_en", ""), r["line_currency"], r["side"], _num(r["amount"]), round(r["amount_lbp"], 2),
-                 round(r["amount_usd"], 3), r.get("due_date", ""), r.get("reference", ""), _num(r["rate_lbp"]), _num(r["rate_usd"])] for r in lines]
+                 round(r["amount_usd"], 2), r.get("due_date", ""), r.get("reference", ""), _num(r["rate_lbp"]), _num(r["rate_usd"])] for r in lines]
         debit_lbp = sum(r["amount_lbp"] for r in lines if r["side"] == "D"); credit_lbp = sum(r["amount_lbp"] for r in lines if r["side"] == "C")
         debit_usd = sum(r["amount_usd"] for r in lines if r["side"] == "D"); credit_usd = sum(r["amount_usd"] for r in lines if r["side"] == "C")
-        totals = [["", "", "Debit", "", "", "", round(debit_lbp, 2), round(debit_usd, 3), "", "", "", ""], ["", "", "Credit", "", "", "", round(credit_lbp, 2), round(credit_usd, 3), "", "", "", ""],
-                  ["", "", "Balance", "", "", "", round(debit_lbp - credit_lbp, 2), round(debit_usd - credit_usd, 3), "", "", "", ""]]
+        totals = [["", "", "Debit", "", "", "", round(debit_lbp, 2), round(debit_usd, 2), "", "", "", ""], ["", "", "Credit", "", "", "", round(credit_lbp, 2), round(credit_usd, 2), "", "", "", ""],
+                  ["", "", "Balance", "", "", "", round(debit_lbp - credit_lbp, 2), round(debit_usd - credit_usd, 2), "", "", "", ""]]
         details = self.manual_details.get("1.0", "end").strip()
         title = f"Journal Voucher {self.manual_no.get()}"
         meta = [f"Type: {self.manual_type.get()}   Date: {self.manual_date.get()}   Voucher currency: {self.manual_currency.get()}", f"Details: {details}"]
