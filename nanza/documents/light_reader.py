@@ -20,6 +20,7 @@ log = logging.getLogger("saber.ocr")
 _LOCK = threading.Lock()
 _SESSIONS = {}
 MODELS = ("text_lines.onnx", "text_words.onnx", "numbers.onnx", "numbers_arabic.onnx")
+SURE = .97  # the least sure digit of a figure that only one reader sees this way
 NUMBER_CHARACTERS = "0123456789.,/-"
 NUMBER_LINE = re.compile(r"^[\s\d.,/\\:$€£|Il OoSB\-]*$")
 
@@ -158,20 +159,49 @@ def plain_amount(text):
     return "".join(parts[:-1]) + ("." + parts[-1] if len(parts[-1]) <= 2 else parts[-1])
 
 
+def pieces(crop):
+    """[(from, to)]: a label and the figure written after it are two pieces, not one line: they are cut at the wide blank."""
+    import cv2
+    import numpy as np
+    height, width = crop.shape[:2]
+    if width < height * 3: return [(0, width)]
+    ink = number_ink(cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY), 6000, height)[:, :width]
+    used = np.where((ink[int(height * .1):int(height * .9)] > .5).sum(0) > 0)[0]
+    if not len(used): return [(0, width)]
+    found = []; start = before = int(used[0])
+    for column in used[1:]:
+        if column - before > height * 1.1: found.append((max(0, start - 6), min(width, before + 7))); start = int(column)
+        before = int(column)
+    return [*found, (max(0, start - 6), min(width, before + 7))]
+
+
+def _real_date(text):
+    match = re.fullmatch(r"(\d{1,2})[/.\-](\d{1,2})[/.\-](20\d\d)", text)
+    if not match: return False
+    from datetime import date
+    try: return bool(date(int(match[3]), int(match[2]), int(match[1])))
+    except ValueError: return False
+
+
 def read_lines(image):
     """Every written line of a BGR picture with its three readings."""
     import cv2
     found = []
     for corners in find_lines(image):
-        crop = cut(image, corners)
-        if crop is None: continue
-        if crop.shape[0] > crop.shape[1] * 1.8: crop = cv2.rotate(crop, cv2.ROTATE_90_COUNTERCLOCKWISE)
-        text, score = read_words(crop); number = digits_of(text)
-        line = {"text": text, "score": score, "number": bool(number and NUMBER_LINE.match(text) and len(text) <= 14),
-                "box": [float(corners[:, 0].min()), float(corners[:, 1].min()), float(corners[:, 0].max()), float(corners[:, 1].max())]}
-        if line["number"] or (score < .8 and crop.shape[1] < crop.shape[0] * 9):
-            line["latin"] = read_number(crop); line["arabic"] = read_number(crop, "numbers_arabic.onnx")
-        found.append(line)
+        whole = cut(image, corners)
+        if whole is None: continue
+        if whole.shape[0] > whole.shape[1] * 1.8: whole = cv2.rotate(whole, cv2.ROTATE_90_COUNTERCLOCKWISE)
+        parts = pieces(whole); x1, x2 = float(corners[:, 0].min()), float(corners[:, 0].max()); y1, y2 = float(corners[:, 1].min()), float(corners[:, 1].max())
+        for start, stop in parts:
+            crop = whole[:, start:stop] if len(parts) > 1 else whole
+            if crop.shape[1] < 4: continue
+            text, score = read_words(crop); number = digits_of(text)
+            line = {"text": text, "score": score, "number": bool(number and NUMBER_LINE.match(text) and len(text) <= 14),
+                    "box": [x1 + (x2 - x1) * start / whole.shape[1], y1, x1 + (x2 - x1) * stop / whole.shape[1], y2]}
+            line["figure"] = line["number"] or (len(text) <= 14 and (len(number) >= 2 or len(number) * 2 >= max(1, len(text))) and len(number) * 5 >= len(text) * 2)
+            if line["number"] or line["figure"] or (score < .85 and crop.shape[1] < crop.shape[0] * 9):
+                line["latin"] = read_number(crop); line["arabic"] = read_number(crop, "numbers_arabic.onnx")
+            found.append(line)
     return found
 
 
@@ -196,9 +226,12 @@ def read_picture(image):
             if digits_of(other) and least > .6:
                 found.append({"text": plain_amount(other), "score": max(.5, least), "doubtful": least < .95, "box": line["box"], "arabic": True}); continue
             if line["number"]: continue  # digits of the other alphabet seen in Arabic ones
-        elif line["number"]:
-            other, least = line["latin"]; doubtful = digits_of(other) != digits_of(text)
-            if doubtful and least > .97 and line["score"] < .8: text = other  # shown to the user, still marked doubtful
+        elif "latin" in line:
+            other, least = line["latin"]; same = digits_of(other) == digits_of(text)
+            if line["figure"] and digits_of(other):  # the numbers model knows handwriting better; the words model confirms it
+                text, doubtful = other, not same and (least < SURE or (line["number"] and line["score"] > SURE)); line["score"] = max(line["score"], .6)
+                if doubtful and least > .6 and _real_date(text): doubtful = False  # a wrong digit rarely leaves a true date
+            elif digits_of(other) and least >= SURE and not (len(text) > 3 and line["score"] > .6): text = other; line["score"] = max(line["score"], .6)
         if text: found.append({"text": text, "score": line["score"], "doubtful": doubtful, "box": line["box"]})
     return _with_printed_arabic(image, found) if arabic_page else found
 

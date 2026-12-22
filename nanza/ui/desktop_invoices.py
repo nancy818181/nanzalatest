@@ -113,7 +113,8 @@ class InvoicesMixin(SalesInvoiceMixin):
         tk.Button(invoice_actions,text=tr(l,"refresh"),command=self.load_invoices,bg=NAVY,fg="white",border=0,padx=20,pady=7).pack(side="left",padx=4)
         # 2.9.107: Select All / Clear Selection (Ctrl+A does the same in the table)
         def select_all_invoices():
-            rows=list(self.invoice_tree.get_children())
+            from desktop_common import finish_fill
+            finish_fill(self.invoice_tree); rows=list(self.invoice_tree.get_children())
             if rows: self.invoice_tree.selection_set(rows); self.invoice_tree.focus_set()
         self.action_button(invoice_actions,"Select All",select_all_invoices).pack(side="left",padx=4)
         self.action_button(invoice_actions,"Clear Selection",lambda:self.invoice_tree.selection_remove(*self.invoice_tree.selection())).pack(side="left",padx=4)
@@ -198,16 +199,19 @@ class InvoicesMixin(SalesInvoiceMixin):
         def money(value):  # 2.9.94: 1,637.25 like the other amounts (was 1637.25 / 1475.0)
             try: return f"{float(value or 0):,.2f}"
             except (TypeError, ValueError): return value
+        from desktop_common import fill_tree  # 2.9.150: the first lines at once, a long list follows
+        lines=[]
         for r in rows:
             lbp,usd=self.exchange_equivalents(float(r["total"] or 0),r["currency"],rates)
             entry_label=self.invoice_entry_label(r)
-            self.invoice_tree.insert("","end",iid=str(r["id"]),values=(r["invoice_number"],
+            lines.append((("","end"),dict(iid=str(r["id"]),values=(r["invoice_number"],
                     "DELETED" if r.get("status")=="deleted" else str(r.get("status") or "").title(),r["invoice_date"],r["party_name"],
                     r.get("branch_name") or "Head Office",entry_label,r["currency"],money(r.get("deductible_subtotal",r["subtotal"])),
                     money(r.get("non_deductible_subtotal",0)),money(r["total"]),r.get("payment_method") or "",money(r.get("settled_amount",r.get("amount_paid"))),
                     "" if lbp is None else f"{lbp:,.2f}","" if usd is None else f"{usd:,.2f}",money(r["debit"]),money(r["credit"]),
                     ("Yes" if r.get("vat_recoverable",1) else "NO") if r.get("kind")=="purchase" and float(r.get("vat") or 0) else ""),
-                    tags=("deleted",) if r.get("status")=="deleted" else ())
+                    tags=("deleted",) if r.get("status")=="deleted" else ())))
+        fill_tree(self.invoice_tree,lines)
         self.invoice_tree.tag_configure("deleted",foreground="#8B1E1E")
 
     @staticmethod

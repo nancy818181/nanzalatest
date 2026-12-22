@@ -408,6 +408,8 @@ class BalanceReportsMixin:
                     # Uploaded data (imported / manual rows): the invoice edit window.
                     self._opening_step = "opening Uploaded Data"
                     self.go_to_main_tab(self.invoices_tab); self.load_invoices()
+                    from desktop_common import finish_fill
+                    finish_fill(self.invoice_tree)
                     if self.invoice_tree.exists(str(source_id)):
                         self.invoice_tree.selection_set(str(source_id)); self.invoice_tree.see(str(source_id)); self.edit_selected_invoice(); return True
             if source == "journal_voucher" or (source in (None, "", "manual") and entry_id):

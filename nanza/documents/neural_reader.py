@@ -339,7 +339,11 @@ def enhance(path, local, reader=None):
         selected["ocr_line_confidence"]=reading.get("scores",[])
     warnings=selected.setdefault("review_warnings",[])
     if reader is not None:
-        for key in reader.doubtful_fields(selected,reading.get("doubtful") or []):
+        doubtful=reader.doubtful_fields(selected,reading.get("doubtful") or [])
+        amounts=[selected.get(key) for key in ("subtotal","vat","total")]
+        # Three figures read one by one that add up confirm each other; no digit is changed to make them add up.
+        if all(value for value in amounts) and abs(amounts[0]+amounts[1]-amounts[2])<.011: doubtful=[key for key in doubtful if key not in ("subtotal","vat","total")]
+        for key in doubtful:
             warnings.append(f"Unclear {key.replace('_',' ')}: it was read as {selected[key]}, but not with certainty. Type it from the image")
             selected[key]=None if key in ("subtotal","vat","total") else ""
         selected["acquisition_cost"]=selected.get("subtotal")
@@ -349,6 +353,6 @@ def enhance(path, local, reader=None):
         if local.get(key) not in (None,""):values.add(str(local[key]))
         if len(values)>1:
             warnings.append(f"OCR readers disagree on {label}: check the original")
-            if key == "invoice_number": selected[key]=""
+            if key == "invoice_number" and reader is None: selected[key]=""
     _warn_on_invoice_total_mismatch(selected)
     return _require_ocr_review(selected)

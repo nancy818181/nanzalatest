@@ -616,15 +616,25 @@ def fill_tree(tree, rows, first=500, step=2000):
             except tk.TclError: pass
         tree.__dict__["_stripe_after"] = "filling"
     insert(0, first)
-    def more(start):
+    def more(start, everything=False):
         try:
             if tree.__dict__.get("_fill_token") is not token or not tree.winfo_exists(): return
-            insert(start, start + step)
+            stop = len(rows) if everything else start + step
+            tree.__dict__["_fill_rest"] = (lambda: more(stop, True)) if stop < len(rows) else None
+            insert(start, stop)
+            if everything: tree.__dict__["_fill_token"] = None; done(); return
             if start + step < len(rows): tree.after(1, lambda: more(start + step))
             else: done()
         except tk.TclError: return  # the table was closed
+    tree.__dict__["_fill_rest"] = (lambda: more(first, True)) if len(rows) > first else None
     if len(rows) > first: tree.after(1, lambda: more(first))
     return tree
+
+
+def finish_fill(tree):
+    """2.9.150: put the lines that are still to come now (before all are selected or one of them is looked for)."""
+    rest = tree.__dict__.pop("_fill_rest", None)
+    if rest: rest()
 
 
 def flow_toolbars(*frames):
