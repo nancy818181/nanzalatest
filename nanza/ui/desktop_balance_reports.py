@@ -279,10 +279,10 @@ class BalanceReportsMixin:
                 state = self.__dict__.get(name)
                 if not state or not state["notebook"].winfo_exists(): continue
                 report = state["notebook"].select() not in ("", str(state["options_page"]))
-                state["notebook"].configure(height=300 if report else 0)
+                state["notebook"].configure(height=300 if report else 0, width=600 if report else 0)
                 if outer.select() == str(page): showing = report
             showing = showing or outer.select() == str(self.__dict__.get("unposted_tab"))
-            outer.configure(height=370 if showing else 0)
+            outer.configure(height=370 if showing else 0, width=640 if showing else 0)
             page = self.account_reports_tab  # its scrolled page only measures itself again when told to
             page.after_idle(lambda: page.event_generate("<Configure>") if page.winfo_exists() else None)
             if not outer.__dict__.get("_saber_report_height"):

@@ -211,6 +211,8 @@ class WindowTest(unittest.TestCase):
                     self.assertLess(font.measure(value) + 8, viewer.column(f"c{index}", "width"), (value, index))
                     self.assertEqual(str(viewer.column(f"c{index}", "anchor")), "e")
             bottom = viewer.winfo_rooty() + viewer.winfo_height()
+            page = self.app.account_reports_tab
+            self.assertLessEqual(page.winfo_width(), page.master.winfo_width())  # the page itself does not scroll sideways
             self.assertLess(bottom, self.app.winfo_rooty() + self.app.winfo_height())  # its scrollbar stays in the window
 
     def test_unposted_list_opens_and_posts_a_draft(self):
