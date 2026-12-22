@@ -761,7 +761,7 @@ def account_name_box(app, parent, variable, accounts, width=22):
         state["busy"] = True
         try:
             text = str(value or "").strip()
-            if text.isdigit() and name_of(text) != text: text = f"{text} - {name_of(text)}"
+            if names.get(text): text = f"{text} - {names[text]}"
             variable.set(text); shown.set(name_of(text)); state["previous"] = text
         finally: state["busy"] = False
 
@@ -790,7 +790,8 @@ def account_name_box(app, parent, variable, accounts, width=22):
         if event is not None and event.keysym == "Return" and select(event) == "break": return "break"
         close()
         text = shown.get().strip()
-        if text == name_of(state["previous"]) or not text: put(state["previous"] if text else "")
+        known = state["previous"].split(" - ", 1)[0].strip().isdigit()  # else a name was filled in: find its account
+        if not text or (known and text == name_of(state["previous"])): put(state["previous"] if text else "")
         elif text in captions: put(captions[text])
         elif text.split(" - ", 1)[0].strip() in names: put(text.split(" - ", 1)[0].strip())
         else:

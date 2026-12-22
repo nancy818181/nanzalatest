@@ -70,8 +70,9 @@ class UploadedInvoiceEditorTest(unittest.TestCase):
                 yield child
                 yield from descendants(child)
         labels = [w for w in descendants(window) if isinstance(w, tk.Label)]
-        for code in ('626200091', '401100091'):
-            shown = next(w for w in labels if str(w.cget('text')) == code + ' - ' + long_name)
+        written = [w for w in labels if str(w.cget('text')) == long_name]  # 2.9.150: the name only, without the number
+        self.assertEqual(len(written), 2)
+        for shown in written:
             self.assertTrue(shown.winfo_ismapped())
             self.assertGreater(int(shown.cget('wraplength')), 80)
         state['save'](); app.update()

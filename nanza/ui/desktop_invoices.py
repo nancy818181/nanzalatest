@@ -322,13 +322,17 @@ class InvoicesMixin(SalesInvoiceMixin):
         def account_cell(parent,variable):
             frame=tk.Frame(parent,bg=LIGHT)
             frame.grid_columnconfigure(0,weight=1)
-            box=self.account_search_box(frame,variable,32,replace_on_focus=True)
+            box=self.account_search_box(frame,variable,32,name_only=True)
             box.grid(row=0,column=0,sticky="ew")
             tk.Button(frame,text="Find",command=lambda v=variable:self.open_account_lookup(v,include_groups=True),bg=NAVY,fg="white",border=0,padx=6,pady=2).grid(row=0,column=1,padx=(3,0))
             from desktop_common import account_label
             full_name=tk.Label(frame,bg=LIGHT,fg=NAVY,anchor="w",justify="left",wraplength=450)
             full_name.grid(row=1,column=0,columnspan=2,sticky="ew",pady=(2,0))
-            def show_name(*_args):full_name.config(text=account_label(self,variable.get()))
+            def show_name(*_args):  # a name too long for the field is written in full below it
+                name=account_label(self,variable.get()).partition(" - ")[2]
+                full_name.config(text=name if len(name)>32 else "")
+                if len(name)>32: full_name.grid()
+                else: full_name.grid_remove()
             variable.trace_add("write",show_name)
             frame.bind("<Configure>",lambda e:full_name.config(wraplength=max(80,e.width-8)))
             show_name()
@@ -504,8 +508,8 @@ class InvoicesMixin(SalesInvoiceMixin):
         labels=dict(self.INVOICE_ACCOUNT_FIELDS); field=tk.StringVar(value=labels["expense_account"]); account=tk.StringVar()
         tk.Label(window,text="Account to change",bg=LIGHT).grid(row=1,column=0,sticky="w",padx=14,pady=5)
         ttk.Combobox(window,textvariable=field,values=list(labels.values()),state="readonly",width=36).grid(row=1,column=1,sticky="w",padx=14,pady=5)
-        tk.Label(window,text="New account (number or F2)",bg=LIGHT).grid(row=2,column=0,sticky="w",padx=14,pady=5)
-        self.account_search_box(window,account,38).grid(row=2,column=1,sticky="w",padx=14,pady=5)
+        tk.Label(window,text="New account (name or F2)",bg=LIGHT).grid(row=2,column=0,sticky="w",padx=14,pady=5)
+        self.account_search_box(window,account,38,name_only=True).grid(row=2,column=1,sticky="w",padx=14,pady=5)
         tk.Label(window,text="Only that account changes, on the invoice and its journal lines; amounts and the other lines stay as they are.",
                  bg=LIGHT,fg="#5f6b76",wraplength=520,justify="left").grid(row=3,column=0,columnspan=2,sticky="w",padx=14,pady=(4,8))
         def apply():
@@ -776,9 +780,9 @@ class InvoicesMixin(SalesInvoiceMixin):
             if key=="kind": widget=ttk.Combobox(form,textvariable=variables[key],values=["assets","expenses","purchases","sales"],state="readonly",width=24)
             elif key=="currency": widget=ttk.Combobox(form,textvariable=variables[key],values=self.currency_codes,state="readonly",width=24)
             elif key=="payment_method": widget=ttk.Combobox(form,textvariable=variables[key],values=["On Account (Not Cash)","Cash","Bank Transfer","Cheque","Card","Other"],state="readonly",width=24)
-            elif key=="cash_account": widget=self.account_search_box(form,variables[key],24)
+            elif key=="cash_account": widget=self.account_search_box(form,variables[key],24,name_only=True)
             elif key=="branch": widget=self.branch_selector(form,variables[key],24,False)
-            elif key in ("supplier_account","vat_account","expense_account","expense_no_vat_account"): widget=self.account_search_box(form,variables[key],24)
+            elif key in ("supplier_account","vat_account","expense_account","expense_no_vat_account"): widget=self.account_search_box(form,variables[key],24,name_only=True)
             elif key in ("invoice_date","due_date"): widget=self.date_entry(form,variables[key],27)
             else: widget=tk.Entry(form,textvariable=variables[key],width=27)
             widget.grid(row=rr,column=cc+1,padx=(5,14),pady=7)

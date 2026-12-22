@@ -556,7 +556,8 @@ class PurchasesMixin:
     def purchase_item_total(self, row):
         qty = _decimal(row.get("quantity")); cost = _decimal(row.get("unit_cost")); percent = _decimal(row.get("discount_percent"))
         row["total"] = _cent(qty * cost * (1 - percent / 100))
-        row["_display"] = {"quantity": f"{qty:g}", "unit_cost": f"{cost:,.2f}" if cost == _cent(cost) else f"{cost:,.4f}", "discount_percent": f"{percent:g}" if percent else "", "total": f'{row["total"]:,.2f}',
+        price = f"{cost:,.2f}" if cost == _cent(cost) else f"{cost:,.4f}"
+        row["_display"] = {"quantity": f"{qty:g}", "unit_cost": price, "discount_percent": f"{percent:g}" if percent else "", "total": f'{row["total"]:,.2f}',
                            "vat_flag": row.get("vat_flag") or "Yes"}
 
     def purchase_item_changed(self, iid, key, text):
@@ -775,7 +776,7 @@ class PurchasesMixin:
         f["vat_summary"].config(text=f"{vat:,.2f}")
         f["total"].config(text=f"{taxable+exempt-discount+vat:,.2f} {v['currency'].get()}")
         f["total_value"] = _cent(taxable+exempt-discount+vat)
-        self.purchase_paid_changed()
+        PurchasesMixin.purchase_paid_changed(self)
 
     def purchase_paid_changed(self, typed=False):
         """Amount Paid and Balance Due beside the total. Paid by cash, bank, cheque or card: the full total is filled in and

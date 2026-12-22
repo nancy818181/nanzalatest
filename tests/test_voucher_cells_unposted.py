@@ -182,7 +182,7 @@ class WindowTest(unittest.TestCase):
                 self.assertIsNotNone(self.app.editing_voucher_id, self.messages)
                 for line in self.api.journal_voucher(self.app.editing_voucher_id)["lines"]:
                     if lbp: self.assertEqual(line["amount_lbp"], 111222333.45)
-                    if usd: self.assertEqual(line["amount_usd"], 1300.125)
+                    if usd: self.assertEqual(line["amount_usd"], 1300.13)  # money is kept to the cent
                     self.assertEqual(line["amount"], float(amount))
 
     def test_saving_warns_when_the_equivalents_do_not_balance(self):

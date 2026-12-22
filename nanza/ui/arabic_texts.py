@@ -1946,8 +1946,8 @@ AR = {
         'الرقم الجديد',
     'New Warehouse Transfer':
         'تحويل جديد بين المستودعات',
-    'New account (number or F2)':
-        'حساب جديد (الرقم أو F2)',
+    'New account (name or F2)':
+        'حساب جديد (الاسم أو F2)',
     'New account name':
         'اسم الحساب الجديد',
     'New category':

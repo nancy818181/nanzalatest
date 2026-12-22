@@ -209,12 +209,12 @@ class PayrollSheetTest(_Base):
         start, end = S.month_bounds("03-2026"); self.assertEqual((start, end), ("2026-03-01", "2026-03-31"))
         rows = S.sheet_rows(self.db.list_employees(), [], start, end)
         self.assertEqual([r["name"] for r in rows], ["Emp A"])  # left before the month: not listed
-        self.assertEqual((rows[0]["cost_of_living"], rows[0]["representation_exempt"], rows[0]["status"]), ("1,000,000", "500,000", "new"))
+        self.assertEqual((rows[0]["cost_of_living"], rows[0]["representation_exempt"], rows[0]["status"]), ("1,000,000.00", "500,000.00", "new"))
         payload = S.payload_for(rows[0], end)
-        self.assertEqual(payload["allowances"], {"cost_of_living": "1000000", "representation_exempt": "500000"})
+        self.assertEqual(payload["allowances"], {"cost_of_living": "1000000.00", "representation_exempt": "500000.00"})
         saved = self.db.save_payroll(payload, 1)
         again = S.sheet_rows(self.db.list_employees(), self.db.list_payroll(), start, end)
-        self.assertEqual((again[0]["status"], again[0]["cost_of_living"], again[0]["payroll_id"]), ("draft", "1,000,000", saved["id"]))
+        self.assertEqual((again[0]["status"], again[0]["cost_of_living"], again[0]["payroll_id"]), ("draft", "1,000,000.00", saved["id"]))
         with self.assertRaises(ValueError): S.month_bounds("13-2026")
         self.assertIsNotNone(left)
 
