@@ -920,7 +920,7 @@ def read_invoice_pdf(path, cancel=None):
                                                              and _page_count(Path(path)) == 1)
     if picture and neural_reader.ready():
         result = neural_reader.enhance(path, result)
-    elif picture and light_reader.ready() and _photo_reading_score(result.get("text") or "") < COMPLETE_READING:
+    elif picture and Path(path).is_file() and light_reader.ready() and _photo_reading_score(result.get("text") or "") < COMPLETE_READING:
         result = neural_reader.enhance(path, result, light_reader)  # 2.9.150: the built-in reader, when the first one missed something
     return result
 
@@ -1394,7 +1394,7 @@ def read_invoice_pdf_pages(path, progress=None, cancel=None):
     reader = PdfReader(str(path))
     page_texts = [_better_text(path, _page_text(page), _page_text(page, True)) for page in reader.pages]  # 2.9.85: plain or layout
     import light_reader, neural_reader, vision_reader
-    if (len(page_texts)==1 and _page_needs_ocr(path,page_texts[0]) and (light_reader.ready() or neural_reader.ready() or vision_reader.ready())
+    if (len(page_texts)==1 and _page_needs_ocr(path,page_texts[0]) and (neural_reader.ready() or vision_reader.ready())
             and not (cancel is not None and cancel.is_set())):
         result=read_invoice_pdf(path, cancel=cancel)
         result.update(pages=[1],support_pages=[],page_range="Page 1")
@@ -1461,4 +1461,9 @@ def read_invoice_pdf_pages(path, progress=None, cancel=None):
         if cancel is not None and cancel.is_set() and needs_ocr:
             parsed["notes"] += "; reading stopped before the end: enter the amounts"
         results.append(parsed)
+    if (len(page_texts) == 1 and len(results) == 1 and results[0].get("ocr_used") and path.is_file() and light_reader.ready()
+            and _photo_reading_score(results[0].get("text") or "") < COMPLETE_READING and not (cancel is not None and cancel.is_set())):
+        better = neural_reader.enhance(path, results[0], light_reader)  # 2.9.150: a scanned page, perhaps written by hand
+        for key in ("pages", "support_pages", "page_range"): better[key] = results[0][key]
+        results = [better]
     return results

@@ -6,6 +6,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
+try: import numpy  # noqa: F401 - loaded before a test replaces sys.modules (it cannot be loaded twice)
+except ImportError: numpy = None
+
 from desktop_stage3 import Stage3Mixin
 from desktop_v22 import V22Mixin
 from chart_extra import EXPENSE_VAT, PURCHASE_VAT, SALES_VAT
