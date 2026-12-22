@@ -302,12 +302,13 @@ def _install(progress=None, cancel=None):
     return "Advanced Local OCR is ready. Photos are read on this computer; review before Save."
 
 
-def enhance(path, local):
-    """Choose a whole reading; never assemble a total from conflicting OCR amounts."""
+def enhance(path, local, reader=None):
+    """Choose a whole reading; never assemble a total from conflicting OCR amounts.
+    `reader`: another reader with the same readings (light_reader, 2.9.150); None = the advanced reader."""
     import re
     from pdf_import import _parse_invoice_text, _photo_reading_score, _require_ocr_review, _warn_on_invoice_total_mismatch
-    try: readings=read(path)
-    except NeuralReaderError as exc:
+    try: readings=reader.read(path) if reader is not None else read(path)
+    except (NeuralReaderError,getattr(reader,"LightReaderError",NeuralReaderError)) as exc:
         local.setdefault("review_warnings",[]).append(str(exc))
         return _require_ocr_review(local)
     candidates=[]
@@ -334,9 +335,14 @@ def enhance(path, local):
     else:
         selected=result
         selected["ocr_used"]=True
-        selected["reader"]="paddle-local"
+        selected["reader"]="light-local" if reader is not None else "paddle-local"
         selected["ocr_line_confidence"]=reading.get("scores",[])
     warnings=selected.setdefault("review_warnings",[])
+    if reader is not None:
+        for key in reader.doubtful_fields(selected,reading.get("doubtful") or []):
+            warnings.append(f"Unclear {key.replace('_',' ')}: it was read as {selected[key]}, but not with certainty. Type it from the image")
+            selected[key]=None if key in ("subtotal","vat","total") else ""
+        selected["acquisition_cost"]=selected.get("subtotal")
     for key,label in (("invoice_number","invoice number"),("invoice_date","invoice date"),("currency","currency"),
                       ("subtotal","subtotal"),("vat","VAT"),("total","total")):
         values={str(c[0][key]) for c in candidates if c[0].get(key) not in (None,"")}

@@ -114,6 +114,23 @@ class FinalFeaturesMixin:
         if not fit_width:
             scroll.grid_remove()
         horizontal.grid_remove()
+        # 2.9.150: Tk does not tell the page when its content becomes narrower or shorter (its size is set here), so a sideways
+        # bar and the cut right edge stayed after a table had fitted itself. The wanted size is looked at while the page shows.
+        seen = {"size": None}
+        def follow():
+            try:
+                if not canvas.winfo_exists() or not canvas.winfo_ismapped(): seen["timer"] = None; return
+                size = (inner.winfo_reqwidth(), inner.winfo_reqheight(), canvas.winfo_width(), canvas.winfo_height())
+                if size != seen["size"]: seen["size"] = size; resize()
+                seen["timer"] = canvas.after(400, follow)
+            except tk.TclError: seen["timer"] = None  # the page was closed
+        def shown(_event=None):
+            if not seen.get("timer"): seen["timer"] = canvas.after(60, follow)
+        def closed(event):
+            if event.widget is canvas and seen.get("timer"):
+                try: canvas.after_cancel(seen["timer"])
+                except tk.TclError: pass
+        canvas.bind("<Map>", shown, add="+"); canvas.bind("<Destroy>", closed, add="+")
         # The program-wide wheel handler scrolls this page. (It used to bind and then UNBIND the wheel
         # for the whole program when the mouse left the page, which stopped scrolling everywhere.)
         canvas._saber_scroll_page = True
@@ -257,6 +274,9 @@ class FinalFeaturesMixin:
                 seen("total" if index in totals else "row", values)
             tree.insert("", "end", values=[""])
         tree._report_longest = longest
+        import arabic_ui
+        if arabic_ui.active():  # the first column is on the right: show it once the columns have their widths
+            tree.after(350, lambda: tree.xview_moveto(1.0) if tree.winfo_exists() else None)
 
     def payroll_report_parameters(self):
         report = self.pr_report.get().split(" ", 1)[0].upper()
@@ -825,19 +845,20 @@ class FinalFeaturesMixin:
         tk.Checkbutton(form, text="VAT access", variable=self.user_vat, bg=LIGHT).grid(row=1, column=4, sticky="w")
         tk.Checkbutton(form, text="Can delete / cancel", variable=self.user_delete, bg=LIGHT).grid(row=1, column=5, sticky="w")
         tk.Checkbutton(form, text="Can approve", variable=self.user_approve, bg=LIGHT).grid(row=1, column=6, sticky="w")  # 2.9.93
-        buttons = tk.Frame(form, bg=LIGHT); buttons.grid(row=1, column=7, columnspan=4, sticky="w")
+        buttons = tk.Frame(form, bg=LIGHT); buttons.grid(row=2, column=3, columnspan=6, sticky="w")
         self.action_button(buttons, "Save User", self.add_user).pack(side="left", padx=3)
         self.action_button(buttons, "Renew 1 Year", self.renew_selected_user).pack(side="left", padx=3)
         self.action_button(buttons, "New / Clear", self.clear_user_form).pack(side="left", padx=3)
         self.user_companies = []  # 2.9.121: [] = every company
         self.user_companies_label = tk.Label(form, text="Companies: all", bg=LIGHT, fg=MUTED)
-        self.user_companies_label.grid(row=2, column=1, columnspan=4, sticky="w", padx=4)
+        self.user_companies_label.grid(row=2, column=1, columnspan=2, sticky="w", padx=4)
         self.action_button(form, "Companies...", self.choose_user_companies).grid(row=2, column=0, sticky="w", padx=4)
         tk.Label(users, text="Roles: Admin = everything; Accountant = enter and post; Viewer = read only. New non-admin users are valid for 1 year; "
                  "leave 'Valid until' empty for no expiry. Payroll and VAT access can be removed per user. 'Can delete / cancel' allows deleting or cancelling posted documents (new users: off).",
                          bg=LIGHT, fg=MUTED, wraplength=1050, justify="left").pack(fill="x", padx=12)
         self.users_tree = self.table(users, [("id", "ID", 50), ("username", "Username", 160), ("role", "Role", 95), ("language", "Language", 70), ("status", "Status", 80),
             ("expires", "Valid Until", 95), ("days", "Days Left", 75), ("payroll", "Payroll", 65), ("vat", "VAT", 55), ("delete", "Delete", 60), ("approve", "Approve", 65)])
+        self.users_tree.column("vat", anchor="w")  # Yes / No, not an amount
         self.users_tree.tag_configure("expired", foreground=RED); self.users_tree.tag_configure("soon", foreground=AMBER)
         self.users_tree.bind("<Double-1>", lambda _event: self.edit_selected_user())
         if (self.current_user or {}).get("role") == "admin":  # 2.9.103: the licence of this installation

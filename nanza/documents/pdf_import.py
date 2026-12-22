@@ -306,6 +306,9 @@ def _read_photo(pytesseract, image, language):
     return max(candidates,key=_photo_reading_score) if candidates else ""
 
 
+COMPLETE_READING = 13  # number, date, currency and three amounts that add up
+
+
 def _photo_reading_score(text):
     parsed=_parse_invoice_text(Path("photo.pdf"),text)
     score=_ocr_invoice_score(Path("photo.pdf"),text)-4*len(parsed.get("inferred") or [])
@@ -912,11 +915,13 @@ def read_invoice_pdf(path, cancel=None):
     if failure:
         result.setdefault("review_warnings", []).append("Handwriting reader unavailable: " + failure)
         return _require_ocr_review(result)
-    import neural_reader
-    if neural_reader.ready() and (Path(path).suffix.lower() in IMAGE_SUFFIXES
-                                 or ((result.get("ocr_used") or not (result.get("text") or "").strip())
-                                     and _page_count(Path(path)) == 1)):
+    import light_reader, neural_reader
+    picture = Path(path).suffix.lower() in IMAGE_SUFFIXES or ((result.get("ocr_used") or not (result.get("text") or "").strip())
+                                                             and _page_count(Path(path)) == 1)
+    if picture and neural_reader.ready():
         result = neural_reader.enhance(path, result)
+    elif picture and light_reader.ready() and _photo_reading_score(result.get("text") or "") < COMPLETE_READING:
+        result = neural_reader.enhance(path, result, light_reader)  # 2.9.150: the built-in reader, when the first one missed something
     return result
 
 
@@ -1388,8 +1393,8 @@ def read_invoice_pdf_pages(path, progress=None, cancel=None):
         return [result]
     reader = PdfReader(str(path))
     page_texts = [_better_text(path, _page_text(page), _page_text(page, True)) for page in reader.pages]  # 2.9.85: plain or layout
-    import neural_reader, vision_reader
-    if (len(page_texts)==1 and _page_needs_ocr(path,page_texts[0]) and (neural_reader.ready() or vision_reader.ready())
+    import light_reader, neural_reader, vision_reader
+    if (len(page_texts)==1 and _page_needs_ocr(path,page_texts[0]) and (light_reader.ready() or neural_reader.ready() or vision_reader.ready())
             and not (cancel is not None and cancel.is_set())):
         result=read_invoice_pdf(path, cancel=cancel)
         result.update(pages=[1],support_pages=[],page_range="Page 1")

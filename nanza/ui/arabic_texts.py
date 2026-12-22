@@ -3925,3 +3925,46 @@ PATTERNS += (
     (r"Expenses not deductible for income tax - (\d{4})", "أعباء غير مقبولة ضريبياً - {1}"),
     (r"Income not subject to income tax - (\d{4})", "إيرادات غير خاضعة لضريبة الدخل - {1}"),
 )
+
+# 2.9.150: report groups, dashboard, AI Accountant and the photo reader.
+AR.update({
+    "Statements": "القوائم المالية", "Cash": "النقد", "Budget & projection": "الموازنة والتوقعات", "Analysis": "التحليل",
+    "Saved layouts": "الإعدادات المحفوظة", "Overdue": "متأخر", "Income, expenses and profit by month": "الإيرادات والمصاريف والربح حسب الشهر",
+    "Income": "الإيرادات", "Profit": "الربح", "Sales this month": "مبيعات هذا الشهر", "Expenses this month": "مصاريف هذا الشهر",
+    "Cash and banks": "الصندوق والمصارف", "Overdue customers": "زبائن متأخرون", "Overdue suppliers": "موردون مستحقون",
+    "Top customers": "أكبر الزبائن", "VAT this quarter": "الضريبة هذا الفصل", "Stock value": "قيمة المخزون",
+    "Why did profit change?": "لماذا تغيّر الربح؟", "Duplicate invoices": "فواتير مكررة",
+    "Entries (double-click opens the entry)": "القيود (نقرتان لفتح القيد)", "Journal Entry": "القيد", "Vendor": "المورد",
+    "Largest expenses": "أكبر المصاريف", "Meaning": "المعنى", "they owe us": "لنا عليهم", "we owe them": "لهم علينا", "settled": "مسدد",
+    "Due date": "تاريخ الاستحقاق", "Days late": "أيام التأخير", "Open amount": "المبلغ المتبقي", "Share": "النسبة",
+    "Average cost": "متوسط الكلفة", "On sales": "على المبيعات", "On purchases": "على المشتريات", "On expenses": "على المصاريف",
+    "All in USD": "المجموع بالدولار", "This month": "هذا الشهر", "Last month": "الشهر الماضي", "Change": "التغيّر",
+    "Copy WhatsApp Summary": "نسخ ملخص واتساب", "Expenses by account": "المصاريف حسب الحساب", "Ageing by name": "أعمار الذمم حسب الاسم",
+    "Possible duplicate invoices": "فواتير قد تكون مكررة", "Days between": "الفرق بالأيام", "Second invoice": "الفاتورة الثانية",
+    "Second date": "التاريخ الثاني", "Income and expense accounts": "حسابات الإيرادات والمصاريف", "Ageing": "أعمار الذمم",
+    "No expenses are posted for this question.": "لا توجد مصاريف مرحّلة لهذا السؤال.",
+    "No income or expenses are posted in this period.": "لا توجد إيرادات أو مصاريف مرحّلة في هذه الفترة.",
+    "No possible duplicate invoices found.": "لا توجد فواتير مكررة.",
+    "No entries were found on this account.": "لا توجد قيود على هذا الحساب.",
+    "You do not have permission to view VAT.": "ليس لديك إذن لعرض الضريبة.",
+    "You do not have permission to view payroll accounts.": "ليس لديك إذن لعرض حسابات الرواتب.",
+    "Choose one reporting period per question.": "اختر فترة واحدة لكل سؤال.",
+})
+PATTERNS += (
+    (r"Receivables by age \((\w+)\)", "الذمم المدينة حسب العمر ({1})"),
+    (r"Income, expenses and profit by month \((\w+)\)", "الإيرادات والمصاريف والربح حسب الشهر ({1})"),
+    (r"Net profit (\w{3} [\d,.]+)", "صافي الربح {1}"), (r"Net loss (\w{3} [\d,.]+)", "صافي الخسارة {1}"),
+    (r"Sales before VAT: (.+) \((\d+) document\(s\)\)", "المبيعات قبل الضريبة: {1} ({2} مستند)"),
+    (r"Purchases before VAT: (.+) \((\d+) document\(s\)\)", "المشتريات قبل الضريبة: {1} ({2} مستند)"),
+    (r"Expenses: (.+) \((\d+) line\(s\)\)", "المصاريف: {1} ({2} سطر)"),
+    (r"Cash and banks: (.+)", "الصندوق والمصارف: {1}"),
+    (r"Overdue from customers: (.+) \((\d+) invoice\(s\)\)", "متأخر على الزبائن: {1} ({2} فاتورة)"),
+    (r"Overdue to suppliers: (.+) \((\d+) invoice\(s\)\)", "مستحق للموردين: {1} ({2} فاتورة)"),
+    (r"VAT on sales less recoverable VAT: (.+)", "الضريبة على المبيعات ناقص القابلة للاسترداد: {1}"),
+    (r"Stock at cost: (.+) \((\d+) item\(s\) in stock\)", "المخزون بالكلفة: {1} ({2} صنف)"),
+    (r"Largest customer: (.+)", "أكبر زبون: {1}"), (r"Largest supplier: (.+)", "أكبر مورد: {1}"),
+)
+AR.update({"Charts in": "الرسوم بعملة", "From date": "من تاريخ", "To date": "إلى تاريخ", "Account from": "من حساب", "Account to": "إلى حساب", "More filters": "عوامل تصفية أخرى",
+           "Not due": "غير مستحق"})
+PATTERNS += ((r"Top 5 clients \(TTC, (\w+)\)", "أكبر 5 زبائن (مع الضريبة، {1})"), (r"Cash and bank balances \((\w+)\)", "أرصدة الصندوق والمصارف ({1})"),
+             (r"(Income|Expenses|Profit|Outstanding) (-?[\d,.]+[KMB]?)", "{1} {2}"))

@@ -22,6 +22,12 @@ def _dd(value):
     return f"{text[8:10]}-{text[5:7]}-{text[:4]}" if len(text) >= 10 and text[4] == "-" else text
 
 
+def _shown(text):
+    """The text of a chart in the language of the program (a canvas is not translated by itself)."""
+    import arabic_ui
+    return arabic_ui.translate(text) if arabic_ui.active() else text
+
+
 class V22Mixin:
     # ------------------------------------------------------------ sales documents
     def sales_doc_type_changed(self):
@@ -508,7 +514,7 @@ class V22Mixin:
                         [("Income", "#1F6E8C", [m[1] for m in data["months"]]), ("Expenses", GOLD, [m[2] for m in data["months"]])],
                         line=("Profit", "#2E7D5B", [m[1] - m[2] for m in data["months"]]))
         self._bar_chart(self.dash_canvases["receivables"], f"Receivables by age ({basis})", [r[0].replace(" days", "d") for r in data["receivables"]],
-                        [("Open", "#8B1E1E", [r[1] for r in data["receivables"]])])
+                        [("Outstanding", "#8B1E1E", [r[1] for r in data["receivables"]])])
         self._hbar_chart(self.dash_canvases["top_clients"], f"Top 5 clients (TTC, {basis})", data["top_clients"], "#1F6E8C")
         self._hbar_chart(self.dash_canvases["cash"], f"Cash and bank balances ({basis})",
                          [[(data.get("cash_names") or {}).get(code) or code, value] for code, value in data["cash"]], "#2E7D5B")
@@ -520,14 +526,14 @@ class V22Mixin:
     def _bar_chart(self, canvas, title, labels, series, line=None):
         """Bars per label; `line` (name, colour, values) is drawn over them. Amounts below zero go under the zero line."""
         canvas.delete("all"); width = max(canvas.winfo_width(), 300); height = max(canvas.winfo_height(), 160)
-        canvas.create_text(12, 9, anchor="nw", text=title, fill=NAVY, font=("Segoe UI", 10, "bold"))
+        canvas.create_text(12, 9, anchor="nw", text=_shown(title), fill=NAVY, font=("Segoe UI", 10, "bold"))
         shown = [*series, *([line] if line else [])]
         values = [v for _n, _c, vals in shown for v in vals]
         if not any(values): canvas.create_text(width / 2, height / 2, text="No data yet", fill="#8a96a3"); return
         x = 12  # the legend has its own line under the title: it was cut at the edge on narrow windows
         for name, color, vals in shown:
             canvas.create_rectangle(x, 32, x + 9, 41, fill=color, outline="")
-            text = canvas.create_text(x + 13, 36, anchor="w", text=f"{name} {self._short(sum(vals))}", font=("Segoe UI", 8), fill=NAVY)
+            text = canvas.create_text(x + 13, 36, anchor="w", text=_shown(f"{name} {self._short(sum(vals))}"), font=("Segoe UI", 8), fill=NAVY)
             x = canvas.bbox(text)[2] + 14
         top = max(0.0, max(values)); low = min(0.0, min(values)); span = (top - low) or 1.0
         left, upper, lower = 48, 54, height - 22
@@ -541,7 +547,7 @@ class V22Mixin:
             x0 = left + i * slot + (slot - bar * len(series)) / 2
             for j, (_name, color, vals) in enumerate(series):
                 if vals[i]: canvas.create_rectangle(x0 + j * bar, place(max(0, vals[i])), x0 + (j + 1) * bar - 1, place(min(0, vals[i])), fill=color, outline="")
-            canvas.create_text(left + i * slot + slot / 2, height - 10, text=label, fill="#5f6b76", font=("Segoe UI", 7))
+            canvas.create_text(left + i * slot + slot / 2, height - 10, text=_shown(label), fill="#5f6b76", font=("Segoe UI", 7))
         if line:
             active = [i for i in range(len(labels)) if any(vals[i] for _n, _c, vals in series)]
             points = [(left + i * slot + slot / 2, place(line[2][i])) for i in active]
@@ -550,7 +556,7 @@ class V22Mixin:
 
     def _hbar_chart(self, canvas, title, rows, color):
         canvas.delete("all"); width = max(canvas.winfo_width(), 300); height = max(canvas.winfo_height(), 160)
-        canvas.create_text(12, 9, anchor="nw", text=title, fill=NAVY, font=("Segoe UI", 10, "bold"))
+        canvas.create_text(12, 9, anchor="nw", text=_shown(title), fill=NAVY, font=("Segoe UI", 10, "bold"))
         if not rows: canvas.create_text(width / 2, height / 2, text="No data yet", fill="#8a96a3"); return
         top = max([1.0] + [abs(v) for _l, v in rows]); line_h = min(28, (height - 40) / len(rows)); label_w = min(190, width * .36)
         for i, (label, value) in enumerate(rows):

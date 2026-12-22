@@ -57,13 +57,8 @@ class ReportsMixin:
         tk.Button(finder,text="Find",command=self.load_journal,bg=GOLD,fg=NAVY,border=0,padx=12,pady=5).pack(side="left",padx=2)
         tk.Button(finder,text="Clear",command=lambda:(self.journal_find.set(""),self.journal_find_details.set(""),self.load_journal()),bg=NAVY,fg="white",
                 border=0,padx=10,pady=5).pack(side="left",padx=2)
-        for text,mode in (("Print Preview","preview"),("PDF","pdf"),("Print","print")):
-            tk.Button(finder,text=text,command=lambda m=mode:self.journal_document(m),bg=NAVY,fg="white",border=0,padx=10,pady=5).pack(side="right",padx=2)
         actions=tk.Frame(self.journal_tab,bg=LIGHT); actions.pack(anchor="w",padx=10,pady=(6,4))
-        self.action_button(actions,"Refresh",self.load_journal).pack(side="left",padx=4)
-        self.action_button(actions,"Export Excel",lambda:self.journal_report("xlsx")).pack(side="left",padx=4)
-        self.action_button(actions,"Export PDF",lambda:self.journal_report("pdf")).pack(side="left",padx=4)
-        self.action_button(actions,"Print",lambda:self.journal_report("print")).pack(side="left",padx=4)
+        # 2.9.150: one set of print / export buttons (there were two for the same lines); Find and Apply load the lines again
         self.journal_check_button = self.action_button(actions, "Check Balance", self.check_unbalanced_entries)
         self.journal_check_button.pack(side="left", padx=4)
         self.journal_open_button = tk.Button(actions, text="Edit Selected Entry", command=self.edit_journal_selection,
@@ -72,6 +67,9 @@ class ReportsMixin:
         self.journal_delete_button = tk.Button(actions, text="Delete Selected", command=self.delete_selected_journal_voucher,
                                                bg="#6B1010", fg="white", border=0, padx=14, pady=7)
         self.journal_delete_button.pack(side="left", padx=4)
+        self.action_button(actions,"Export Excel",lambda:self.journal_report("xlsx")).pack(side="left",padx=(14,2))
+        for text,mode in (("PDF","pdf"),("Print","print"),("Print Preview","preview")):
+            self.action_button(actions,text,lambda m=mode:self.journal_document(m)).pack(side="left",padx=2)
         self.journal_totals=tk.Label(actions,text="Debit: 0.00   Credit: 0.00",bg=LIGHT,font=("Segoe UI",10,"bold"))
         self.journal_totals.pack(side="left",padx=15)
         self.journal_tree=self.table(self.journal_tab,[
@@ -999,18 +997,23 @@ class ReportsMixin:
             if start_year < 2000 or start_year > datetime.now().year: raise ValueError("Choose a year from 2000 through the current year")
             currency=None if self.view_currency.get()=="All Currencies" else self.view_currency.get()
             end=datetime.now().strftime("%Y-%m-%d"); start=f"{start_year}-01-01"
+            first_year=False
             try: monthly=self.client.cash_flow_monthly(start,end,currency,convert=bool(currency))
-            except RuntimeError:  # a company in its first year has no books before it: start with the year that is open
-                if start_year>=int(self.current_fiscal_year): raise
-                start_year=int(self.current_fiscal_year); start=f"{start_year}-01-01"; self.cash_quarter_start_year.set(str(start_year))
+            except RuntimeError:  # no books for a year of the range (first year of a company, an older year open): the open year alone
+                first_year=True; start_year=int(self.current_fiscal_year); start=f"{start_year}-01-01"; self.cash_quarter_start_year.set(str(start_year))
+                end=min(end,f"{start_year}-12-31")
                 monthly=self.client.cash_flow_monthly(start,end,currency,convert=bool(currency))
-            try: opening_rows=self.client.fiscal_year_balance_sheet(start_year-1,f"{start_year-1}-12-31",currency,convert=bool(currency))
+            try:
+                if first_year: opening_rows=self.client.balance_sheet(end,currency,convert=bool(currency))
+                else: opening_rows=self.client.fiscal_year_balance_sheet(start_year-1,f"{start_year-1}-12-31",currency,convert=bool(currency))
             except Exception: opening_rows=self.client.balance_sheet(f"{start_year-1}-12-31",currency,convert=bool(currency))
             opening={}
             for row in opening_rows:
                 code=str(row.get("code") or "")
                 if code.startswith(("51","53")):
                     key=row.get("currency") or currency or "USD"; opening[key]=opening.get(key,0.0)+float(row.get("balance") or 0)
+            if first_year:  # the opening voucher is not a movement: opening = the balance of today less every movement
+                for row in monthly: opening[row["currency"]]=opening.get(row["currency"],0.0)-float(row["inflow"] or 0)+float(row["outflow"] or 0)
             rows=get_quarterly_cashflow(monthly,opening,threshold,start,end)
         except Exception as exc: return messagebox.showerror("Quarterly Cash Flow",str(exc))
         self.cash_quarterly_rows=rows; self.cash_quarter_tree.delete(*self.cash_quarter_tree.get_children())

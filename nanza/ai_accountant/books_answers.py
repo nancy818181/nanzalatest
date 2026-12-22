@@ -144,7 +144,8 @@ def top_parties(database, entities, day, kind, intent):
         ranked = sorted(((name, *values) for (currency, name), values in totals.items() if currency == code), key=lambda r: -r[2])
         whole = sum((r[2] for r in ranked), ZERO)
         if ranked: first.append(f"{ranked[0][0]} ({code} {money(ranked[0][2])})")
-        rows += [[place, name, code, count, amount, f"{amount / whole * 100:.1f}%" if whole else ""] for place, (name, count, amount) in enumerate(ranked[:10], 1)]
+        rows += [[place, name, code, count, amount, f"{amount / whole * 100:.1f}%" if whole else ""]
+                 for place, (name, count, amount) in enumerate(ranked[:10], 1)]
     headline = f"Largest {word[:-1]}: {'; '.join(first)}" if first else f"No {'sales' if kind == 'sale' else 'purchases'} in this period."
     return _answer(intent, headline, [{"heading": f"Top {word} {period} (VAT included)", "headers": ["No.", "Name", "Currency", "Documents", "Total", "Share"], "rows": rows, "total_rows": []}],
                    "Dashboard", [period])
@@ -187,20 +188,23 @@ def stock_value(database, day):
     notes = [f"{len(low)} item(s) at or under the reorder level: " + ", ".join(str(item.get("name") or item["sku"]) for item in low[:5])] if low else []
     return _answer("stock_value", f"Stock at cost: {currency} {money(total)} ({len(items)} item(s) in stock)",
                    [{"heading": f"Stock at {shown(day.isoformat())}", "headers": ["Item", "Name", "Quantity", "Average cost", "Value"],
-                     "rows": [[item["sku"], item.get("name") or "", number(item["quantity"]), number(item["average_cost"]), number(item["stock_value"])] for item in items[:MAX_ROWS]],
+                     "rows": [[item["sku"], item.get("name") or "", *(number(item[key]) for key in ("quantity", "average_cost", "stock_value"))]
+                              for item in items[:MAX_ROWS]],
                      "total_rows": [["TOTAL", "", "", "", total]]}], "Inventory", [f"at {shown(day.isoformat())}"], notes, {currency: float(total)})
 
 
 def overdue(database, day, question):
     text = _normalize(question)
-    supplier = any(contains_word(text, word) for word in ("supplier", "suppliers", "vendor", "vendors", "bills", "we owe", "fournisseur", "fournisseurs", "mwarred", "mwardin", "مورد", "موردين"))
+    supplier = any(contains_word(text, word) for word in ("supplier", "suppliers", "vendor", "vendors", "bills", "we owe",
+                                                             "fournisseur", "fournisseurs", "mwarred", "mwardin", "مورد", "موردين"))
     rows = [row for row in database.aging_report(day.isoformat(), "purchase" if supplier else "sale") if number(row["outstanding"]) > 0 and row["days_overdue"] > 0]
     rows.sort(key=lambda row: -row["days_overdue"]); totals = {}
     for row in rows: totals[row["currency"]] = totals.get(row["currency"], ZERO) + number(row["outstanding"])
     who = "suppliers" if supplier else "customers"
     return _answer("overdue", f"Overdue from {who}: {by_currency(totals)} ({len(rows)} invoice(s))" if not supplier else f"Overdue to {who}: {by_currency(totals)} ({len(rows)} invoice(s))",
                    [{"heading": f"Overdue invoices at {shown(day.isoformat())}", "headers": ["Name", "Invoice", "Due date", "Days late", "Currency", "Open amount"],
-                     "rows": [[row["party_name"] or "", row.get("invoice_number") or "", shown(row.get("due_date") or row.get("invoice_date")), row["days_overdue"], row["currency"], number(row["outstanding"])] for row in rows[:MAX_ROWS]],
+                     "rows": [[row["party_name"] or "", row.get("invoice_number") or "", shown(row.get("due_date") or row.get("invoice_date")),
+                               row["days_overdue"], row["currency"], number(row["outstanding"])] for row in rows[:MAX_ROWS]],
                      "total_rows": [["TOTAL", "", "", "", code, totals[code]] for code in sorted(totals)]}], "Ageing", [f"at {shown(day.isoformat())}"], (),
                    {code: float(value) for code, value in totals.items()})
 
@@ -241,13 +245,15 @@ def account_balance(database, question, day):
         for row in database.trial_balance(to_date=day.isoformat(), account_code=code, include_subaccounts=party is None):
             balance = number(row["closing_balance"])
             if party is None and not balance: continue
-            rows.append([row["code"], row["name_en"], row["currency"], abs(balance), "settled" if not balance else ("they owe us" if balance > 0 else "we owe them") if party else ("debit" if balance > 0 else "credit")])
+            meaning = "settled" if not balance else ("they owe us", "we owe them")[balance < 0] if party else ("debit", "credit")[balance < 0]
+            rows.append([row["code"], row["name_en"], row["currency"], abs(balance), meaning])
             totals[row["currency"]] = totals.get(row["currency"], ZERO) + balance; names.append(row["name_en"])
         if party and not any(row[0] == code for row in rows): rows.append([code, party["name"], party.get("currency") or "", ZERO, "no entries"]); names.append(party["name"])
     if not rows: return _refused("account_balance", "No entries were found on this account.")
     if len(rows) == 1: headline = f"{rows[0][1]}: {rows[0][2]} {money(rows[0][3])} ({rows[0][4]})"
     else: headline = f"{len(set(names))} account(s): " + "; ".join(f"{code} {money(abs(value))} {'debit' if value >= 0 else 'credit'}" for code, value in sorted(totals.items()))
-    return _answer("account_balance", headline, [{"heading": f"Balance at {shown(day.isoformat())}", "headers": ["Account", "Account Name", "Currency", "Balance", "Meaning"], "rows": rows, "total_rows": []}],
+    return _answer("account_balance", headline, [{"heading": f"Balance at {shown(day.isoformat())}",
+                    "headers": ["Account", "Account Name", "Currency", "Balance", "Meaning"], "rows": rows, "total_rows": []}],
                    "Accounts & Statements", [f"at {shown(day.isoformat())}"], (), {code: float(value) for code, value in totals.items()})
 
 

@@ -2,16 +2,10 @@
 from __future__ import annotations
 
 
-def variants(image):
-    """Perspective-correct a large paper region, flatten shadows and suppress long table rules.
-
-    The original image remains an OCR candidate: paper detection can be ambiguous.
-    """
+def straighten(rgb):
+    """The paper alone, seen from above, when its four corners are clear in the photo; else the photo as it is."""
     import cv2
     import numpy as np
-    from PIL import Image
-
-    rgb=np.asarray(image.convert("RGB"))
     scale=min(1.0,800/max(rgb.shape[:2]))
     small=cv2.resize(rgb,None,fx=scale,fy=scale,interpolation=cv2.INTER_AREA)
     hsv=cv2.cvtColor(small,cv2.COLOR_RGB2HSV)
@@ -33,6 +27,19 @@ def variants(image):
                 if min(width,height)>=150:
                     target=np.array([[0,0],[width-1,0],[width-1,height-1],[0,height-1]],dtype="float32")
                     prepared=cv2.warpPerspective(rgb,cv2.getPerspectiveTransform(ordered,target),(width,height))
+    return prepared
+
+
+def variants(image):
+    """Perspective-correct a large paper region, flatten shadows and suppress long table rules.
+
+    The original image remains an OCR candidate: paper detection can be ambiguous.
+    """
+    import cv2
+    import numpy as np
+    from PIL import Image
+
+    prepared=straighten(np.asarray(image.convert("RGB")))
     gray=cv2.cvtColor(prepared,cv2.COLOR_RGB2GRAY)
     background=cv2.GaussianBlur(gray,(0,0),max(10,min(75,gray.shape[1]/40)))
     normal=cv2.divide(gray,np.maximum(background,1),scale=255)

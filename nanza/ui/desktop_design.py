@@ -175,10 +175,19 @@ class _TabBar:
             self.bar.after_cancel(self._watch_id)
             self._watch_id = None
 
+    def _fit_width(self):
+        """2.9.150: the notebook is as wide as the page that is open, not as wide as its widest page: one wide page made
+        every other page scroll sideways. A screen that sets the width of its notebook itself is left alone."""
+        page = self.nb.select()
+        if not page or int(str(self.nb.cget("width")) or 0) not in (0, getattr(self, "width", 0)): return
+        wanted = self.nb.nametowidget(page).winfo_reqwidth()
+        if wanted > 1 and wanted != getattr(self, "width", 0): self.width = wanted; self.nb.configure(width=wanted)
+
     def _watch(self):
         """Tabs added, renamed (language), hidden or shown after the bar was built are picked up within a second."""
         try:
             if not self.bar.winfo_exists(): return
+            if self.bar.winfo_ismapped(): self._fit_width()
             if self._signature() != self.signature: self.rebuild()
             self._watch_id = self.bar.after(1000, self._watch)
         except tk.TclError:
@@ -195,13 +204,15 @@ class _TabBar:
             width = max(1, self.canvas.winfo_width())
             self.canvas.itemconfigure(self.window, width=width)
             x = y = row_height = 0
+            import arabic_ui
+            mirrored = arabic_ui.active()  # 2.9.150: in Arabic the first tab is on the right, as the rest of the screen
             gap_x, gap_y = 3, 2
             for button in self.buttons.values():
                 needed = button.winfo_reqwidth() or 120
                 height = button.winfo_reqheight() or 32
                 if x and x + needed > width:
                     y += row_height + gap_y; x = 0; row_height = 0
-                button.place(x=x, y=y)
+                button.place(x=width - x - needed if mirrored else x, y=y)
                 x += needed + gap_x
                 row_height = max(row_height, height)
             height = max(36, y + row_height + 2)
@@ -217,6 +228,7 @@ class _TabBar:
         try:
             signature = self._signature()
             current = self.nb.select()
+            if current != self.current: self.bar.after_idle(self._after_change)
             if self.groups and signature[0] is not None:
                 self.last[signature[0]] = current
                 for index, button in self.group_buttons.items():
@@ -261,6 +273,10 @@ class _TabBar:
                     self.reveal(button)
         except tk.TclError:
             pass
+
+    def _after_change(self):
+        try: self._fit_width()
+        except (tk.TclError, KeyError): pass  # the screen was closed
 
     def reveal(self, button):
         """All tabs are laid out in visible rows; keep the active row in the viewport."""
