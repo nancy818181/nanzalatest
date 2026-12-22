@@ -34,6 +34,7 @@ def _display(value):
 def _fmt(value):
     if isinstance(value, bool) or value is None: return "" if value is None else str(value)
     if isinstance(value, (int, float)):
+        if abs(value) < 0.005: value = 0  # never "-0"
         return f"{value:,.0f}" if abs(value - round(value)) < 1e-9 else f"{value:,.2f}"
     return str(value)
 
@@ -220,20 +221,26 @@ class FinalFeaturesMixin:
         add_search_bar(tree)  # 2.9.78: Search in every report too (section titles and totals stay)
         return tree
 
-    def show_sections(self, tree, sections):
+    def show_sections(self, tree, sections, heading_cells=None):
         from report_export import lbp_columns, format_lbp_amount, tidy_sections
         sections = tidy_sections(sections)  # empty / all-zero columns left out on screen too
         tree.delete(*tree.get_children())
+        longest = {}  # the longest text of every column (all rows, not only the first ones), for the column widths
+        def seen(kind, values):
+            for index, value in enumerate(values):
+                key = (kind, index); value = str(value)
+                if len(value) > len(longest.get(key, "")): longest[key] = value
         for section in sections:
             # A heading is longer than one column: spread it over the first columns.
             text = section["heading"]; parts = []
+            if heading_cells: parts = heading_cells(section); text = ""
             for index in range(20):
                 if not text: break
                 size = max(4, int(int(tree.column(f"c{index}", "width")) / 8.6))
                 if len(text) > size and " " in text[:size]: size = text[:size].rindex(" ") + 1  # break between words
                 parts.append(text[:size]); text = text[size:]
             tree.insert("", "end", values=parts, tags=("section",))
-            tree.insert("", "end", values=section["headers"], tags=("header",))
+            tree.insert("", "end", values=section["headers"], tags=("header",)); seen("header", section["headers"])
             totals = set(section.get("total_rows") or [])
             currency_columns = lbp_columns(section)
             for index, row in enumerate(section["rows"]):
@@ -242,7 +249,9 @@ class FinalFeaturesMixin:
                     for column, value in enumerate(row, 1)
                 ]
                 tree.insert("", "end", values=values, tags=("total",) if index in totals else ())
+                seen("total" if index in totals else "row", values)
             tree.insert("", "end", values=[""])
+        tree._report_longest = longest
 
     def payroll_report_parameters(self):
         report = self.pr_report.get().split(" ", 1)[0].upper()

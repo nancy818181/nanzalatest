@@ -584,6 +584,8 @@ class ApiClient:
         return self.request("GET","/api/diagnostics"+("?"+urlencode({"as_of":as_of}) if as_of else ""))
     def cash_forecast_13_week(self,as_of=None):
         return self.request("GET","/api/reports/cash-forecast/13-week"+("?"+urlencode({"as_of":as_of}) if as_of else ""))
+    def unposted_entries(self): return self.request("GET","/api/journal/unposted")["items"]
+    def post_draft_voucher(self,entry_id): return self.request("POST","/api/journal/post-draft",{"id":int(entry_id)})
     def approvals(self): return self.request("GET","/api/approvals")  # 2.9.100
     def approve_documents(self,entry_ids,invoice_ids=()): return self.request("POST","/api/approvals/approve",{"entry_ids":list(entry_ids),"invoice_ids":list(invoice_ids)})
     def reject_documents(self,entry_ids,invoice_ids,reason):

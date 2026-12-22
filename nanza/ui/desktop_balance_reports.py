@@ -4,7 +4,7 @@ from __future__ import annotations
 from desktop_brains_common import (  # 2.9.102: the names this module uses (no more 'import *')
     datetime, GOLD, LIGHT, messagebox, MUTED, NAVY, RED, tk, ttk
 )
-from desktop_common import flow_toolbars, main_currency  # responsive controls / 2.9.134
+from desktop_common import digits_width, flow_toolbars, main_currency, refit_columns, share_width  # responsive controls / 2.9.134
 from desktop_brains_common import _date_text, _fmt, _num
 from decimal import Decimal
 import logging
@@ -13,6 +13,38 @@ from multi_select import MultiSelect, chosen_values
 
 BALANCE_VIEW_WIDTHS = (95, 130, 330, 110, 110, 110, 110, 115, 115, 115)
 TRIAL_VIEW_WIDTHS = (85, 42, 210, 94, 94, 108, 108, 119, 119, 119)
+
+
+def report_heading_cells(section):
+    """Account number, currency and name of a statement (or the title of a trial balance) each in its own column."""
+    text = str(section["heading"]); count = int(section.get("print_text_columns") or 2)
+    if section.get("print_layout") == "account_detail" and count >= 3 and "   |   " in text:
+        account, currency = text.split("   |   ", 1)
+        code, _dash, name = account.partition(" - ")
+        return [code, currency, name]
+    return [""] * (count - 1) + [text] if section.get("print_layout") else [text]
+
+
+def report_column_widths(viewer, sections, shown, head_font, body_font):
+    """Every amount of the report (totals in bold included, however far down) is shown whole; the texts share the rest."""
+    longest = viewer.__dict__.get("_report_longest") or {}
+    texts = max((int(s.get("print_text_columns") or 0) for s in sections), default=0)
+    count = max((len(s["headers"]) for s in sections), default=0)
+    if not texts: texts = count
+    description = 2 if texts >= 3 else 1 if texts == 2 else 0
+    fixed, flexible = {}, {}
+    for column in shown:
+        index = int(column.lstrip("c"))
+        if index >= count: fixed[column] = 1; continue
+        words = [longest.get((kind, index), "") for kind in ("header", "row", "total")]
+        need = max(digits_width(head_font, words[0]), digits_width(body_font, words[1]),
+                   digits_width(head_font, words[2]) + 2, digits_width(body_font, words[2]))
+        if index == description:
+            title = max((digits_width(head_font, cells[index]) for cells in map(report_heading_cells, sections) if len(cells) > index), default=0)
+            low = max(170, min(250, title + 18)); flexible[column] = (low, max(low, min(420, need + 18)))
+        elif index < texts: fixed[column] = min(240, need + 18)
+        else: fixed[column] = need + 22  # a clear gap before the next amount
+    return share_width(viewer.winfo_width() - 4, fixed, flexible) if flexible else fixed
 
 
 def entry_balance_status(rows, debit, credit):
@@ -223,8 +255,9 @@ class BalanceReportsMixin:
             width=max(240,frame.winfo_width()-24)
             if int(info.cget('wraplength'))!=width: info.configure(wraplength=width)
         frame.bind('<Configure>',wrap_info,add='+')
+        note = tk.Label(frame, text="Double-click a line to open the transaction (statement) or the statement of the account (trial balance).", bg=LIGHT, fg=MUTED)
+        note.pack(side="bottom", anchor="w", padx=12, pady=(0, 4))  # packed first: a short window shrinks the table, not its scrollbar
         viewer = self.report_viewer(frame, BALANCE_VIEW_WIDTHS); viewer.bind("<Double-1>", lambda event: self.open_report_line(state, viewer, event)); viewer._info = info
-        tk.Label(frame, text="Double-click a line to open the transaction (statement) or the statement of the account (trial balance).", bg=LIGHT, fg=MUTED).pack(anchor="w", padx=12, pady=(0, 4))
         state["notebook"].select(frame)
         self.after_idle(lambda: self._scroll_to_top(self.main_tab_container(frame)))
         return frame, viewer
@@ -232,6 +265,30 @@ class BalanceReportsMixin:
     def result_tab_changed(self, state):
         current = state["notebook"].select()
         if current in state["tabs"]: state["result"], state["viewer"] = state["tabs"][current]
+        self.fit_report_notebooks()
+
+    def fit_report_notebooks(self):
+        """A report uses the height of the window, so its totals and its sideways scrollbar stay in view. (The tall
+        Options page of the same notebook used to push them below the bottom of the screen.)"""
+        tab = self.__dict__.get("trial_tab")
+        outer = getattr(tab, "master", None)
+        if not isinstance(outer, ttk.Notebook): return
+        try:
+            showing = False
+            for name, page in (("trial_state", tab), ("statement_state", self.statement_tab)):
+                state = self.__dict__.get(name)
+                if not state or not state["notebook"].winfo_exists(): continue
+                report = state["notebook"].select() not in ("", str(state["options_page"]))
+                state["notebook"].configure(height=300 if report else 0)
+                if outer.select() == str(page): showing = report
+            showing = showing or outer.select() == str(self.__dict__.get("unposted_tab"))
+            outer.configure(height=370 if showing else 0)
+            page = self.account_reports_tab  # its scrolled page only measures itself again when told to
+            page.after_idle(lambda: page.event_generate("<Configure>") if page.winfo_exists() else None)
+            if not outer.__dict__.get("_saber_report_height"):
+                outer._saber_report_height = True
+                outer.bind("<<NotebookTabChanged>>", lambda _event: self.fit_report_notebooks(), add="+")
+        except tk.TclError: logging.getLogger("saber.ignored").debug("Ignored error", exc_info=True)
 
     def close_result_tab(self, state):
         current = state["notebook"].select()
@@ -487,15 +544,19 @@ class BalanceReportsMixin:
             current = str(frame)
         state["result"], state["viewer"] = result, viewer
         state["tabs"][current] = (result, viewer)
-        from report_export import classic_trial_columns
+        from report_export import classic_trial_columns, tidy_sections
         sections = result["sections"]
         classic = sections and all(section.get("classic_trial") for section in sections)
         widths = TRIAL_VIEW_WIDTHS if classic else BALANCE_VIEW_WIDTHS
-        for index, width in enumerate(widths):
-            viewer.column(f"c{index}", width=width, anchor="e" if classic and index >= 3 else "w")
         if classic:
             sections = [classic_trial_columns(section, currency_labels=True) for section in sections]
-        self.show_sections(viewer, sections)
+        texts = max((int(section.get("print_text_columns") or 0) for section in sections), default=0)
+        for index, width in enumerate(widths):
+            viewer.column(f"c{index}", width=width, anchor="e" if texts and index >= texts else "w")
+        viewer._saber_own_fit = lambda *fonts: report_column_widths(viewer, tidy_sections(sections), *fonts)
+        self.show_sections(viewer, sections, report_heading_cells)
+        refit_columns(viewer)
+        self.fit_report_notebooks()
         if getattr(viewer, "_info", None):
             from arabic_ui import active, translate
             access = translate("Read-only") if active() else "Read-only"
@@ -509,6 +570,82 @@ class BalanceReportsMixin:
         if not result: return
         name = ("Statement_" + (state["vars"]["party"].get() or state["vars"]["account_from"].get())) if state["statement"] else "Trial_Balance"
         self.output_sections(result["title"], result["meta"], result["sections"], name.replace(" ", "_")[:60], format_name)
+
+    # ------------------------------------------------------------ everything not posted yet, in one place
+    UNPOSTED_COLUMNS = (("type", "Type", 130, "w"), ("number", "Number", 130, "w"), ("date", "Date", 85, "center"), ("description", "Description", 260, "w"),
+                        ("currency", "Curr", 50, "center"), ("amount", "Amount", 120, "e"), ("status", "Status", 170, "w"),
+                        ("reason", "Reason", 130, "w"), ("prepared_by", "Prepared by", 100, "w"))
+    UNPOSTED_TYPES = {"journal_voucher": "Journal Voucher", "invoice": "Invoice", "payment": "Payment / Receipt", "expense": "Expense", "payroll": "Payroll",
+                      "opening": "Opening voucher", "year_close": "Year closing", "stock": "Inventory"}
+
+    def build_unposted(self):
+        page = self.unposted_tab; self.unposted_rows = {}
+        self.fit_report_notebooks()
+        bar = tk.Frame(page, bg=LIGHT); bar.pack(fill="x", padx=10, pady=(8, 2))
+        self.action_button(bar, "Refresh", self.load_unposted).pack(side="left", padx=2)
+        tk.Button(bar, text="Open", command=self.open_unposted, bg=GOLD, fg=NAVY, border=0, padx=16, pady=5, font=("Segoe UI", 9, "bold")).pack(side="left", padx=2)
+        tk.Button(bar, text="Post Voucher", command=self.post_unposted, bg=NAVY, fg="white", border=0, padx=12, pady=5).pack(side="left", padx=2)
+        for text, fmt in (("Print", "print"), ("Excel", "xlsx"), ("PDF", "pdf")):
+            self.action_button(bar, text, lambda f=fmt: self.export_unposted(f)).pack(side="left", padx=2)
+        flow_toolbars(bar)
+        self.unposted_info = tk.Label(page, text="", bg=LIGHT, fg=NAVY, anchor="w", font=("Segoe UI", 9, "bold")); self.unposted_info.pack(fill="x", padx=12, pady=4)
+        frame = tk.Frame(page, bg=LIGHT); frame.pack(fill="both", expand=True, padx=10, pady=(0, 8))
+        tree = self.unposted_tree = ttk.Treeview(frame, columns=[c[0] for c in self.UNPOSTED_COLUMNS], show="headings", height=12)
+        for key, label, width, anchor in self.UNPOSTED_COLUMNS: tree.heading(key, text=label); tree.column(key, width=width, anchor=anchor)
+        yscroll = ttk.Scrollbar(frame, orient="vertical", command=tree.yview); xscroll = ttk.Scrollbar(frame, orient="horizontal", command=tree.xview)
+        tree.configure(yscrollcommand=yscroll.set, xscrollcommand=xscroll.set)
+        tree.grid(row=0, column=0, sticky="nsew"); yscroll.grid(row=0, column=1, sticky="ns"); xscroll.grid(row=1, column=0, sticky="ew")
+        frame.grid_rowconfigure(0, weight=1); frame.grid_columnconfigure(0, weight=1)
+        frame.configure(width=700, height=360); frame.grid_propagate(False)
+        tree.bind("<Double-1>", lambda event: self.open_unposted() if tree.identify_row(event.y) else None); tree.bind("<Return>", lambda _e: self.open_unposted())
+        page.bind("<Map>", lambda event: self.load_unposted() if event.widget is page else None, add="+")  # always current when it is shown
+
+    def load_unposted(self):
+        try: rows = self.client.unposted_entries()
+        except (RuntimeError, OSError, ValueError, KeyError) as exc:
+            self.unposted_info.config(text=str(exc), fg=RED); return
+        self.unposted_tree.delete(*self.unposted_tree.get_children()); self.unposted_rows = {}; totals = {}
+        for row in rows:
+            iid = self.unposted_tree.insert("", "end", values=self.unposted_values(row)); self.unposted_rows[iid] = row
+            totals[row["currency"]] = totals.get(row["currency"], Decimal(0)) + Decimal(str(row["amount"]))
+        self.unposted_info.config(fg=RED if rows else NAVY, text="Everything is posted." if not rows else
+            f"{len(rows)} not posted - in no trial balance, statement or VAT return:   " + "   ".join(f"{value:,.2f} {code}" for code, value in sorted(totals.items())))
+
+    def unposted_values(self, row):
+        kind = self.UNPOSTED_TYPES.get(row["source_type"], str(row["source_type"] or "Entry").replace("_", " ").title())
+        return (kind, row["number"], row["date"], row["description"], row["currency"], f'{row["amount"]:,.2f}', row["status"], row["reason"], row["prepared_by"])
+
+    def open_unposted(self):
+        selected = self.unposted_tree.selection()
+        if not selected: return messagebox.showwarning("Unposted Entries", "Select an entry first")
+        row = self.unposted_rows.get(selected[0])
+        if row["source_type"] == "payroll" and hasattr(self, "payroll_tab"): return self.go_to_main_tab(self.payroll_tab)
+        self.open_entry_source({**row, "entry_number": row["number"]})
+
+    def post_unposted(self):
+        """Post a draft Journal Voucher from the list; every other document is posted on its own screen or by its approval."""
+        selected = self.unposted_tree.selection()
+        if not selected: return messagebox.showwarning("Unposted Entries", "Select an entry first")
+        row = self.unposted_rows[selected[0]]
+        if row["source_type"] != "journal_voucher": return messagebox.showinfo("Unposted Entries", "Open this document and post it on its own screen.")
+        if not messagebox.askyesno("Unposted Entries", f"Post {row['number']}   {row['date']}   {row['amount']:,.2f} {row['currency']} ?"): return
+        try: result = self.client.post_draft_voucher(row["entry_id"])
+        except (RuntimeError, OSError, ValueError) as exc: return messagebox.showerror("Unposted Entries", str(exc))
+        self.load_unposted(); self.load_manual_vouchers(); self.load_journal(); self.load_trial(); self.load_statement()
+        messagebox.showinfo("Unposted Entries", f"{result['number']} posted" if result["posted"] else f"{result['number']} now waits for approval")
+
+    def show_unposted(self):
+        self.go_to_main_tab(self.account_reports_tab)
+        self.unposted_tab.master.select(self.unposted_tab)
+
+    def export_unposted(self, format_name):
+        self.load_unposted()
+        rows = [list(self.unposted_values(row)[:5]) + [row["amount"], row["status"], row["reason"], row["prepared_by"]] for row in self.unposted_rows.values()]
+        if not rows: return messagebox.showinfo("Unposted Entries", "Everything is posted.")
+        company = (getattr(self, "current_company", None) or {}).get("name", "")
+        self.output_sections("Unposted Entries", [f"Company: {company}", f"Fiscal year: {self.current_fiscal_year}   Printed: {datetime.now():%d-%m-%Y}"],
+                             [{"heading": "Entries not posted", "headers": [c[1] for c in self.UNPOSTED_COLUMNS], "rows": rows, "total_rows": []}],
+                             f"Unposted_{self.current_fiscal_year}", format_name)
 
     # ---- tabs
     def build_trial(self):

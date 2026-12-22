@@ -108,6 +108,67 @@ def pending(db, include_payroll=True):
     return rows
 
 
+UNPOSTED_STATUS = {"review": "Waiting for approval", "rejected": "Rejected", "admin_draft": "Unposted by administrator"}
+
+
+def unposted(db, include_payroll=True):
+    """Everything saved but not posted - so in no trial balance, statement or VAT return - whatever screen it came from."""
+    with db.connect() as connection:
+        users = {row["id"]: row["username"] for row in connection.execute("SELECT id,username FROM users")}
+        payroll_filter = "" if include_payroll else (
+            "AND e.source_type<>'payroll' AND NOT EXISTS (SELECT 1 FROM salary_payments s WHERE s.entry_id=e.id)")
+        entries = [dict(r) for r in connection.execute(f"""SELECT e.id entry_id,e.entry_number number,e.entry_date date,e.description,
+            e.source_type,e.source_id,e.currency,e.created_by,e.approval_status,e.rejection_reason,i.status invoice_status,i.total invoice_total,
+            COALESCE((SELECT DSUM(CAST(h.debit AS REAL)) FROM held_journal_lines h WHERE h.entry_id=e.id),0) held,
+            COALESCE((SELECT DSUM(CAST(l.debit AS REAL)) FROM journal_lines l WHERE l.entry_id=e.id),0) live
+            FROM journal_entries e LEFT JOIN invoices i ON e.source_type='invoice' AND i.id=e.source_id
+            WHERE e.posting_status<>'posted' AND COALESCE(i.status,'') NOT IN ('deleted','void','cancelled') {payroll_filter} ORDER BY e.id""")]
+        invoices = [dict(r) for r in connection.execute("""SELECT i.id,i.invoice_number,i.invoice_date,i.kind,i.currency,i.total,i.status,i.created_by,
+            p.name party FROM invoices i LEFT JOIN parties p ON p.id=i.party_id WHERE i.status IN ('draft','review')
+            AND NOT EXISTS (SELECT 1 FROM journal_entries e WHERE e.source_type='invoice' AND e.source_id=i.id) ORDER BY i.id""")]
+        payroll = [dict(r) for r in connection.execute("""SELECT r.id,r.payroll_number,r.period_date,r.currency,r.net_salary,r.created_by
+            FROM payroll_records r WHERE r.status='draft' AND r.journal_entry_id IS NULL ORDER BY r.id""")] if include_payroll else []
+    rows = []
+    for e in entries:
+        state = e["approval_status"] or ("review" if e["invoice_status"] == "review" else "")
+        rows.append({"entry_id": e["entry_id"], "source_type": e["source_type"], "source_id": e["source_id"], "number": e["number"],
+                     "date": display_date(e["date"]), "description": e["description"] or "", "currency": e["currency"],
+                     "amount": float(e["held"] or e["live"] or e["invoice_total"] or 0),
+                     "status": UNPOSTED_STATUS.get(state, "Rejected" if e["rejection_reason"] else "Draft"),
+                     "reason": e["rejection_reason"] or "", "prepared_by": users.get(e["created_by"], "")})
+    rows += [{"entry_id": None, "source_type": "invoice", "source_id": i["id"], "number": i["invoice_number"], "date": display_date(i["invoice_date"]),
+              "description": f"{'Sale' if i['kind'] == 'sale' else 'Purchase'} - {i['party'] or ''}", "currency": i["currency"], "amount": float(i["total"] or 0),
+              "status": UNPOSTED_STATUS["review"] if i["status"] == "review" else "Draft", "reason": "", "prepared_by": users.get(i["created_by"], "")} for i in invoices]
+    rows += [{"entry_id": None, "source_type": "payroll", "source_id": p["id"], "number": p["payroll_number"], "date": display_date(p["period_date"]),
+              "description": "Payroll", "currency": p["currency"], "amount": float(p["net_salary"] or 0), "status": "Draft", "reason": "",
+              "prepared_by": users.get(p["created_by"], "")} for p in payroll]
+    return rows
+
+
+def post_draft_voucher(db, entry_id, user, may_approve):
+    """Post a Journal Voucher kept as a draft (Duplicate saves one). When the company wants vouchers approved and this user
+    may not approve, it goes to the approval list instead, exactly as a new voucher does."""
+    with db.connect() as connection:
+        row = connection.execute("SELECT * FROM journal_entries WHERE id=?", (int(entry_id),)).fetchone()
+        if not row or row["source_type"] != "journal_voucher" or row["posting_status"] == "posted":
+            raise ValueError("Select a Journal Voucher that is not posted")
+        if row["approval_status"] in ("review", "admin_draft"):
+            raise ValueError("This voucher waits for approval: use Accounting Setup > Approvals" if row["approval_status"] == "review"
+                             else "Open this voucher and press Post changes")
+        db._assert_period_open(row["entry_date"]); db._assert_books_unlocked(row["entry_date"])
+        lines = connection.execute("SELECT debit,credit FROM journal_lines WHERE entry_id=?", (int(entry_id),)).fetchall()
+        from decimal import Decimal
+        if len(lines) < 2 or sum(Decimal(str(l["debit"] or 0)) - Decimal(str(l["credit"] or 0)) for l in lines) != 0:
+            raise ValueError("The voucher is not balanced: open it and correct its lines")
+        if not may_approve and "journal_vouchers" in types_on(db):
+            hold(db, entry_id, user["id"]); return {"number": row["entry_number"], "posted": False}
+        connection.execute("UPDATE journal_entries SET posting_status='posted',approval_status=NULL,rejection_reason=NULL,posted_at=?,posted_by=? WHERE id=?",
+                           (utcnow(), user["id"], int(entry_id)))
+        connection.execute("INSERT INTO audit_log(user_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?)",
+                           (user["id"], "post", "journal_voucher", int(entry_id), json.dumps({"entry_number": row["entry_number"]}), utcnow()))
+    return {"number": row["entry_number"], "posted": True}
+
+
 def approve_entries(db, entry_ids, user, require_other=True):
     """Put the held lines back in the journal: the documents are posted. Never by the user who prepared them."""
     approved, skipped = [], []

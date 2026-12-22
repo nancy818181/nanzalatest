@@ -2,6 +2,14 @@
 
 # English text -> Arabic text. Generated from the screens; edit freely.
 AR = {
+    'Unposted Entries': 'القيود غير المرحّلة',
+    'Post Voucher': 'ترحيل القيد',
+    'Everything is posted.': 'كل القيود مرحّلة.',
+    'Waiting for approval': 'بانتظار الموافقة',
+    'Unposted by administrator': 'أعاده المدير إلى مسودة',
+    'Select an entry first': 'اختر قيداً أولاً',
+    'Arrows: move between cells  |  Enter or typing: edit  |  F2: find account': 'الأسهم: التنقل بين الخانات  |  Enter أو الكتابة: تعديل  |  F2: بحث عن حساب',
+    'Enter the amount of the line first': 'أدخل مبلغ السطر أولاً',
     'Enter valid amounts to check the difference.': 'أدخل مبالغ صحيحة للتحقق من الفرق.',
     'Difference: {difference} {currency} — original total {total}; reconcile the entered amounts before saving.': 'الفرق: {difference} {currency} — الإجمالي الأصلي {total}؛ طابق المبالغ المدخلة قبل الحفظ.',
     'Difference: 0.00 {currency} — amounts agree with the original total.': 'الفرق: 0.00 {currency} — المبالغ مطابقة للإجمالي الأصلي.',

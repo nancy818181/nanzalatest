@@ -347,6 +347,13 @@ def _install_column_fit():
             if not columns: return
             if not shown or shown[0] == "#all": shown = columns
             head_font, body_font = fonts(tree)
+            own_widths = tree.__dict__.get("_saber_own_fit")
+            if own_widths:  # the voucher sheet and the account reports measure every row themselves
+                for column, width in own_widths(shown, head_font, body_font).items():
+                    if int(real_column(tree, column, "width")) != width: real_column(tree, column, width=width, stretch=False)
+                changed = tree.__dict__.get("_saber_fit_done")
+                if changed: tree.after_idle(changed)
+                return
             base = tree.__dict__.setdefault("_fit_base", {})
             rows = tree.get_children("")[:30]
             sample_values = [tree.item(row, "values") for row in rows]
@@ -420,7 +427,7 @@ def _install_column_fit():
             if count is None: count = len(self.get_children(""))
             elif not parent: count += 1
             self.__dict__["_fit_rows"] = count
-            if count <= 30: schedule(self)
+            if count <= 30 or self.__dict__.get("_saber_own_fit"): schedule(self)
         return new_iid
 
     real_delete = ttk.Treeview.delete
@@ -434,6 +441,31 @@ def _install_column_fit():
 
 
 _install_column_fit()
+
+
+def refit_columns(tree):
+    """Measure a table with its own widths again (a cell changed, a report was refilled)."""
+    try: tree.column("#0", stretch=False)  # any column call schedules one fit; #0 is not shown in these tables
+    except tk.TclError: pass
+
+
+def share_width(available, fixed, flexible):
+    """Widths of a table: 'fixed' columns ({key: width}) always show their whole figure; the space left goes to the
+    text columns ({key: (minimum, wanted)}), which never shrink below their minimum - then the table scrolls sideways."""
+    widths = dict(fixed); left = available - sum(fixed.values())
+    minimum = sum(low for low, _wanted in flexible.values())
+    extra = max(0, left - minimum); missing = {k: max(0, wanted - low) for k, (low, wanted) in flexible.items()}
+    lacking = sum(missing.values())
+    for key, (low, _wanted) in flexible.items():
+        if not lacking or extra >= lacking: grow = missing[key] + (extra - lacking) // len(flexible)
+        else: grow = extra * missing[key] // lacking
+        widths[key] = low + grow
+    return widths
+
+
+def digits_width(font, text):
+    """Pixel width of a figure, as if every digit were the widest one."""
+    return font.measure("".join("8" if ch.isdigit() else ch for ch in str(text)))
 
 
 def invoice_discount_editor(parent, percent, amount, changed):

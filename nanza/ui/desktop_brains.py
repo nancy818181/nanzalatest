@@ -6,6 +6,7 @@ from desktop_common import bind_account_suggestions, search_arrows  # 2.9.78
 from desktop_tax_flag import tax_tick, save_tax_flag, load_tax_flag, place as place_tick  # 2.9.113
 import logging
 from copy import deepcopy
+from decimal import ROUND_HALF_UP
 
 from desktop_brains_common import (  # 2.9.102: the names this module uses (no more 'import *')
     currency_from_prefix, datetime, Decimal, export_sections_pdf, GOLD, InvalidOperation, LIGHT, messagebox, MUTED,
@@ -16,6 +17,7 @@ from desktop_common import account_label  # 2.9.79
 from desktop_common import default_account_code  # 2.9.81
 from desktop_brains_common import _date_text, _fmt, _num
 from desktop_balance_reports import BalanceReportsMixin
+from desktop_common import digits_width, refit_columns, share_width
 
 ACCOUNT_KEYS = {"account", "vat_account", "supplier_account", "expense_account", "expense_no_vat_account", "cost_account",
                 "cash_account", "party_account", "stock_account", "revenue_account", "commission_account", "exchange_account"}
@@ -26,7 +28,12 @@ class EditableSheet:
 
     def __init__(self, app, parent, columns, editable, on_change, on_select=None, height=10, lookup_column=None,
                  lookup_columns=None, lookup_groups=False, choices_by_column=None, selectmode="browse", fixed_widths=False,
-                 escape_commits=False):
+                 escape_commits=False, cell_navigation=False, extra_editable=(), cell_allowed=None, text_widths=None):
+        # cell_navigation (Journal Voucher only): one marked cell that the arrows move, and that stays after an account search.
+        # extra_editable: cells that can be changed but that Tab / Enter pass over; cell_allowed(iid, key) can lock a cell.
+        # text_widths {key: (minimum, wanted)}: the text columns share the width left by the figures, which always show whole.
+        self.cell_navigation = bool(cell_navigation); self.extra_editable = tuple(extra_editable); self.cell_allowed = cell_allowed
+        self.text_widths = dict(text_widths or {}); self.hidden_columns = set(); self._focused_key = None; self._editor = None
         self.app = app; self.columns = columns; self.editable = editable; self.on_change = on_change; self.on_select = on_select
         self.lookup_column = lookup_column; self.lookup_columns = tuple(lookup_columns or ([lookup_column] if lookup_column else []))
         self.lookup_groups = lookup_groups; self.rows = {}; self.choices_by_column = choices_by_column or {}
@@ -70,6 +77,125 @@ class EditableSheet:
         self.tree.bind("<Button-3>", self._right_clicked)  # right-click a cell: open the search for that cell
         if sys.platform == "darwin": self.tree.bind("<Button-2>", self._right_clicked)
         if self.lookup_columns: self.tree.bind("<F2>", self._lookup_selected_account)
+        if self.text_widths:
+            self.tree._saber_own_fit = self._content_widths; self.tree._saber_fit_done = self._draw_marker
+        if self.cell_navigation: self._enable_cell_navigation(yscroll, xscroll)
+
+    # ---- one marked cell: arrows, typing, Enter, Tab
+    def _enable_cell_navigation(self, yscroll, xscroll):
+        self._marker = [tk.Frame(self.tree, bg=GOLD, width=2, height=2) for _ in range(4)]
+        for edge in self._marker: edge._saber_keep = True
+        def follow(bar):
+            def scrolled(*position): bar.set(*position); self._draw_marker()
+            return scrolled
+        self.tree.configure(yscrollcommand=follow(yscroll), xscrollcommand=follow(xscroll))
+        for key, step in (("<Left>", (-1, 0)), ("<Right>", (1, 0)), ("<Up>", (0, -1)), ("<Down>", (0, 1))):
+            self.tree.bind(key, lambda _e, s=step: self.move_cell(*s))
+        self.tree.bind("<Home>", lambda _e: self.move_cell(-99, 0)); self.tree.bind("<End>", lambda _e: self.move_cell(99, 0))
+        self.tree.bind("<Return>", lambda _e: self._edit_marked()); self.tree.bind("<Key>", self._type_in_marked)
+        self.tree.bind("<ButtonPress-1>", self._mark_clicked, add="+")
+        self.tree.bind("<<TreeviewSelect>>", lambda _e: self._draw_marker(), add="+")
+
+    def shown_keys(self):
+        """The columns on screen, from left to right."""
+        visible = self.tree["displaycolumns"]
+        keys = [c[0] for c in self.columns] if visible == ("#all",) else list(visible)
+        return [key for key in keys if key not in self.hidden_columns]
+
+    def allowed(self, iid, key):
+        if key not in self.editable and key not in self.extra_editable: return False
+        return self.cell_allowed is None or bool(self.cell_allowed(iid, key))
+
+    def mark_cell(self, iid, key=None):
+        """Select a line and one of its cells, and give it the keyboard."""
+        if not self.tree.exists(iid): return "break"
+        if key: self._focused_key = key
+        self.tree.focus(iid); self.tree.selection_set(iid); self.tree.see(iid)
+        self._show_column(self._focused_key); self.tree.focus_set(); self._draw_marker()
+        return "break"
+
+    def move_cell(self, across, down):
+        rows = self.tree.get_children(); keys = self.shown_keys()
+        if not rows or not keys: return "break"
+        iid = self.tree.focus(); key = self._focused_key if self._focused_key in keys else "account" if "account" in keys else keys[0]
+        if iid not in rows: return self.mark_cell(rows[0], key)
+        row = max(0, min(len(rows) - 1, rows.index(iid) + down)); column = max(0, min(len(keys) - 1, keys.index(key) + across))
+        return self.mark_cell(rows[row], keys[column])
+
+    def _edit_marked(self):
+        iid = self.tree.focus()
+        if iid: self.edit(iid, self._focused_key if self.allowed(iid, self._focused_key) else self.editable[0])
+        return "break"
+
+    def edit_next(self):
+        """Tab on a marked cell: type in the next cell of the line (the next line after the last one)."""
+        iid = self.tree.focus(); keys = [key for key in self.editable if key in self.shown_keys() and self.allowed(iid, key)]
+        order = [c[0] for c in self.columns]; at = order.index(self._focused_key) if self._focused_key in order else -1
+        following = next((key for key in keys if order.index(key) > at), None)
+        if following: self.edit(iid, following); return "break"
+        rows = self.tree.get_children(); position = rows.index(iid)
+        if position + 1 < len(rows): self.edit(rows[position + 1], keys[0])
+        return "break"
+
+    def _type_in_marked(self, event):
+        """Typing on a marked cell replaces it, as in a spreadsheet. Shortcuts keep working."""
+        typed = event.char
+        if not typed or not typed.isprintable() or typed.isspace() or int(event.state) & 0x4 and not int(event.state) & 0x20000: return None
+        iid = self.tree.focus()
+        if not iid or not self.allowed(iid, self._focused_key): self.tree.bell(); return "break"
+        self.edit(iid, self._focused_key)
+        if self._editor is not None and self._editor.winfo_exists() and self._editor.winfo_class() == "Entry":
+            self._editor.delete(0, "end"); self._editor.insert(0, typed); self._editor.icursor("end")
+        return "break"
+
+    def _mark_clicked(self, event):
+        if self.tree.identify_region(event.x, event.y) != "cell": return
+        shown = self.tree["displaycolumns"]
+        keys = [c[0] for c in self.columns] if shown == ("#all",) else list(shown)
+        try: self._focused_key = keys[int(self.tree.identify_column(event.x).lstrip("#")) - 1]
+        except (ValueError, IndexError): return
+        self.tree.after_idle(self._draw_marker)
+
+    def _cell_box(self, iid, key):
+        shown = self.tree["displaycolumns"]
+        keys = [c[0] for c in self.columns] if shown == ("#all",) else list(shown)
+        return self.tree.bbox(iid, f"#{keys.index(key) + 1}") if key in keys and iid and self.tree.exists(iid) else ""
+
+    def _show_column(self, key):
+        """Scroll sideways only as far as the cell needs."""
+        box = self._cell_box(self.tree.focus(), key)
+        if not box: return
+        keys = self.shown_keys(); widths = [int(self.tree.column(k, "width")) for k in keys]; total = max(1, sum(widths))
+        start = sum(widths[:keys.index(key)]) if key in keys else 0
+        if box[0] < 0: self.tree.xview_moveto(start / total)
+        elif box[0] + box[2] > self.tree.winfo_width():
+            self.tree.xview_moveto(max(0, start + box[2] - self.tree.winfo_width()) / total)
+        self.tree.update_idletasks()
+
+    def _draw_marker(self):
+        if not self.cell_navigation: return
+        try:
+            box = self._cell_box(self.tree.focus(), self._focused_key) if self._focused_key else ""
+            if not box:
+                for edge in self._marker: edge.place_forget()
+                return
+            x, y, width, height = box; top, bottom, left, right = self._marker
+            top.place(x=x, y=y, width=width, height=2); bottom.place(x=x, y=y + height - 2, width=width, height=2)
+            left.place(x=x, y=y, width=2, height=height); right.place(x=x + width - 2, y=y, width=2, height=height)
+        except (tk.TclError, ValueError): pass
+
+    def _content_widths(self, shown, head_font, body_font):
+        fixed, flexible = {}, {}
+        for key, label, width, _anchor in self.columns:
+            if key not in shown: continue
+            if key in self.hidden_columns: fixed[key] = 0; continue
+            if key in self.text_widths: flexible[key] = self.text_widths[key]; continue
+            place = [c[0] for c in self.columns].index(key)
+            values = {str(self.tree.item(iid, "values")[place]) for iid in self.tree.get_children()}
+            longest = sorted(values, key=len)[-3:]
+            fixed[key] = max([head_font.measure(str(self.tree.heading(key, "text") or label)) + 20,
+                              *(min(260, digits_width(body_font, value) + 18) for value in longest)])
+        return share_width(self.tree.winfo_width() - 4, fixed, flexible)
 
     def _lookup_selected_account(self, _event=None):
         iid=self.tree.focus()
@@ -84,8 +210,17 @@ class EditableSheet:
             if variable.get() and iid in self.rows and self.on_change(iid, key, variable.get().split(" - ", 1)[0].strip()) is not False:
                 self.refresh(iid)
         variable.trace_add("write", chosen)
-        if self.lookup_groups: self.app.open_account_lookup(variable, include_groups=True)
-        else: self.app.open_account_lookup(variable)
+        self._search_account(variable, iid, key)
+
+    def _search_account(self, variable, iid, key):
+        """Open the account search; when it closes (an account chosen or not) the same cell of the same line is selected."""
+        window = self.app.open_account_lookup(variable, include_groups=True) if self.lookup_groups else self.app.open_account_lookup(variable)
+        if not self.cell_navigation: return
+        def back(event=None):
+            if event is not None and event.widget is not window: return
+            self.app.after(10, lambda: self.mark_cell(iid, key) if self.tree.winfo_exists() else None)
+        if isinstance(window, tk.Toplevel): window.bind("<Destroy>", back, add="+")
+        else: back()
 
     def _right_clicked(self, event):
         """Right-click on the account cell opens the account search; on an item sheet the item search."""
@@ -114,6 +249,7 @@ class EditableSheet:
 
     def refresh(self, iid):
         if self.tree.exists(iid): self.tree.item(iid, values=self.values(self.rows[iid]))
+        if self.text_widths: refit_columns(self.tree)
 
     def renumber(self):
         for number, iid in enumerate(self.tree.get_children(), 1):
@@ -138,6 +274,7 @@ class EditableSheet:
         keys = [c[0] for c in self.columns] if visible == ("#all",) else list(visible)
         key = keys[int(column.lstrip("#")) - 1]
         self._focused_key=key
+        if key in self.extra_editable: return self.edit(iid, key)
         self.edit(iid, key if key in self.editable else self.editable[0])
 
     def set_dimension_visibility(self, show_department, show_project):
@@ -147,7 +284,9 @@ class EditableSheet:
 
     def edit(self, iid, key):
         if not iid or not self.tree.exists(iid) or not self.tree.winfo_ismapped(): return
-        self._focused_key=key
+        self._focused_key=key; self._editor = None
+        if self.cell_allowed is not None and not self.allowed(iid, key): self.tree.bell(); self._draw_marker(); return
+        if self.cell_navigation: self.tree.focus(iid); self.tree.selection_set(iid)
         index = [c[0] for c in self.columns].index(key); self.tree.see(iid)
         visible = self.tree["displaycolumns"]
         displayed = [c[0] for c in self.columns] if visible == ("#all",) else list(visible)
@@ -163,6 +302,7 @@ class EditableSheet:
             bbox=self.tree.bbox(iid, f"#{displayed.index(key) + 1}")
         if not bbox: return
         row = self.rows[iid]; value = row.get(key, "")
+        if key in self.extra_editable: value = row.get("_display", {}).get(key, value)
         if key in self.choices_by_column:
             editor = ttk.Combobox(self.tree, values=self.choices_by_column[key], state="readonly")
         else:
@@ -171,7 +311,7 @@ class EditableSheet:
         if key in self.choices_by_column: editor.set("" if value is None else str(value))
         else: editor.insert(0, "" if value is None else str(value))
         editor.place(x=bbox[0], y=bbox[1], width=max(bbox[2], 70), height=bbox[3])
-        editor.focus_set(); editor.select_range(0, "end"); done = {"flag": False}
+        editor.focus_set(); editor.select_range(0, "end"); done = {"flag": False}; self._editor = editor
         def commit(move):
             if done["flag"]: return
             done["flag"] = True; text = editor.get().strip()
@@ -185,7 +325,9 @@ class EditableSheet:
             editor.destroy()
             self.refresh(iid)
             if move:
-                available = [field for field in self.editable if field in displayed]
+                available = [field for field in self.editable if field in displayed and self.allowed(iid, field)]
+                if key not in available:  # a cell outside the Tab order (Amount LBP / USD): go on with the next one after it
+                    self.mark_cell(iid, key); self.app.after(10, self.edit_next); return
                 position = available.index(key)
                 if position + 1 < len(available): self.app.after(10, lambda: self.edit(iid, available[position + 1]))
                 else:
@@ -194,6 +336,9 @@ class EditableSheet:
         def confirm(_event):
             commit(True)
             return "break"
+        def stay():
+            commit(False)
+            if done["flag"]: self.mark_cell(iid, key)
 
         if key in self.lookup_columns:
             def accounts():
@@ -207,7 +352,8 @@ class EditableSheet:
             def apply_account(code):
                 editor.delete(0, "end")
                 editor.insert(0, code)
-                commit(True)
+                if self.cell_navigation: stay()  # the account just chosen keeps the selection; Tab or the arrows move on
+                else: commit(True)
 
             select, close = bind_account_suggestions(editor, accounts, apply_account)
             editor.bind("<Return>", lambda event: select(event) or confirm(event))
@@ -235,11 +381,25 @@ class EditableSheet:
         if key in self.choices_by_column: editor.bind("<<ComboboxSelected>>", lambda _e: commit(False))
         if self.escape_commits:
             def escape_commit(_event=None):
-                commit(False)
+                if self.cell_navigation: stay()
+                else: commit(False)
                 return "break"
             editor.bind("<Escape>", escape_commit)
         else:
             editor.bind("<Escape>", lambda _e: (done.__setitem__("flag", True), editor.destroy()))
+        if self.cell_navigation and key not in self.choices_by_column:
+            def arrow(across, down):
+                """Up / Down always leave the cell; Left / Right only at the ends of the text (or when it is all selected)."""
+                if across and not editor.selection_present() and editor.index("insert") != (0 if across < 0 else editor.index("end")): return None
+                if across and editor.selection_present() and editor.selection_get() != editor.get(): return None
+                typed = editor.get().strip()
+                if key in self.lookup_columns and typed != str(value or "") and typed and (not typed.isdigit() or len(typed) < 9):
+                    editor.bell(); return "break"
+                commit(False)
+                if done["flag"]: self.mark_cell(iid, key); self.move_cell(across, down)
+                return "break"
+            for name, step in (("<Left>", (-1, 0)), ("<Right>", (1, 0)), ("<Up>", (0, -1)), ("<Down>", (0, 1))):
+                editor.bind(name, lambda _e, s=step: arrow(*s), add="+")
         if key == "line_currency":
             def currency_typed(event):
                 if done["flag"] or len(event.keysym) != 1 or not event.keysym.isalpha(): return
@@ -254,8 +414,7 @@ class EditableSheet:
                 def chosen(*_args):
                     if variable.get() and self.on_change(iid, key, variable.get().split(" - ", 1)[0].strip()) is not False: self.refresh(iid)
                 variable.trace_add("write", chosen)
-                if self.lookup_groups: self.app.open_account_lookup(variable, include_groups=True)
-                else: self.app.open_account_lookup(variable)
+                self._search_account(variable, iid, key)
                 return "break"
             editor.bind("<F2>", lookup)
             editor.bind("<Button-3>", lookup)
@@ -312,9 +471,10 @@ class BrainsScreensMixin(BalanceReportsMixin):
         def select_currency_initial(event):
             if len(event.keysym)==1 and event.keysym.isalpha():
                 matched=currency_from_prefix(event.char,self.currency_codes)
-                if matched in self.currency_codes: self.manual_currency.set(matched)
+                if matched in self.currency_codes: self.manual_currency.set(matched); self.voucher_currency_chosen()
                 return "break"
         voucher_currency_box.bind("<KeyPress>",select_currency_initial)
+        voucher_currency_box.bind("<<ComboboxSelected>>",lambda _e: self.voucher_currency_chosen())
         branch_box=put(2, 0, "Branch", self.branch_selector(fields, self.manual_branch, 12, False))
         self.manual_find_box = put(2, 1, "Find", ttk.Combobox(fields, textvariable=self.manual_find, width=24))
         self.manual_find_box.bind("<<ComboboxSelected>>", lambda _e: self.open_found_voucher()); self.manual_find_box.bind("<KeyRelease>", self.search_vouchers)
@@ -342,6 +502,7 @@ class BrainsScreensMixin(BalanceReportsMixin):
         self.action_button(line_bar,"Insert Line",self.insert_manual_item).pack(side="left",padx=2,pady=4)
         tk.Button(line_bar,text="Delete Line",command=self.remove_manual_item,bg=RED,fg="white",border=0,padx=10).pack(side="left",padx=2,pady=4)
         self.action_button(line_bar,"Show Rates",self.toggle_voucher_rates).pack(side="left",padx=(8,2),pady=4)
+        self.action_button(line_bar,"Unposted Entries",self.show_unposted).pack(side="left",padx=(8,2),pady=4)
         flow_toolbar(line_bar)
         bottom = tk.Frame(page, bg=LIGHT); bottom.pack(side="bottom", fill="x", padx=10, pady=(2, 6))
         totals = tk.LabelFrame(bottom, text="Totals", bg=LIGHT, padx=10, pady=2); totals.pack(side="right")
@@ -361,14 +522,17 @@ class BrainsScreensMixin(BalanceReportsMixin):
         self.voucher_balance_status = tk.Label(summary, text="", bg=LIGHT, fg=NAVY,
                                                anchor="w", font=("Segoe UI", 10, "bold"))
         self.voucher_balance_status.pack(fill="x", padx=6, pady=(6, 2))
-        tk.Label(summary, text="Double-click to edit  |  F2: find account", bg=LIGHT, fg=MUTED,
+        tk.Label(summary, text="Arrows: move between cells  |  Enter or typing: edit  |  F2: find account", bg=LIGHT, fg=MUTED,
                  anchor="w").pack(fill="x", padx=6)
         self.manual_line_info = tk.Label(page, text="", bg="#dfe6ee", fg=NAVY, anchor="w", font=("Segoe UI", 9, "bold"), padx=8)
         self.manual_line_info.pack(side="bottom", fill="x", padx=10)
         self.voucher_sheet = EditableSheet(self, page, columns, ["account", "description", "line_currency", "side", "amount", "due_date", "reference", "department", "project", "rate_lbp", "rate_usd"],
-                                           self.voucher_cell_changed, self.voucher_line_selected, height=6, lookup_column="account", fixed_widths=True,
-                                           escape_commits=True)
-        self.voucher_sheet.tree.bind("<Tab>", self.focus_voucher_entries)
+                                           self.voucher_cell_changed, self.voucher_line_selected, height=6, lookup_column="account",
+                                           escape_commits=True, cell_navigation=True, extra_editable=("amount_lbp", "amount_usd"),
+                                           cell_allowed=self.voucher_cell_allowed,
+                                           text_widths={"account": (190, 300), "description": (120, 260)})
+        self.voucher_sheet.tree.bind("<Tab>", self.voucher_tab)
+        self.voucher_sheet.hidden_columns.update(("rate_lbp","rate_usd"))
         for key in ("rate_lbp","rate_usd"):
             self.voucher_sheet.tree.column(key,width=0,minwidth=0,stretch=False)
         self.voucher_sheet.editable=[key for key in self.voucher_sheet.editable if key not in ("rate_lbp","rate_usd")]
@@ -389,6 +553,27 @@ class BrainsScreensMixin(BalanceReportsMixin):
         self.after(20, lambda: sheet.edit(iid,"account"))
         return "break"
 
+    def voucher_tab(self, _event=None):
+        """Tab from a marked cell types in the next one; without a line in work it enters the first empty account."""
+        sheet = self.voucher_sheet; iid, row = sheet.selected()
+        if row and row.get("account") and sheet._focused_key: return sheet.edit_next()
+        return self.focus_voucher_entries()
+
+    def voucher_cell_allowed(self, iid, key):
+        """A line's own currency is its Amount: on a USD line only the LBP equivalent (and its rate) can be changed, on an
+        LBP line only the USD one, on a EUR (or any other) line both."""
+        currency = (self.voucher_sheet.rows.get(iid) or {}).get("line_currency")
+        return not (currency == "USD" and key in ("amount_usd", "rate_usd") or currency == "LBP" and key in ("amount_lbp", "rate_lbp"))
+
+    def voucher_currency_chosen(self):
+        """Lines still empty follow the currency chosen for the voucher; lines already filled are not touched."""
+        currency = self.manual_currency.get(); rates = self.voucher_rates_for(currency)
+        for iid, row in self.voucher_sheet.rows.items():
+            if row.get("account") or row.get("amount"): continue
+            row.update(line_currency=currency, rate_lbp=rates["rate_lbp"], rate_usd=rates["rate_usd"])
+            self.recalculate_voucher_line(row); self.voucher_sheet.refresh(iid)
+        self.update_manual_totals()
+
     # ---- rates and lines
     def voucher_rates_for(self, currency):
         key = (currency, self.manual_date.get().strip())
@@ -399,6 +584,8 @@ class BrainsScreensMixin(BalanceReportsMixin):
 
     def toggle_voucher_rates(self):
         self.voucher_rates_visible=not self.voucher_rates_visible
+        (self.voucher_sheet.hidden_columns.difference_update if self.voucher_rates_visible
+         else self.voucher_sheet.hidden_columns.update)(("rate_lbp","rate_usd"))
         for key in ("rate_lbp","rate_usd"):
             self.voucher_sheet.tree.column(key,width=100 if self.voucher_rates_visible else 0,
                                            minwidth=90 if self.voucher_rates_visible else 0,stretch=False)
@@ -417,7 +604,7 @@ class BrainsScreensMixin(BalanceReportsMixin):
     def recalculate_voucher_line(self, row):
         amount = _num(row.get("amount")); rate_lbp = _num(row.get("rate_lbp")) or 1; rate_usd = _num(row.get("rate_usd")) or 1
         row["amount_lbp"] = amount * rate_lbp; row["amount_usd"] = amount / rate_usd if row.get("line_currency") == "LBP" else amount * rate_usd
-        row["_display"] = {"amount": _fmt(amount, 3) if row.get("amount") not in ("", None) else "", "amount_lbp": _fmt(row["amount_lbp"], 3), "amount_usd": _fmt(row["amount_usd"], 3),
+        row["_display"] = {"amount": _fmt(amount, 3) if row.get("amount") not in ("", None) else "", "amount_lbp": _fmt(row["amount_lbp"], 2), "amount_usd": _fmt(row["amount_usd"], 3),
                            "rate_lbp": f"{rate_lbp:,.4f}", "rate_usd": f"{rate_usd:,.4f}"}
         return row
 
@@ -432,7 +619,9 @@ class BrainsScreensMixin(BalanceReportsMixin):
                 code = str(account["code"])
                 row["account_name"] = account["name_en"]
                 party = next((p for p in getattr(self, "party_rows", []) or [] if p.get("account_number") == code), None)
-                if party and party.get("currency") and not row.get("amount"): self.voucher_cell_changed(iid, "line_currency", party["currency"])
+                voucher_currency = self.manual_currency.get() if hasattr(self, "manual_currency") else "USD"
+                if party and party.get("currency") and not row.get("amount") and voucher_currency in ("USD", "LBP", party["currency"]):  # a EUR voucher only takes EUR lines
+                    self.voucher_cell_changed(iid, "line_currency", party["currency"])
             row["account"] = code
         elif key == "line_currency":
             currency = currency_from_prefix(text,self.currency_codes) or self.manual_currency.get()
@@ -459,6 +648,9 @@ class BrainsScreensMixin(BalanceReportsMixin):
             if text and _num(text) <= 0 and text.replace(",", "") not in ("0",):
                 messagebox.showwarning("Journal Voucher", "Enter a positive number"); return False
             row[key] = text.replace(",", "")
+        elif key in ("amount_lbp", "amount_usd"):
+            if text == row.get("_display", {}).get(key): return True  # left as it was
+            if not self.set_voucher_equivalent(row, key, text): return False
         elif key == "due_date": row["due_date"] = _date_text(text)
         elif key in ("department", "project"):
             code = text.split(" - ", 1)[0].strip().upper()
@@ -470,6 +662,20 @@ class BrainsScreensMixin(BalanceReportsMixin):
         self.recalculate_voucher_line(row); self.update_manual_totals(); self.voucher_line_selected((iid, row))
         rows = self.voucher_sheet.tree.get_children()
         if key == "reference" and rows and iid == rows[-1] and row.get("account") and row.get("amount"): self.add_manual_item(edit=False)
+
+    def set_voucher_equivalent(self, row, key, text):
+        """Type the LBP or USD value of a line: its rate is worked out from it, so the saved entry holds that exact value.
+        An empty cell goes back to the rate of the day."""
+        rate_key = "rate_lbp" if key == "amount_lbp" else "rate_usd"; typed = text.replace(",", "").strip()
+        if not typed: row[rate_key] = self.voucher_rates_for(row.get("line_currency"))[rate_key]; return True
+        try: amount = Decimal(str(row.get("amount") or 0).replace(",", "")); value = Decimal(typed)
+        except InvalidOperation: amount = value = Decimal(0)
+        if amount <= 0: messagebox.showwarning("Journal Voucher", "Enter the amount of the line first"); return False
+        value = value.quantize(Decimal("0.01") if key == "amount_lbp" else Decimal("0.001"), rounding=ROUND_HALF_UP) if value.is_finite() else Decimal(0)
+        if value <= 0: messagebox.showwarning("Journal Voucher", "Enter a positive number"); return False
+        rate = amount / value if row.get("line_currency") == "LBP" else value / amount
+        row[rate_key] = format(rate, "f")
+        return True
 
     def voucher_account_by_prefix(self, typed):
         """2.9.71: the posting account (9 digits or more) whose number starts with the typed digits, when only ONE does."""
@@ -521,7 +727,7 @@ class BrainsScreensMixin(BalanceReportsMixin):
         name = row.get("account_name") or (self.account_by_code(row.get("account")) or {}).get("name_en", "")
         self.manual_line_info.config(text=(
             f"{row.get('account') or ''}  {name}      {_fmt(row.get('amount'), 3)} {row.get('line_currency')}      "
-            f"{_fmt(row.get('amount_lbp'), 3)} LBP      {_fmt(row.get('amount_usd'), 3)} USD"))
+            f"{_fmt(row.get('amount_lbp'), 2)} LBP      {_fmt(row.get('amount_usd'), 3)} USD"))
 
     def add_manual_item(self, edit=True):
         row=self.new_voucher_line()
@@ -566,6 +772,8 @@ class BrainsScreensMixin(BalanceReportsMixin):
             self.voucher_total_labels[("Debit", key)].config(text=_fmt(debit)); self.voucher_total_labels[("Credit", key)].config(text=_fmt(credit))
             self.voucher_total_labels[("Balance", key)].config(text="MIXED" if key == "voucher" and mixed else _fmt(balance),
                     fg=NAVY if abs(balance) < 0.005 and not (key == "voucher" and mixed) else RED)
+            width = max(15, *(len(str(self.voucher_total_labels[(name, key)].cget("text"))) + 1 for name in ("Debit", "Credit", "Balance")))
+            for name in ("Debit", "Credit", "Balance"): self.voucher_total_labels[(name, key)].config(width=width)  # billions of LBP are not cut
         self.manual_items = self.voucher_lines()
         gaps = any(abs(pair["D"] - pair["C"]) >= 0.005 for pair in totals.values())
         status = "Check currency" if mixed else "Out of balance" if gaps else "Balanced"
@@ -997,6 +1205,7 @@ class BrainsScreensMixin(BalanceReportsMixin):
             needed = f"Credit {debit - credit:,.2f}" if debit > credit else f"Debit {credit - debit:,.2f}"
             return messagebox.showerror("Unbalanced Journal Voucher",
                     f"Debit: {debit:,.2f}\nCredit: {credit:,.2f}\nStill needed: {needed} {self.manual_currency.get()}\n\nDebit must equal Credit before saving.")
+        if not self.confirm_equivalents(lines): return
         details = "\n".join(str(row.get("description") or "").strip() for row in lines if str(row.get("description") or "").strip())
         if not details: details = self.manual_details.get("1.0", "end").strip() or f"Journal Voucher {self.manual_no.get().strip()}"
         detail_lines=details.splitlines()
@@ -1020,6 +1229,19 @@ class BrainsScreensMixin(BalanceReportsMixin):
         if hasattr(self, "manual_not_deductible"): save_tax_flag(self.client, "journal_voucher", saved["voucher"]["id"], self.manual_not_deductible)
         messagebox.showinfo("Journal Voucher", f'Voucher {saved["voucher"]["entry_number"]} saved')
         self.load_manual_vouchers(); self.open_voucher(saved["voucher"]["id"]); self.load_journal(); self.load_trial()
+
+    def confirm_equivalents(self, lines):
+        """The voucher currency balances; say so before saving when its LBP or USD equivalents do not (they are the LBP / USD
+        columns of the trial balance). DOE vouchers move one currency on purpose; rounding differences pass."""
+        if self.manual_type.get()[:2] == "07": return True
+        gaps = []
+        for currency, field, tolerance in (("LBP", "amount_lbp", 1000), ("USD", "amount_usd", 0.02)):
+            gap = sum(row.get(field, 0) * (1 if row.get("side", "D") == "D" else -1) for row in lines)
+            if currency != self.manual_currency.get() and abs(gap) > tolerance:
+                gaps.append(f"{currency}: {abs(gap):,.2f} more on the {'Debit' if gap > 0 else 'Credit'} side")
+        if not gaps: return True
+        return messagebox.askyesno("Journal Voucher", "The voucher is balanced in " + self.manual_currency.get() + " but not in its equivalents:\n" +
+                                   "\n".join(gaps) + "\n\nThe Trial Balance will show this difference in that currency. Save anyway?")
 
     def delete_current_voucher(self):
         if not self.editing_voucher_id: return messagebox.showwarning("Journal Voucher", "Open a saved voucher first")

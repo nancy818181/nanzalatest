@@ -720,7 +720,7 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, ReportsExtrasMix
                 frame._resize_purchase_view = resize_page
             setattr(self,attribute,frame); notebook.add(container,text=name); self.main_tab_pages.append(container)
         account_notebook=ttk.Notebook(self.account_reports_tab); account_notebook.pack(fill="both",expand=True,padx=8,pady=8)
-        for attribute,name in (("trial_tab",tr(lang,"trial_balance")),("statement_tab",tr(lang,"statement_account")),("accounts_tab",tr(lang,"chart_accounts"))):
+        for attribute,name in (("trial_tab",tr(lang,"trial_balance")),("statement_tab",tr(lang,"statement_account")),("accounts_tab",tr(lang,"chart_accounts")),("unposted_tab","Unposted Entries")):
             frame=tk.Frame(account_notebook,bg=LIGHT); setattr(self,attribute,frame); account_notebook.add(frame,text=name)
         import desktop_design
         desktop_design.tab_bar(account_notebook,min_tabs=3)
@@ -757,7 +757,7 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, ReportsExtrasMix
                 self.build_transactions,self.build_purchases_expenses,self.build_inventory]
         if self.can_use("payroll"): builders.append(self.build_payroll)
         if self.can_use("vat"): builders.append(self.build_vat_return)
-        builders+=[self.build_journal,self.build_trial,self.build_profit_loss,self.build_financial_reports,self.build_statement,self.build_accounts,self.build_settings]
+        builders+=[self.build_journal,self.build_trial,self.build_profit_loss,self.build_financial_reports,self.build_statement,self.build_accounts,self.build_unposted,self.build_settings]
         # Build the Dashboard now. Other pages wait until selected or explicitly needed;
         # expensive hidden reports must not compete with the first screen for the UI thread.
         self._page_generation=getattr(self,"_page_generation",0)+1
@@ -800,7 +800,7 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, ReportsExtrasMix
                 "build_inventory": "inventory_tab", "build_payroll": "payroll_tab",
                 "build_vat_return": "vat_tab", "build_journal": "journal_tab",
                 "build_trial": "account_reports_tab", "build_statement": "account_reports_tab",
-                "build_accounts": "account_reports_tab", "build_profit_loss": "pnl_tab",
+                "build_accounts": "account_reports_tab", "build_unposted": "account_reports_tab", "build_profit_loss": "pnl_tab",
                 "build_financial_reports": "reports_tab", "build_settings": "settings_tab",
             }
             attr = builder_pages.get(build.__name__)
@@ -958,7 +958,7 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, ReportsExtrasMix
             "transactions_tab": ("build_transactions",), "purchases_tab": ("build_purchases_expenses",),
             "inventory_tab": ("build_inventory",), "payroll_tab": ("build_payroll",),
             "vat_tab": ("build_vat_return",), "journal_tab": ("build_journal",),
-            "account_reports_tab": ("build_trial","build_statement","build_accounts"),
+            "account_reports_tab": ("build_trial","build_statement","build_accounts","build_unposted"),
             "pnl_tab": ("build_profit_loss",), "reports_tab": ("build_financial_reports",),
             "settings_tab": ("build_settings",)}
         page_name=self.main_tab_pages[index]
@@ -1569,6 +1569,7 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, ReportsExtrasMix
         self.action_button(create,"Create & Select",create_and_select).grid(row=1,column=3,sticky="e",padx=4,pady=(8,0))
         create.columnconfigure(3,weight=1)
         populate()
+        return window
 
     def branch_selector(self,parent,variable,width=18,include_all=False):
         try: branches=self.client.branches() if self.client else []

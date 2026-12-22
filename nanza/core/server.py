@@ -841,6 +841,9 @@ class ApiHandler(BaseHTTPRequestHandler):
             may_view_payroll = user["role"] != "viewer" and self.master_db.user_can(user, "payroll")
             return self._json(200,{"items":approvals.pending(self.db,may_view_payroll),
                 "types":approvals.types_on(self.db),"labels":approvals.TYPES})
+        if path == "/api/journal/unposted":  # every entry saved but not posted, with the reason
+            import approvals
+            return self._json(200,{"items":approvals.unposted(self.db,user["role"] != "viewer" and self.master_db.user_can(user, "payroll"))})
         if path == "/api/tax-review":  # 2.9.98: the payroll and VAT rules applied, for the tax adviser
             import tax_review
             try: return self._json(200,tax_review.build(self.db,self._query(parsed,"date","")))
@@ -1593,6 +1596,10 @@ class ApiHandler(BaseHTTPRequestHandler):
                           else self.db.repost_manual(entry_id,user,body))
             except (ValueError,KeyError,TypeError,sqlite3.Error) as exc: return self._json(400, {"error":str(exc)})
             return self._json(200,result)
+        if path == "/api/journal/post-draft":
+            import approvals
+            try: return self._json(200,approvals.post_draft_voucher(self.db,int(body["id"]),user,self.master_db.user_can(user, "approve")))
+            except (ValueError,KeyError,TypeError,sqlite3.Error) as exc: return self._json(400,{"error":str(exc)})
         if path == "/api/journal-vouchers":
             defer_posting=(bool(body.get("force_draft")) or self._approval_required("journal_vouchers")
                            and not self.master_db.user_can(user, "approve"))
