@@ -146,7 +146,7 @@ def unposted(db, include_payroll=True):
 
 
 def post_draft_voucher(db, entry_id, user, may_approve):
-    """Post a Journal Voucher kept as a draft (Duplicate saves one). When the company wants vouchers approved and this user
+    """Post a Journal Voucher kept as a draft, when it is saved. When the company wants vouchers approved and this user
     may not approve, it goes to the approval list instead, exactly as a new voucher does."""
     with db.connect() as connection:
         row = connection.execute("SELECT * FROM journal_entries WHERE id=?", (int(entry_id),)).fetchone()
@@ -154,7 +154,7 @@ def post_draft_voucher(db, entry_id, user, may_approve):
             raise ValueError("Select a Journal Voucher that is not posted")
         if row["approval_status"] in ("review", "admin_draft"):
             raise ValueError("This voucher waits for approval: use Accounting Setup > Approvals" if row["approval_status"] == "review"
-                             else "Open this voucher and press Post changes")
+                             else "Open this voucher and save it")
         db._assert_period_open(row["entry_date"]); db._assert_books_unlocked(row["entry_date"])
         lines = connection.execute("SELECT debit,credit FROM journal_lines WHERE entry_id=?", (int(entry_id),)).fetchall()
         from decimal import Decimal

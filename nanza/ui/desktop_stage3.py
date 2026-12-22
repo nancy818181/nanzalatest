@@ -9,7 +9,7 @@ from desktop_stage3_common import (  # 2.9.102: the names this module uses (no m
     read_invoice_pdf_pages, read_invoices, RED, resolve_item, run_with_progress, SALES_VAT, threading, tk, ttk, TYPES
 )
 from desktop_stage3_common import simpledialog  # noqa: F401 - desktop_stage3.simpledialog is patched by tests
-from desktop_common import main_currency  # 2.9.71
+from desktop_common import ask_permanent_delete, main_currency  # 2.9.71
 from desktop_stage3_common import _dd, _num
 from desktop_common import flow_toolbar, flow_toolbars
 from desktop_common import account_label, account_code  # 2.9.79
@@ -942,12 +942,25 @@ class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
         selected = form["tree"].selection()
         if len(selected) > 1:  # 2.9.69: several selected
             items = [(form["rows"][iid]["id"], form["rows"][iid].get("payment_number") or iid) for iid in selected if iid in form.get("rows", {})]
+            permanent = ask_permanent_delete(self, "Payment & Receipt", f"{len(items)} payments / receipts")
+            if permanent is None: return
+            if permanent:
+                bulk_action("Payment & Receipt", items, lambda payment_id: self.client.delete_permanently("payment", payment_id))
+                self.load_transactions(); self.new_payment(form); self.load_journal(); self.load_trial(); return
             if not messagebox.askyesno("Payment & Receipt", f"Void {len(items)} payments / receipts? Posted ones stay in the journal, marked Void."): return
             reason = self._void_reason()
             if reason is None: return
             bulk_action("Payment & Receipt", items, lambda payment_id: self.client.delete_payment(payment_id, reason))
             self.load_transactions(); self.new_payment(form); self.load_journal(); self.load_trial(); return
         if not form["id"]: return messagebox.showwarning("Payment & Receipt", "Double-click a saved line to open it first")
+        permanent = ask_permanent_delete(self, "Payment & Receipt", form["vars"]["number"].get())
+        if permanent is None: return
+        if permanent:
+            try:
+                self.client.delete_permanently("payment", form["id"])
+                self.load_transactions(); self.new_payment(form); self.load_journal(); self.load_trial(); return
+            except Exception as exc:
+                if "void it instead" not in str(exc): return messagebox.showerror("Payment & Receipt", str(exc))
         if not messagebox.askyesno("Payment & Receipt", f"Void {form['vars']['number'].get()}? A posted one stays in the journal, marked Void "
                                    "(administrator only). To correct it, edit it instead: it is reversed and a new number is posted."): return
         reason = self._void_reason()

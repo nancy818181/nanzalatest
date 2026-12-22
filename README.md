@@ -2,6 +2,12 @@
 
 Python desktop accounting, company-scoped data service, and a Flutter mobile companion.
 
+## Version 2.9.150
+
+Owner decisions of 22 December 2026. **Save, Edit, Delete - no Post / Unpost.** Save on the Journal Voucher posts a new voucher or a draft and corrects a posted one in place; it stays posted and the audit log keeps what it was. The administrator deletes a voucher, an invoice or a receipt / payment for good with one question: the document goes with its entries, and the audit log keeps a full copy (this replaces, for the administrator, the rule of 25 October 2026). A closed year, a locked period and a closed VAT quarter refuse both. Matched bank lines, allocated payments, fixed assets, salary payments and taxable advances still protect their documents. A deleted number leaves a gap in the numbering.
+
+Trial Balance and Statement of Account measure every row, so no amount runs into the next column. Journal Voucher: a marked cell moves with the arrows, the account search returns to its line, and the LBP / USD values can be typed by line currency. Unposted Entries lists what is in no report yet. The Inventory item form no longer resizes the page without end (it could freeze the program). Details: `docs/CHANGES_20261222_voucher_reports.md`. Includes the audit corrections approved on 18 and 21 December 2026 (`audit/PULL_REQUEST.md`).
+
 ## Version 2.9.149
 
 The Trial Balance Show screen uses the same column order as its print preview, with USD and LBP labels visible on the amount columns and the account drill-down available.

@@ -152,6 +152,30 @@ class JournalStore:
                        (user["id"], "repost", "journal_voucher", entry_id, json.dumps({"revision":row["revision"]}),utcnow()))
         return self.journal_voucher_detail(entry_id)
 
+    @atomic
+    def edit_journal_voucher(self, entry_id, user, voucher, lines, may_approve):
+        """Save on an opened voucher (owner decision 22-12-2026: no Post / Unpost step). A posted voucher is corrected in place
+        and stays posted; the audit log keeps what it was. A draft is posted by the same Save. A closed year, a locked period
+        and a closed VAT quarter - of the old date and of the new one - refuse it, and nothing changes."""
+        import approvals
+        entry_id = int(entry_id)
+        with self.connect() as db:
+            entry = db.execute("SELECT * FROM journal_entries WHERE id=? AND source_type='journal_voucher'", (entry_id,)).fetchone()
+        if not entry: raise KeyError(entry_id)
+        if entry["posting_status"] == "posted" or entry["approval_status"] == "admin_draft":
+            if user["role"] != "admin": raise PermissionError("Only an administrator can edit a saved voucher")
+            new_date = voucher.get("entry_date") or entry["entry_date"]
+            self._assert_books_unlocked(new_date); self._assert_vat_open(new_date)
+            if entry["posting_status"] == "posted":
+                moved = iso_date(entry["entry_date"]) != iso_date(new_date)
+                self.unpost_manual(entry_id, user, reason="Edited", correcting_to=new_date if moved else None)
+            with self.connect() as db:
+                revision = db.execute("SELECT revision FROM admin_unposted_vouchers WHERE entry_id=?", (entry_id,)).fetchone()
+            return self.repost_manual(entry_id, user, {"revision": revision["revision"] if revision else None, "voucher": voucher, "lines": lines})
+        self.save_journal_voucher(voucher, lines, user["id"], entry_id)
+        approvals.post_draft_voucher(self, entry_id, user, may_approve)
+        return self.journal_voucher_detail(entry_id)
+
     def delete_journal_voucher(self,entry_id,user_id):
         with self.connect() as db:
             if db.execute("SELECT 1 FROM salary_payments WHERE entry_id=? OR reversal_entry_id=? LIMIT 1", (int(entry_id), int(entry_id))).fetchone():
@@ -180,6 +204,108 @@ class JournalStore:
             db.execute("INSERT INTO audit_log(user_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?)",
                 (user_id,"delete","journal_voucher",int(entry_id),json.dumps(details),utcnow()))
         return {"deleted":int(entry_id)}
+
+    # Owner decision 22-12-2026 (replaces "never removed" of 25-10-2026 for the administrator only): a receipt / payment, an
+    # invoice or a manual voucher can be deleted for good, posted or not. The books lock, the closed year and the saved VAT
+    # return still refuse it, and the audit log keeps a full copy of the document and of every entry that was removed.
+    PERMANENT_DELETE_SOURCES = {
+        "payment": ("payment", "payment_reversal", "payment_fx"),
+        "invoice": ("invoice", "invoice_payment", "invoice_void", "invoice_reversal", "journal_voucher"),
+    }
+
+    def _permanent_delete_entries(self, db, kind, record_id):
+        """The entries of the document, then those that reverse them (each one once)."""
+        if kind == "journal_voucher":
+            rows = db.execute("SELECT * FROM journal_entries WHERE id=?", (record_id,)).fetchall()
+        else:
+            sources = self.PERMANENT_DELETE_SOURCES[kind]
+            rows = db.execute(f"SELECT * FROM journal_entries WHERE source_id=? AND source_type IN ({','.join('?' for _ in sources)}) ORDER BY id",
+                              (record_id, *sources)).fetchall()
+            if kind == "invoice":
+                rows += db.execute("SELECT * FROM journal_entries WHERE source_type='vat_reclass' AND entry_number=?", (f"VATND-INV-{record_id}",)).fetchall()
+        found = {row["id"]: dict(row) for row in rows}
+        waiting = list(found)
+        while waiting:
+            for row in db.execute("SELECT * FROM journal_entries WHERE reversal_of=?", (waiting.pop(),)).fetchall():
+                if row["id"] not in found: found[row["id"]] = dict(row); waiting.append(row["id"])
+        return list(found.values())
+
+    @atomic
+    def delete_permanently(self, kind, record_id, user):
+        """Administrator: remove a payment, an invoice or a manual voucher and its entries, as if never entered."""
+        import inventory
+        if user["role"] != "admin": raise PermissionError("Administrator permission required")
+        record_id = int(record_id)
+        table = {"payment": "payments", "invoice": "invoices", "journal_voucher": "journal_entries"}.get(kind)
+        if not table: raise ValueError("Only invoices, receipts / payments and journal vouchers can be deleted here")
+        with self.connect() as db:
+            row = db.execute(f"SELECT * FROM {table} WHERE id=?", (record_id,)).fetchone()
+            if not row: raise KeyError(record_id)
+            row = dict(row)
+            if kind == "journal_voucher":
+                if row["source_type"] != "journal_voucher" or row["source_id"] is not None:
+                    raise ValueError("This system entry must be deleted from its original module")
+                if row["reversal_of"]: raise ValueError("This voucher is the reversal of another one: delete the original voucher, both are removed")
+            if kind == "payment" and (db.execute("SELECT 1 FROM payment_vat_advances WHERE payment_id=?", (record_id,)).fetchone()):
+                raise ValueError("A taxable advance cannot be deleted; void it instead")
+            if kind == "invoice":
+                if row["status"] == "deleted": raise ValueError("Invoice is already deleted")
+                self._assert_no_active_linked_returns(db, record_id, "delete")
+                self._assert_no_active_linked_assets(db, record_id, "delete")
+                if db.execute("SELECT 1 FROM payment_allocations WHERE invoice_id=? LIMIT 1", (record_id,)).fetchone():
+                    raise ValueError("Invoice has allocated payments. Delete the payment or remove the allocation first")
+                if db.execute("SELECT 1 FROM invoices WHERE linked_invoice_id=? AND status NOT IN ('cancelled','deleted','void') LIMIT 1", (record_id,)).fetchone():
+                    raise ValueError("Invoice has linked documents. Resolve them before deleting it")
+            entries = self._permanent_delete_entries(db, kind, record_id)
+            document_date = row[{"payment": "payment_date", "invoice": "invoice_date", "journal_voucher": "entry_date"}[kind]]
+            for day in {document_date, *(entry["entry_date"] for entry in entries)}:
+                self._assert_period_open(day); self._assert_books_unlocked(day); self._assert_vat_open(day)
+            tables = {name[0] for name in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            for entry in entries:
+                number, entry_id = entry["entry_number"], entry["id"]
+                if (db.execute("SELECT 1 FROM fixed_asset_postings WHERE entry_id=?", (entry_id,)).fetchone()
+                        or db.execute("SELECT 1 FROM salary_payments WHERE entry_id=? OR reversal_entry_id=?", (entry_id, entry_id)).fetchone()):
+                    raise ValueError(f"{number} belongs to a fixed asset or a salary payment: use that screen")
+                if (("bank_statement_matches" in tables and db.execute("""SELECT 1 FROM bank_statement_matches WHERE journal_line_id IN
+                        (SELECT id FROM journal_lines WHERE entry_id=?)""", (entry_id,)).fetchone())
+                        or ("bank_statement_lines" in tables and db.execute("""SELECT 1 FROM bank_statement_lines WHERE journal_line_id IN
+                        (SELECT id FROM journal_lines WHERE entry_id=?)""", (entry_id,)).fetchone())):
+                    raise ValueError(f"{number} is matched with the bank statement: remove the match first")
+            def rows_of(sql, *values): return [dict(item) for item in db.execute(sql, values)]
+            snapshot = {"number": row.get("entry_number") or row.get("payment_number") or row.get("invoice_number"), "document": row,
+                        "entries": [{"entry": entry,
+                                     "lines": rows_of("SELECT j.*,a.code account_code FROM journal_lines j JOIN accounts a ON a.id=j.account_id WHERE j.entry_id=? ORDER BY j.id", entry["id"]),
+                                     "held_lines": rows_of("SELECT * FROM held_journal_lines WHERE entry_id=?", entry["id"])} for entry in entries]}
+            if kind == "payment": snapshot["allocations"] = rows_of("SELECT * FROM payment_allocations WHERE payment_id=?", record_id)
+            if kind == "invoice":
+                snapshot["items"] = rows_of("SELECT * FROM invoice_items WHERE invoice_id=?", record_id)
+                void_number = f"VOID-INV-{record_id}-STK-"
+                stock = rows_of("SELECT * FROM stock_documents WHERE invoice_id=? OR substr(number,1,?)=? ORDER BY id", record_id, len(void_number), void_number)
+                snapshot["stock"] = [{"document": doc, "movements": rows_of("SELECT * FROM stock_movements WHERE document_id=?", doc["id"])} for doc in stock]
+                for doc in stock:
+                    db.execute("DELETE FROM stock_movements WHERE document_id=?", (doc["id"],)); db.execute("DELETE FROM stock_documents WHERE id=?", (doc["id"],))
+            for entry in reversed(entries):  # the reversals before the entries they reverse
+                entry_id = entry["id"]
+                if entry["source_type"] == "journal_voucher" and entry["source_id"] is None and entry["posting_status"] == "posted":
+                    # the same way as Unpost: the triggers that protect posted vouchers stay in force
+                    db.execute("INSERT INTO admin_unposted_vouchers VALUES(?,?)", (entry_id, "delete"))
+                    db.execute("UPDATE journal_entries SET posting_status='draft',approval_status='admin_draft' WHERE id=?", (entry_id,))
+                for name in ("held_journal_lines", "admin_unposted_vouchers", "journal_lines"):
+                    db.execute(f"DELETE FROM {name} WHERE entry_id=?", (entry_id,))
+                db.execute("DELETE FROM journal_entries WHERE id=?", (entry_id,))
+                db.execute("DELETE FROM tax_flags WHERE source_type='journal_voucher' AND source_id=?", (entry_id,))
+            if kind != "journal_voucher": db.execute("DELETE FROM tax_flags WHERE source_type=? AND source_id=?", (kind, record_id))
+            if kind == "payment":
+                db.execute("DELETE FROM payment_allocations WHERE payment_id=?", (record_id,))
+                db.execute("UPDATE payments SET replaced_by=NULL WHERE replaced_by=?", (record_id,))
+                db.execute("DELETE FROM payments WHERE id=?", (record_id,))
+            elif kind == "invoice":  # as a deleted draft: the row stays hidden, its number can be used again
+                db.execute("UPDATE invoices SET status='deleted',cancelled_at=?,cancellation_reason='Deleted permanently' WHERE id=?", (utcnow(), record_id))
+                if snapshot["stock"]: inventory._assert_nonnegative_history(db)
+            db.execute("INSERT INTO audit_log(user_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?)",
+                       (user["id"], "delete_permanently", kind, record_id, json.dumps(snapshot, default=str), utcnow()))
+        if kind == "invoice" and snapshot["stock"]: inventory.run_costing(self)
+        return {"deleted": record_id, "number": snapshot["number"], "entries": [entry["entry_number"] for entry in entries]}
 
     def delete_opening_voucher(self,entry_id,user_id):
         with self.connect() as db:

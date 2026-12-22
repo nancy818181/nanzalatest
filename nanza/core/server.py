@@ -73,7 +73,7 @@ ADMIN_ONLY = {
              "/api/fiscal-years/close", "/api/fiscal-years/delete", "/api/fiscal-years/reopen", "/api/fiscal-years/refresh-opening",
              "/api/renumber", "/api/accounts/import", "/api/numbering", "/api/onboarding/import",
              "/api/journal/correct-date", "/api/journal/unpost-manual", "/api/journal/repost-manual",
-             "/api/journal/unpost-period"},
+             "/api/journal/unpost-period", "/api/documents/delete-permanently"},
     "PUT": {"/api/companies/*"},
     "DELETE": {"/api/opening-vouchers/*"},
 }
@@ -1580,6 +1580,10 @@ class ApiHandler(BaseHTTPRequestHandler):
             try: result = self.db.correct_manual_date(int(body["id"]),user,body["old_date"],body["new_date"])
             except (ValueError,KeyError,TypeError,sqlite3.Error) as exc: return self._json(400, {"error":str(exc)})
             return self._json(200,result)
+        if path == "/api/documents/delete-permanently":  # owner decision 22-12-2026: administrator only (see ADMIN_ONLY)
+            try: return self._json(200, self.db.delete_permanently(body.get("kind"), body["id"], user))
+            except PermissionError as exc: return self._json(403, {"error": str(exc)})
+            except (ValueError, KeyError, TypeError, sqlite3.Error) as exc: return self._json(400, {"error": str(exc)})
         if path == "/api/journal/unpost-period":
             if user["role"] != "admin":
                 return self._json(403, {"error": "Administrator permission required"})
@@ -1599,10 +1603,6 @@ class ApiHandler(BaseHTTPRequestHandler):
                           else self.db.repost_manual(entry_id,user,body))
             except (ValueError,KeyError,TypeError,sqlite3.Error) as exc: return self._json(400, {"error":str(exc)})
             return self._json(200,result)
-        if path == "/api/journal/post-draft":
-            import approvals
-            try: return self._json(200,approvals.post_draft_voucher(self.db,int(body["id"]),user,self.master_db.user_can(user, "approve")))
-            except (ValueError,KeyError,TypeError,sqlite3.Error) as exc: return self._json(400,{"error":str(exc)})
         if path == "/api/journal-vouchers":
             defer_posting=(bool(body.get("force_draft")) or self._approval_required("journal_vouchers")
                            and not self.master_db.user_can(user, "approve"))
@@ -1809,7 +1809,8 @@ class ApiHandler(BaseHTTPRequestHandler):
             return self._json(200,{"id":result})
         if path.startswith("/api/journal-vouchers/"):
             try:
-                body=self._body(); result=self.db.save_journal_voucher(body.get("voucher",{}),body.get("lines",[]),user["id"],int(path.rsplit("/",1)[-1]))
+                body=self._body(); result=self.db.edit_journal_voucher(int(path.rsplit("/",1)[-1]),user,body.get("voucher",{}),body.get("lines",[]),self.master_db.user_can(user, "approve"))
+            except PermissionError as exc: return self._json(403,{"error":str(exc)})
             except KeyError: return self._json(404,{"error":"Journal Voucher not found"})
             except Exception as exc: return self._json(400,{"error":str(exc)})
             return self._json(200,result)

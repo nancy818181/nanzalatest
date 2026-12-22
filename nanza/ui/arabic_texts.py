@@ -2,8 +2,8 @@
 
 # English text -> Arabic text. Generated from the screens; edit freely.
 AR = {
+    'It is removed with its journal entries. A copy stays in the audit log.': 'يُحذف مع قيوده، وتبقى نسخة في سجل التدقيق.',
     'Unposted Entries': 'القيود غير المرحّلة',
-    'Post Voucher': 'ترحيل القيد',
     'Everything is posted.': 'كل القيود مرحّلة.',
     'Waiting for approval': 'بانتظار الموافقة',
     'Unposted by administrator': 'أعاده المدير إلى مسودة',

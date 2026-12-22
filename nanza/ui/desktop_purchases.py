@@ -1,6 +1,6 @@
 """Purchases & Expenses tab and the purchases page (moved out of desktop_stage3.py in 2.9.42, unchanged)."""
 from __future__ import annotations
-from desktop_common import bulk_action, search_arrows  # 2.9.78
+from desktop_common import ask_permanent_delete, bulk_action, search_arrows  # 2.9.78
 from desktop_tax_flag import tax_tick, save_tax_flag, load_tax_flag, place as place_tick  # 2.9.113
 import logging
 from decimal import Decimal, ROUND_HALF_UP
@@ -1293,14 +1293,18 @@ class PurchasesMixin:
             if not selected:
                 return
             reason = None
-            if any(row["status"] == "posted" for row in selected):
+            permanent = ask_permanent_delete(self, "Purchases", f"the {len(selected)} selected purchases", parent=window)
+            if permanent is None:
+                return
+            if not permanent and any(row["status"] == "posted" for row in selected):
                 reason = simpledialog.askstring("Void purchases", "Reason for voiding posted purchases:", parent=window)
                 if not reason or not reason.strip():
                     return
-            if not messagebox.askyesno("Purchases", f"Delete or void the {len(selected)} selected purchases?", parent=window):
+            if not permanent and not messagebox.askyesno("Purchases", f"Delete or void the {len(selected)} selected purchases?", parent=window):
                 return
             done = bulk_action("Purchases", [(row["id"], row["invoice_number"]) for row in selected],
-                               lambda key: self.client.delete_invoice(key, reason=reason), parent=window)
+                               lambda key: self.client.delete_permanently("invoice", key) if permanent
+                               else self.client.delete_invoice(key, reason=reason), parent=window)
             window.destroy()
             if done:
                 if self.purchase_form["id"] in done:
@@ -1315,6 +1319,12 @@ class PurchasesMixin:
     def delete_purchase(self):
         row = self.selected_purchase() if not self.purchase_form["id"] else self.purchase_form["rows"].get(str(self.purchase_form["id"]))
         if not row: return messagebox.showwarning("Purchases", "Select a purchase first")
+        permanent = ask_permanent_delete(self, "Purchases", f"purchase {row['invoice_number']}")
+        if permanent is None: return
+        if permanent:
+            try: self.client.delete_permanently("invoice", row["id"])
+            except Exception as exc: return messagebox.showerror("Purchases", str(exc))
+            self.new_purchase(); self.load_purchases(); PurchasesMixin._refresh_loaded_invoice_reports(self); return
         posted = row.get("status")=="posted"
         reason = simpledialog.askstring("Void Purchase", f"Reason for voiding {row['invoice_number']} (required):", parent=self) if posted else None
         if posted and reason is None: return

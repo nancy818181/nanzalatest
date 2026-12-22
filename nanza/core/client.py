@@ -265,6 +265,7 @@ class ApiClient:
     def create_missing_invoice_payments(self): return self.request("POST","/api/invoices/payment-entries",{})
     def delete_invoice(self,invoice_id,reason=None): return self.request("DELETE",f"/api/invoices/{invoice_id}",{"reason":reason} if reason is not None else None)
     def delete_journal_voucher(self,entry_id): return self.request("DELETE",f"/api/journal/{entry_id}")
+    def delete_permanently(self,kind,record_id): return self.request("POST","/api/documents/delete-permanently",{"kind":kind,"id":int(record_id)})
     def delete_opening_voucher(self,entry_id): return self.request("DELETE",f"/api/opening-vouchers/{entry_id}")
     def journal_voucher(self,entry_id): return self.request("GET",f"/api/journal-vouchers/{entry_id}")
     def save_journal_voucher(self,voucher,lines,entry_id=None,force_draft=False): return self.request("PUT" if entry_id else "POST",
@@ -585,7 +586,6 @@ class ApiClient:
     def cash_forecast_13_week(self,as_of=None):
         return self.request("GET","/api/reports/cash-forecast/13-week"+("?"+urlencode({"as_of":as_of}) if as_of else ""))
     def unposted_entries(self): return self.request("GET","/api/journal/unposted")["items"]
-    def post_draft_voucher(self,entry_id): return self.request("POST","/api/journal/post-draft",{"id":int(entry_id)})
     def approvals(self): return self.request("GET","/api/approvals")  # 2.9.100
     def approve_documents(self,entry_ids,invoice_ids=()): return self.request("POST","/api/approvals/approve",{"entry_ids":list(entry_ids),"invoice_ids":list(invoice_ids)})
     def reject_documents(self,entry_ids,invoice_ids,reason):

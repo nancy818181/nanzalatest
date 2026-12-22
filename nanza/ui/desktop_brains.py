@@ -12,7 +12,7 @@ from desktop_brains_common import (  # 2.9.102: the names this module uses (no m
     currency_from_prefix, datetime, Decimal, export_sections_pdf, GOLD, InvalidOperation, LIGHT, messagebox, MUTED,
     NAVY, os, RED, sys, tempfile, tk, ttk, VOUCHER_TYPES
 )
-from desktop_common import main_currency  # 2.9.71
+from desktop_common import delete_voucher, main_currency  # 2.9.71
 from desktop_common import account_label  # 2.9.79
 from desktop_common import default_account_code  # 2.9.81
 from desktop_brains_common import _date_text, _fmt, _num
@@ -437,12 +437,6 @@ class BrainsScreensMixin(BalanceReportsMixin):
         tk.Button(bar, text="Cancel Changes", command=self.cancel_manual_changes, bg="white", fg=NAVY, border=0, padx=9).pack(side="left", padx=2, pady=4)
         tk.Button(bar, text="Duplicate", command=self.duplicate_current_voucher, bg="white", fg=NAVY, border=0, padx=10).pack(side="left", padx=2, pady=4)
         self.voucher_revision = None
-        self.unpost_button = None
-        if (self.current_user or {}).get("role") == "admin":
-            self.unpost_button = tk.Button(bar,text="Unpost",command=self.unpost_open_voucher,state="disabled")
-            self.unpost_button.pack(side="left",padx=2,pady=4)
-            self.change_date_button = tk.Button(bar,text="Change date",command=self.correct_voucher_date,state="disabled")
-            self.change_date_button.pack(side="left",padx=2,pady=4)
         tk.Button(bar, text="Automatic DOE", command=self.show_doe_page, bg="white", fg=NAVY, border=0, padx=10).pack(side="left", padx=2, pady=4)
         tk.Button(bar, text="Delete", command=self.delete_current_voucher, bg=RED, fg="white", border=0, padx=12).pack(side="left", padx=2, pady=4)
         exports = tk.Menubutton(bar, text="Print / Export", relief="flat", bg="white", fg=NAVY, indicatoron=True)
@@ -872,10 +866,6 @@ class BrainsScreensMixin(BalanceReportsMixin):
         if confirm and self.voucher_lines() and not self.editing_voucher_id and not messagebox.askyesno("Journal Voucher", "Start a new voucher? Lines that are not saved will be cleared."): return
         self._manual_force_draft = False
         self.voucher_revision = None
-        self.voucher_save_button.config(text="Save")
-        if self.unpost_button is not None:
-            self.unpost_button.config(state="disabled")
-            self.change_date_button.config(state="disabled")
         self.editing_voucher_id = None; self.voucher_sheet.clear(); self.manual_details.delete("1.0", "end"); self.manual_find.set("")
         if hasattr(self, "manual_not_deductible"): self.manual_not_deductible.set(False)
         self.manual_type.set(VOUCHER_TYPES[0]); self.manual_currency.set(main_currency(self, 1)); self.manual_date.set(self.fiscal_today())
@@ -916,8 +906,6 @@ class BrainsScreensMixin(BalanceReportsMixin):
         if hasattr(self,"manual_not_deductible"): self.manual_not_deductible.set(saved["not_deductible"])
         self.voucher_sheet.clear()
         for row in deepcopy(saved["rows"]): self.voucher_sheet.insert(row)
-        if self.unpost_button is not None:
-            self.unpost_button.config(state="disabled"); self.change_date_button.config(state="disabled")
         self.update_manual_totals()
         self.manual_line_info.config(text="Changes discarded")
         self._capture_manual_snapshot()
@@ -943,60 +931,11 @@ class BrainsScreensMixin(BalanceReportsMixin):
             target = order[position]
         self.open_voucher(target)
 
-    def correct_voucher_date(self):
-        from tkinter.simpledialog import askstring
-        number = self.manual_no.get()
-        new_date = askstring("Change posting date", f"{number}  |  Current date: {self.saved_voucher_date}\nNew posting date (DD-MM-YYYY)", parent=self)
-        if not new_date: return
-        if not messagebox.askyesno("Change posting date", f"{number}: change {self.saved_voucher_date} to {new_date}?", parent=self): return
-        try:
-            self.client.request("POST", "/api/journal/correct-date", {"id":self.editing_voucher_id,
-                "old_date":self.saved_voucher_date,"new_date":new_date})
-        except Exception as exc: return messagebox.showerror("Change posting date",str(exc))
-        self.load_manual_vouchers(); self.open_voucher(self.editing_voucher_id)
-        self.load_journal(); self.load_trial()
-
-    def unpost_open_voucher(self):
-        if not self.editing_voucher_id: return
-        entry_id = self.editing_voucher_id
-        if self.confirm_manual_unpost(entry_id, self.manual_no.get()):
-            self.open_voucher(entry_id)
-
-    def confirm_manual_unpost(self, entry_id, number):
-        from tkinter.simpledialog import askstring
-        title = "Unpost voucher"
-        if (self.current_user or {}).get("role") != "admin":
-            messagebox.showwarning(title, "Administrator permission required.", parent=self)
-            return False
-        reason = askstring(title, f"{number} | Manual General Voucher | Posted\n"
-                           "This returns the voucher to draft and removes its amounts from posted balances.\n"
-                           "Enter the reason for unposting:", parent=self)
-        if reason is None:
-            return False
-        if not 1 <= len(reason.strip()) <= 500:
-            messagebox.showwarning(title, "Enter an unpost reason (1 to 500 characters).", parent=self)
-            return False
-        try:
-            self.client.request("POST", "/api/journal/unpost-manual", {"id":entry_id, "reason":reason.strip()})
-        except (RuntimeError, OSError, ValueError) as exc:
-            messagebox.showerror(title, str(exc), parent=self)
-            return False
-        self.load_manual_vouchers()
-        self.load_journal()
-        self.load_trial()
-        return True
-
     def open_voucher(self, entry_id):
         try: detail = self.client.journal_voucher(int(entry_id))
         except Exception as exc: return messagebox.showerror("Journal Voucher", str(exc))
         voucher = detail["voucher"]; self.editing_voucher_id = int(voucher["id"])
         self.voucher_revision = detail.get("revision")
-        self.voucher_save_button.config(text="Post changes" if self.voucher_revision else "Save")
-        if self.unpost_button is not None:
-            eligible = voucher.get("posting_status") == "posted" and voucher.get("voucher_type") == "01" and voucher.get("source_id") is None
-            self.unpost_button.config(state="normal" if eligible else "disabled")
-            self.change_date_button.config(state="normal" if eligible else "disabled")
-            self.saved_voucher_date = voucher["entry_date"]
         if hasattr(self, "manual_not_deductible"): load_tax_flag(self.client, "journal_voucher", voucher["id"], self.manual_not_deductible)
         self.manual_no.set(voucher["entry_number"]); self.manual_date.set(_date_text(voucher["entry_date"])); self.manual_currency.set(voucher["currency"])
         self.manual_type.set(next((t for t in VOUCHER_TYPES if t.startswith(str(voucher.get("voucher_type") or "01"))), VOUCHER_TYPES[0]))
@@ -1048,9 +987,8 @@ class BrainsScreensMixin(BalanceReportsMixin):
         for row in cloned: self.voucher_sheet.insert(self.recalculate_voucher_line(row))
         self.editing_voucher_id = None
         self.manual_details.delete("1.0", "end"); self.manual_details.insert("1.0", source.get("description") or "")
-        self._manual_force_draft = True
         self.update_manual_totals()
-        self.manual_line_info.config(text=f"Duplicate of {source['entry_number']} · new draft · {self.manual_date.get()}")
+        self.manual_line_info.config(text=f"Duplicate of {source['entry_number']} · not saved yet · {self.manual_date.get()}")
         self._capture_manual_snapshot()
 
     def show_doe_page(self):
@@ -1217,17 +1155,12 @@ class BrainsScreensMixin(BalanceReportsMixin):
                     "due_date": r.get("due_date") or "", "reference": r.get("reference") or "", "department": r.get("department") or "", "project": r.get("project") or "",
                     "description": (r.get("description") or detail_lines[min(index,len(detail_lines)-1)])[:120]} for index,r in enumerate(lines)]
         try:
-            if self.voucher_revision:
-                saved = self.client.request("POST","/api/journal/repost-manual",{"id":self.editing_voucher_id,
-                    "revision":self.voucher_revision,"voucher":voucher,"lines":payload})
-            elif getattr(self, "_manual_force_draft", False) and not self.editing_voucher_id:
-                saved = self.client.save_journal_voucher(voucher,payload,force_draft=True)
-            else:
-                saved = self.client.save_journal_voucher(voucher, payload, self.editing_voucher_id)
+            saved = self.client.save_journal_voucher(voucher, payload, self.editing_voucher_id)  # new, posted or draft: one Save
         except Exception as exc: return messagebox.showerror("Journal Voucher", str(exc))
         self._manual_force_draft = False
         if hasattr(self, "manual_not_deductible"): save_tax_flag(self.client, "journal_voucher", saved["voucher"]["id"], self.manual_not_deductible)
-        messagebox.showinfo("Journal Voucher", f'Voucher {saved["voucher"]["entry_number"]} saved')
+        messagebox.showinfo("Journal Voucher", f'Voucher {saved["voucher"]["entry_number"]} saved' +
+                            ("" if saved["voucher"].get("posting_status", "posted") == "posted" else ". It waits for approval."))
         self.load_manual_vouchers(); self.open_voucher(saved["voucher"]["id"]); self.load_journal(); self.load_trial()
 
     def confirm_equivalents(self, lines):
@@ -1245,8 +1178,8 @@ class BrainsScreensMixin(BalanceReportsMixin):
 
     def delete_current_voucher(self):
         if not self.editing_voucher_id: return messagebox.showwarning("Journal Voucher", "Open a saved voucher first")
-        if not messagebox.askyesno("Delete Journal Voucher", f"Delete voucher {self.manual_no.get()} and all its lines?"): return
-        try: self.client.delete_journal_voucher(self.editing_voucher_id)
+        if not messagebox.askyesno("Delete Journal Voucher", f"Delete voucher {self.manual_no.get()} and all its lines?\nA copy stays in the audit log."): return
+        try: delete_voucher(self, self.editing_voucher_id)
         except Exception as exc: return messagebox.showerror("Journal Voucher", str(exc))
         self.editing_voucher_id = None; self.load_manual_vouchers(); self.new_manual_voucher(confirm=False); self.load_journal(); self.load_trial()
 

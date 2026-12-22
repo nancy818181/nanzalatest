@@ -215,16 +215,26 @@ class WindowTest(unittest.TestCase):
             self.assertLessEqual(page.winfo_width(), page.master.winfo_width())  # the page itself does not scroll sideways
             self.assertLess(bottom, self.app.winfo_rooty() + self.app.winfo_height())  # its scrollbar stays in the window
 
-    def test_unposted_list_opens_and_posts_a_draft(self):
+    def test_save_edit_and_delete_are_the_only_steps(self):
         draft = self.api.save_journal_voucher(voucher(date=f"11-03-{self.year}"), lines("530000001", "601100009", "77"), force_draft=True)["voucher"]
         self.app.show_unposted(); self.pump(0.3); tree = self.app.unposted_tree
-        iid = next(i for i, row in self.app.unposted_rows.items() if row["entry_id"] == draft["id"])
-        tree.selection_set(iid); self.app.open_unposted(); self.pump()
+        tree.selection_set(next(i for i, row in self.app.unposted_rows.items() if row["entry_id"] == draft["id"])); self.app.open_unposted(); self.pump()
         self.assertEqual(self.app.editing_voucher_id, draft["id"])
-        self.app.show_unposted(); self.pump(0.3)
-        tree.selection_set(next(i for i, row in self.app.unposted_rows.items() if row["entry_id"] == draft["id"])); self.app.post_unposted(); self.pump()
-        self.assertNotIn(draft["id"], [row["entry_id"] for row in self.app.unposted_rows.values()])
+        self.app.save_manual_invoice(); self.pump()  # Save posts a draft
         self.assertEqual(self.api.journal_voucher(draft["id"])["voucher"]["posting_status"], "posted")
+        sheet = self.app.voucher_sheet
+        for iid in sheet.tree.get_children(): sheet.rows[iid]["amount"] = "88"; self.app.recalculate_voucher_line(sheet.rows[iid])
+        self.app.save_manual_invoice(); self.pump()  # and corrects a posted one
+        detail = self.api.journal_voucher(draft["id"])
+        self.assertEqual((detail["voucher"]["posting_status"], [line["amount"] for line in detail["lines"]]), ("posted", [88.0, 88.0]))
+        self.app.duplicate_current_voucher(); self.app.save_manual_invoice(); self.pump()
+        self.assertEqual(self.api.journal_voucher(self.app.editing_voucher_id)["voucher"]["posting_status"], "posted")
+        for entry_id in (self.app.editing_voucher_id, draft["id"]):
+            self.app.open_voucher(entry_id); self.app.delete_current_voucher(); self.pump()
+            with self.assertRaises(RuntimeError): self.api.journal_voucher(entry_id)
+        def texts(widget): return [str(c.cget("text")) for c in widget.winfo_children() if isinstance(c, tk.Button)] + [t for c in widget.winfo_children() for t in texts(c)]
+        for page in (self.app.manual_tab, self.app.journal_tab, self.app.unposted_tab):
+            self.assertFalse([text for text in texts(page) if text.startswith(("Post", "Unpost ")) or text == "Unpost"])
 
 
 if __name__ == "__main__":

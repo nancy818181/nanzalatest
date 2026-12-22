@@ -4,7 +4,7 @@ from __future__ import annotations
 from desktop_brains_common import (  # 2.9.102: the names this module uses (no more 'import *')
     datetime, GOLD, LIGHT, messagebox, MUTED, NAVY, RED, tk, ttk
 )
-from desktop_common import digits_width, flow_toolbars, main_currency, refit_columns, share_width  # responsive controls / 2.9.134
+from desktop_common import DELETABLE, delete_entry, delete_voucher, digits_width, flow_toolbars, main_currency, refit_columns, share_width  # responsive controls / 2.9.134
 from desktop_brains_common import _date_text, _fmt, _num
 from decimal import Decimal
 import logging
@@ -584,7 +584,7 @@ class BalanceReportsMixin:
         bar = tk.Frame(page, bg=LIGHT); bar.pack(fill="x", padx=10, pady=(8, 2))
         self.action_button(bar, "Refresh", self.load_unposted).pack(side="left", padx=2)
         tk.Button(bar, text="Open", command=self.open_unposted, bg=GOLD, fg=NAVY, border=0, padx=16, pady=5, font=("Segoe UI", 9, "bold")).pack(side="left", padx=2)
-        tk.Button(bar, text="Post Voucher", command=self.post_unposted, bg=NAVY, fg="white", border=0, padx=12, pady=5).pack(side="left", padx=2)
+        tk.Button(bar, text="Delete", command=self.delete_unposted, bg=RED, fg="white", border=0, padx=12, pady=5).pack(side="left", padx=2)
         for text, fmt in (("Print", "print"), ("Excel", "xlsx"), ("PDF", "pdf")):
             self.action_button(bar, text, lambda f=fmt: self.export_unposted(f)).pack(side="left", padx=2)
         flow_toolbars(bar)
@@ -622,17 +622,16 @@ class BalanceReportsMixin:
         if row["source_type"] == "payroll" and hasattr(self, "payroll_tab"): return self.go_to_main_tab(self.payroll_tab)
         self.open_entry_source({**row, "entry_number": row["number"]})
 
-    def post_unposted(self):
-        """Post a draft Journal Voucher from the list; every other document is posted on its own screen or by its approval."""
+    def delete_unposted(self):
         selected = self.unposted_tree.selection()
         if not selected: return messagebox.showwarning("Unposted Entries", "Select an entry first")
-        row = self.unposted_rows[selected[0]]
-        if row["source_type"] != "journal_voucher": return messagebox.showinfo("Unposted Entries", "Open this document and post it on its own screen.")
-        if not messagebox.askyesno("Unposted Entries", f"Post {row['number']}   {row['date']}   {row['amount']:,.2f} {row['currency']} ?"): return
-        try: result = self.client.post_draft_voucher(row["entry_id"])
-        except (RuntimeError, OSError, ValueError) as exc: return messagebox.showerror("Unposted Entries", str(exc))
-        self.load_unposted(); self.load_manual_vouchers(); self.load_journal(); self.load_trial(); self.load_statement()
-        messagebox.showinfo("Unposted Entries", f"{result['number']} posted" if result["posted"] else f"{result['number']} now waits for approval")
+        row = self.unposted_rows[selected[0]]; admin = (self.current_user or {}).get("role") == "admin"
+        if row["source_type"] not in (DELETABLE if admin else ("journal_voucher",)):
+            return messagebox.showinfo("Unposted Entries", "Open this document and delete it on its own screen.")
+        if not messagebox.askyesno("Unposted Entries", f"Delete {row['number']}   {row['date']}   {row['amount']:,.2f} {row['currency']} ?\nA copy stays in the audit log."): return
+        try: delete_entry(self, row) if admin else delete_voucher(self, row["entry_id"])
+        except Exception as exc: return messagebox.showerror("Unposted Entries", str(exc))
+        self.load_unposted(); self.load_manual_vouchers(); self.load_journal()
 
     def show_unposted(self):
         self.go_to_main_tab(self.account_reports_tab)

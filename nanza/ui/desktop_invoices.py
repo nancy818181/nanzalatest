@@ -8,7 +8,7 @@ from desktop_common import (  # 2.9.102: the names this module uses (no more 'im
     ROUND_HALF_UP, SALE_TREATMENTS, sortable_date, TAXABLE_LABEL, tk, tr, ttk, uuid
 )
 from tkinter import simpledialog
-from desktop_common import vat_rate, vat_rate_text, vat_currency  # 2.9.72
+from desktop_common import ask_permanent_delete, vat_rate, vat_rate_text, vat_currency  # 2.9.72
 from desktop_common import main_currency  # 2.9.71
 from desktop_sales_invoice import SalesInvoiceMixin  # 2.9.94: the sales invoice screen
 from free_accounts import suggest_and_autocreate
@@ -476,6 +476,11 @@ class InvoicesMixin(SalesInvoiceMixin):
         if not selected: return messagebox.showwarning("Invoices","Select the invoice rows first (Ctrl / Shift or drag the mouse for several)")
         names=[(int(iid),self.invoice_rows.get(iid,{}).get("invoice_number") or iid) for iid in selected]
         shown=", ".join(str(n) for _i,n in names[:10])+(f" ... (+{len(names)-10})" if len(names)>10 else "")
+        permanent=ask_permanent_delete(self,"Invoices",f"{len(names)} selected invoice(s): {shown}")
+        if permanent is None: return
+        if permanent:
+            bulk_action("Invoices",names,lambda invoice_id:self.client.delete_permanently("invoice",invoice_id))
+            self.load_invoices(); self.load_dashboard(); self.load_journal(); self.load_trial(); return
         posted=any(self.invoice_rows.get(iid,{}).get("status")=="posted" for iid in selected)
         reason=simpledialog.askstring("Void Invoices", "Reason for voiding selected posted invoices (required):", parent=self) if posted else None
         if posted and not str(reason or "").strip(): return

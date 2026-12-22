@@ -849,6 +849,28 @@ def add_search_bar(tree, keep_tags=("section", "header", "group", "total")):
     return bar
 
 
+DELETABLE = ("journal_voucher", "invoice", "payment")  # the entries a list can delete with their document
+
+
+def ask_permanent_delete(app, title, shown, parent=None):
+    """The administrator's one question before a delete: True = delete, None = stop. Everybody else gets False: the usual
+    void with its own rules."""
+    if (getattr(app, "current_user", None) or {}).get("role") != "admin": return False
+    return True if messagebox.askyesno(title, f"Delete {shown}?\n\nIt is removed with its journal entries. A copy stays in the audit log.", parent=parent or app) else None
+
+
+def delete_entry(app, row):
+    """Delete the document of a journal row (voucher, invoice, receipt / payment)."""
+    kind = row["source_type"]
+    return app.client.delete_permanently(kind, row["entry_id"] if kind == "journal_voucher" else row["source_id"])
+
+
+def delete_voucher(app, entry_id):
+    """A manual voucher after its one question: the administrator removes a posted one too, others only a draft."""
+    admin = (getattr(app, "current_user", None) or {}).get("role") == "admin"
+    return app.client.delete_permanently("journal_voucher", entry_id) if admin else app.client.delete_journal_voucher(entry_id)
+
+
 def bulk_action(title, labels, action, parent=None):
     """2.9.69: run `action(key)` for every selected record; one question before, one summary after.
     labels = [(key, text shown)]. Returns the keys that were done."""
