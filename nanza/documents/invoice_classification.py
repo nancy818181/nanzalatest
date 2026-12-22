@@ -24,7 +24,7 @@ EXPENSE_CATEGORIES = (
       r"\b[A-Z0-9]{2}-?\d{3,4}\b(?=.*\b[A-Z]{3}/[A-Z]{3})", r"\b[A-Z]{3}/[A-Z]{3}\b", r"سفر", r"تذكرة", r"فندق")),
     ("Electricity", "6263.4", "626340000", "Electricity Expenses",
      (r"electricit", r"électricit", r"\bEDL\b", r"ed[li]\W{0,2}[gq]ov", r"\bkwh\b", r"\bgenerator\b", r"\bampere", r"\btranches?\b", r"\bbranchement",
-      r"\bconsommation\b", r"\bcompteur\b", r"كهرباء", r"مولد", r"عداد", r"اشتراك\s+كهرباء")),
+      r"\bconsommation\b", r"\bcompteur\b", r"\bmazout\b", r"كهرباء", r"مولد", r"مازوت", r"عداد", r"اشتراك\s+كهرباء")),
     ("Commissions", "6265.2", "626520000", "Commissions Paid to Agents",
      (r"\bcommissions?\b(?!\s+bancaire)", r"\baffiliate", r"\bbrokerage\b", r"\bcourtage", r"عمولة")),
     ("Rent", "6263.1", "626310000", "Rent Expenses", (r"\b(?:office\s+)?rent(?:al)?\b", r"\bloyer", r"إيجار")),
@@ -35,9 +35,34 @@ EXPENSE_CATEGORIES = (
     ("Advertising", "6269.3", "626930000", "Advertising & Marketing", (r"advertis", r"publicit", r"marketing", r"[إا]علان", r"دعاي[ةه]", r"تسويق")),
     ("Stationery", "6269.4", "626940000", "Stationery & Office Supplies", (r"stationery", r"office\s+supplies", r"papeterie", r"قرطاسية")),
     ("Professional fees", "6265.3", "626530000", "Legal & Consulting Fees", (r"\blegal\b", r"lawyer", r"consult", r"audit\s+fee", r"accounting\s+fee", r"avocat", r"محام", r"استشار")),
-    ("Subscriptions", "6266.2", "626620000", "Subscriptions", (r"subscription", r"abonnement")),
+    ("Subscriptions", "6266.2", "626620000", "Subscriptions", (r"subscription", r"abonnement", r"\bsoftware\b", r"\bweb\s*hosting\b", r"\bdomain\s+name\b")),
     ("Transport", "6261.1", "626110000", "Transport & Shipping", (r"\btransport(?:ation)?\b", r"freight", r"shipping", r"clearance", r"نقل", r"شحن")),
-    ("Bank charges", "6739", "673900000", "Bank Commissions", (r"bank\s+charges?", r"commission\s+bancaire")),
+    ("Bank charges", "6739", "673900000", "Bank Commissions", (r"bank\s+charges?", r"commission\s+bancaire", r"swift\s+(?:fee|charge)", r"عمولة\s+مصرفية")),
+    # 2.9.150: the other everyday expenses of a Lebanese company
+    ("Vehicle fuel", "6261.2", "626120001", "Vehicle Fuel",
+     (r"\bgasoline\b", r"\bpetrol\b", r"\bunleaded\b", r"\b9[58]\s*(?:oct|ron)", r"\bfuel\b", r"\bcarburants?\b", r"\bgas\s+station\b", r"بنزين", r"محروقات")),
+    ("Staff transport", "6261.2", "626120000", "Personnel Transportation", (r"\btaxi\b", r"\bparking\b", r"\bvalet\b", r"\buber\b", r"تاكسي", r"موقف\s+سيارات")),
+    ("Entertainment", "6264.1", "626410000", "Entertainment Expenses",
+     (r"\brestaurants?\b", r"\bcatering\b", r"\bcaf[eé]\b", r"\b(?:lunch|dinner|breakfast)\b", r"\bbeverages?\b", r"مطعم", r"ضيافة", r"حلويات")),
+    ("Medical", "6269.1", "626910000", "Medical Care", (r"\bhospital\b", r"\bclinic\b", r"\bpharmacy\b", r"\bpharmacie\b", r"\bmedical\s+(?:exam|test|care)", r"مستشفى", r"صيدلية")),
+    ("Cleaning", "6263.5", "626350000", "Building Maintenance & Cleaning", (r"\bcleaning\b", r"\bnettoyage\b", r"\bpest\s+control\b", r"\bjanitor", r"تنظيف", r"تنظيفات")),
+    ("Building charges", "6263.2", "626320000", "Condominium Charges", (r"\bcondominium\b", r"\bcommon\s+(?:charges|expenses)\b", r"\bsyndic\b", r"لجنة\s+(?:ال)?بناي[ةه]", r"خدمات\s+مشتركة")),
+    ("Security", "6269.9", "626990001", "Security & Guarding", (r"\bsecurity\s+(?:guard|service)s?", r"\bguarding\b", r"\bgardiennage\b", r"حراسة")),
+    ("Training", "6266.1", "626610000", "Training Fees", (r"\btraining\b", r"\bseminars?\b", r"\bworkshop\b", r"تدريب", r"دورة\s+تدريبية")),
+    ("Recruitment", "6265.4", "626540000", "Recruitment Fees", (r"\brecruitment\b", r"\brecrutement\b", r"توظيف")),
+    ("Municipal taxes", "642", "642000000", "Municipal Taxes & Duties", (r"\bmunicipality\b", r"\bmunicipal\s+(?:tax|fee|dut)", r"\bmunicipalit[eé]\b", r"رسوم?\s+بلدي[ةه]", r"القيمة\s+التأجيرية")),
+    ("Registration & notary", "644", "644000000", "Registration & Notary Fees", (r"\bnotary\b", r"\bnotaire\b", r"كاتب\s+(?:ال)?عدل", r"السجل\s+التجاري")),
+)
+# 2.9.150: well-known issuers. The name of the company that made the document says more than one word in its lines.
+ISSUER_WEIGHT = 3
+EXPENSE_ISSUERS = (
+    ("Electricity", (r"[ée]lectricit[ée]\s+du\s+liban", r"كهرباء\s+لبنان")),
+    ("Water", (r"\beaux?\s+de\s+beyrouth", r"مؤسسة\s+مياه")),
+    ("Telecom", (r"\bogero\b", r"أوجيرو", r"\bIDM\b", r"\bterranet\b", r"\bsodetel\b", r"\bcyberia\b", r"\binconet\b", r"\baramex\b", r"\bDHL\b", r"\bfedex\b",
+                 r"\bliban\s*post\b", r"\bmobile\s+interim\s+company")),
+    ("Vehicle fuel", (r"\bmedco\b", r"\bhypco\b", r"\bwardieh\b", r"\bcoral\s+oil\b", r"\bIPT\b", r"\btotalenergies\b", r"\btotal\s+liban\b", r"\buniterminals\b")),
+    ("Travel", (r"\bmiddle\s+east\s+airlines\b", r"\bbooking\.com\b", r"\bairbnb\b")),
+    ("Subscriptions", (r"\bmicrosoft\s+(?:365|ireland|corporation)", r"\badobe\b", r"\bgoogle\s+(?:workspace|cloud)", r"\bamazon\s+web\s+services\b", r"\bgodaddy\b")),
 )
 
 
@@ -47,8 +72,11 @@ def expense_classification(text):
     for category in EXPENSE_CATEGORIES:
         evidence = [match.group(0) for pattern in category[4]
                     if (match := re.search(pattern, text or "", re.I))]
-        if evidence and not (category[0] == "Travel" and len(evidence) < 2):
-            candidates.append({"category": category[:4], "score": len(evidence),
+        issuer = [match.group(0) for name, patterns in EXPENSE_ISSUERS if name == category[0] for pattern in patterns
+                  if (match := re.search(pattern, text or "", re.I))][:1]
+        weight = len(evidence) + ISSUER_WEIGHT * len(issuer); evidence += issuer
+        if evidence and not (category[0] == "Travel" and weight < 2):
+            candidates.append({"category": category[:4], "score": weight,
                                "evidence": list(dict.fromkeys(evidence))})
     candidates.sort(key=lambda item: item["score"], reverse=True)
     ambiguous = len(candidates) > 1 and candidates[0]["score"] == candidates[1]["score"]

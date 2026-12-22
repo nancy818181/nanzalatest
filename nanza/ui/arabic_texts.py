@@ -1608,6 +1608,8 @@ AR = {
             ' مع سنتها.'),
     'Input VAT used for':
         'الضريبة على المشتريات مستعملة لـ',
+    'Duplicate Line':
+        'نسخ السطر',
     'Insert Line':
         'إدراج سطر',
     'Installation ID':

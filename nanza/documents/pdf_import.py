@@ -362,15 +362,15 @@ _ARABIC_LETTER = re.compile(r"[\u0600-\u06FF]")
 _ARABIC_HINTS = ("المجموع", "الضريبة", "فاتورة", "التاريخ", "رقم", "القيمة", "المضافة", "شركة")
 
 
-def _logical_arabic(line):
+def _logical_arabic(line, turn=False):
     """Some PDFs store Arabic lines in visual (drawn right-to-left) order: put them back in reading order,
     keeping numbers and Latin words as they are."""
     if not _ARABIC_LETTER.search(line) or any(h in line for h in _ARABIC_HINTS): return line
     parts = re.split(r"(\s{3,})", line)
     if len(parts) > 1:  # 2.9.85: columns of a layout line are turned one by one ("DIWAN GROUP C.S.      <Arabic name>")
-        return "".join(_logical_arabic(part) if not part.isspace() else part for part in parts)
+        return "".join(_logical_arabic(part, turn) if not part.isspace() else part for part in parts)
     reversed_line = line[::-1]
-    if not any(h in reversed_line for h in _ARABIC_HINTS): return line
+    if not turn and not any(h in reversed_line for h in _ARABIC_HINTS): return line
     return re.sub(r"[0-9A-Za-z.,:/%$€#\-]+", lambda m: m.group(0)[::-1], reversed_line)
 
 
@@ -380,7 +380,11 @@ def normalize_invoice_text(text):
     import unicodedata
     text = unicodedata.normalize("NFKC", text or "")
     text = text.translate(str.maketrans("یکھۀ", "يكهه"))  # 2.9.85: Persian yeh / keheh / heh of Lebanese fonts -> Arabic
-    lines = [_logical_arabic(line) for line in text.splitlines()]
+    source = text.splitlines(); lines = [_logical_arabic(line) for line in source]
+    known = sum(1 for line in source if any(h in line for h in _ARABIC_HINTS))
+    if sum(1 for before, after in zip(source, lines) if before != after) > known:
+        # 2.9.150: the document is written in drawn order: its other lines (names, descriptions) are turned too
+        lines = [_logical_arabic(line, turn=True) for line in source]
     # a label alone on its line followed by a line that is only an amount (common with right-to-left layouts): read them together
     joined = []; amount_only = re.compile(r"^\s*[-+]?[\d.,]+\s*(?:USD|LBP|EUR|AED|SAR|L\.?L\.?|\$|€|ل\.ل\.?)?\s*$", re.I)
     for line in lines:
@@ -1114,6 +1118,8 @@ def _parse_invoice_text(path, text):
     result["currency"] = _invoice_currency(text)
     result["total"] = _invoice_total_after(text)
     result["vat"] = _vat_amount_after(text, result["currency"])
+    if result["vat"] in range(1990, 2101) and result["total"] and result["vat"] > result["total"] / 2:
+        result["vat"] = None  # 2.9.150: the year of "Municipal tax 2026" is not an amount
     result["subtotal"] = _amount_after(text, ("subtotal", "sub-total", "sub total", "before vat", "total ht", "net amount", "excl", *ARABIC_SUBTOTAL))
     if result["subtotal"] is None:
         result["subtotal"] = _subtotal_from_tax_breakdown(text)

@@ -249,9 +249,16 @@ def enrich(reading, accounts=(), suppliers=(), existing_documents=()):
             "reason": "Confirm direction and linked original invoice",
         }
     result["account_suggestion"] = chart_suggestion(text, accounts, result["classification"]["category"])
-    result["suggested_account"] = result["account_suggestion"].get("account_code") or ""
-    result["suggested_account_9"] = result["suggested_account"]
-    result["suggested_account_name"] = result["account_suggestion"].get("account_name") or ""
+    recognised = (result.get("expense_classification") or {}).get("category")
+    if recognised and result.get("suggested_account_9") and result["classification"]["category"] != "fixed_asset" and kind not in ("credit_note", "debit_note"):
+        # 2.9.150: the expense recognised from the words of the document stays. It was replaced here by a comparison of the
+        # whole document with the account names, which nearly never finds one - and the account came out empty.
+        result["account_suggestion"] = {"account_code": result["suggested_account_9"], "account_name": result.get("suggested_account_name") or recognised[3],
+                                        "confidence": None, "reason": f"Recognised expense: {recognised[0]}"}
+    else:
+        result["suggested_account"] = result["account_suggestion"].get("account_code") or ""
+        result["suggested_account_9"] = result["suggested_account"]
+        result["suggested_account_name"] = result["account_suggestion"].get("account_name") or ""
     name = normalized(result.get("party_name"))
     matches = [p for p in suppliers if name and normalized(p.get("name")) == name]
     result["supplier_match"] = (

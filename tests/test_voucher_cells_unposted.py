@@ -163,6 +163,25 @@ class WindowTest(unittest.TestCase):
         sheet._editor.event_generate("<Up>"); self.pump(0.05)  # an arrow leaves the cell being typed
         self.assertEqual((rows.index(tree.focus()), self.app.focus_get()), (0, tree))
 
+    def test_insert_and_duplicate_line(self):
+        rows = self.new_voucher()
+        for iid, account, side in ((rows[0], "530000001", "D"), (rows[1], "601100009", "C")):
+            self.type_in(iid, "account", account); self.type_in(iid, "side", side); self.type_in(iid, "amount", "50")
+        tree = self.sheet.tree; self.sheet.mark_cell(rows[0], "account"); self.app.duplicate_manual_item(); self.pump()
+        lines_now = self.sheet.ordered()
+        self.assertEqual([(row["account"].split(" - ")[0], row["side"], float(row["amount"])) for row in lines_now],
+                         [("530000001", "D", 50.0), ("530000001", "D", 50.0), ("601100009", "C", 50.0)])
+        self.assertEqual(tree.index(tree.focus()), 1)
+        self.type_in(tree.focus(), "amount", "25"); self.assertEqual(float(self.sheet.ordered()[0]["amount"]), 50.0)  # a copy, not the same line
+        self.sheet.mark_cell(tree.get_children()[2], "account"); self.app.insert_manual_item(); self.pump()
+        self.assertEqual([bool(row.get("account")) for row in self.sheet.ordered()], [True, True, False, True])
+        self.sheet.tree.selection_set(tree.get_children()[2]); self.app.remove_manual_item()
+        self.type_in(tree.get_children()[2], "amount", "75"); self.app.save_manual_invoice(); self.pump()
+        saved = self.app.editing_voucher_id; self.assertIsNotNone(saved, self.messages)
+        self.app.duplicate_current_voucher(); self.pump(); self.app.save_manual_invoice(); self.pump()  # Duplicate: the whole voucher again
+        self.assertNotEqual(self.app.editing_voucher_id, saved)
+        self.assertEqual([line["amount"] for line in self.api.journal_voucher(self.app.editing_voucher_id)["lines"]], [50.0, 25.0, 75.0])
+
     def test_closing_the_search_without_a_choice_returns_to_the_cell(self):
         rows = self.new_voucher(); self.sheet.mark_cell(rows[1], "account"); self.sheet.tree.event_generate("<F2>"); self.pump()
         window = next(w for w in self.app.winfo_children() if isinstance(w, tk.Toplevel) and "Account" in w.title())

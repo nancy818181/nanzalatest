@@ -131,6 +131,7 @@ class ExpensesMixin:
     def new_expense(self):
         f = self.expense_form; v = f["vars"]; f["id"] = None; f["pdf"] = None; f["vat_typed"] = False; f["pdf_vat_review"] = False; f["pdf_suggested_type"] = ""
         f["supplier_hint"] = ""  # 2.9.120: the supplier read on the PDF (the posting rule is learned for it)
+        f["carried_accounts"] = {key: v[key].get() for key in ("account", "no_vat_account")}  # kept for typing; a PDF brings its own
         f["org"].set("Yes")
         for key in ("description", "with_vat", "without_vat", "vat", "reference"): v[key].set("")
         v["date"].set(self.fiscal_today()); f["non_deductible"].set(False); f["tax_non_deductible"].set(False); f["department"].set("(none)"); f["project"].set("(none)")
@@ -169,6 +170,9 @@ class ExpensesMixin:
         for key in ("with_vat", "without_vat"):
             if amounts[key] is not None and not v[key].get(): v[key].set(f"{amounts[key]:.2f}")
         if amounts["vat"] is not None: v["vat"].set(f"{amounts['vat']:.2f}")
+        for key, value in (f.get("carried_accounts") or {}).items():
+            if value and v[key].get() == value: v[key].set("")  # 2.9.150: the account of the expense saved before is not this one's
+        f["carried_accounts"] = {}
         account = ExpensesMixin.expense_account_from_pdf(self, data)  # 2.9.97: travel -> 626420000, electricity -> 626340000 (opened if missing)
         if account:
             from desktop_common import account_label
@@ -177,10 +181,20 @@ class ExpensesMixin:
         f["supplier_hint"] = supplier
         rule_note = ExpensesMixin.apply_expense_rule(self, supplier, data.get("text") or "", [v["description"].get()]) if supplier else ""
         self.expense_amounts_changed("none")
+        rule_note = rule_note or ExpensesMixin.expense_recognition_note(data)
         suggestion=f["pdf_suggested_type"]
         f["pdf_label"].config(text=f"{Path(path).name}: {data.get('notes', '')}" +
                               (f"; Suggested Type: {suggestion} (review before Save)" if suggestion else
                                "; Type unclear; confirm this is a paid Expense before Save") + (f"; {rule_note}" if rule_note else ""), fg=NAVY)
+
+    @staticmethod
+    def expense_recognition_note(data):
+        """2.9.150: which expense the document is and why, or what to choose between; never a silent guess."""
+        found = data.get("expense_classification") or {}; candidates = found.get("candidates") or []
+        if found.get("status") == "suggested" and candidates:
+            return f"Expense recognised: {candidates[0]['category'][0]} ({', '.join(candidates[0]['evidence'][:3])}) - check before Save"
+        if candidates: return "Expense not certain: " + " or ".join(c["category"][0] for c in candidates[:3]) + " - choose the account"
+        return "Expense not recognised - choose the account; the next one of this supplier is filled the same way"
 
     def apply_expense_rule(self, supplier, text="", lines=()):
         """2.9.120: an expense of a supplier already posted before is filled with the same accounts. Returns what was done."""

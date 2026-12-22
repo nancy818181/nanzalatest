@@ -494,6 +494,7 @@ class BrainsScreensMixin(BalanceReportsMixin):
         self.action_button(line_bar,"Add Line",self.add_manual_item).pack(side="left",padx=(14,2),pady=4)
         self.action_button(line_bar,"New Account",self.create_voucher_account).pack(side="left",padx=2,pady=4)
         self.action_button(line_bar,"Insert Line",self.insert_manual_item).pack(side="left",padx=2,pady=4)
+        self.action_button(line_bar,"Duplicate Line",self.duplicate_manual_item).pack(side="left",padx=2,pady=4)
         tk.Button(line_bar,text="Delete Line",command=self.remove_manual_item,bg=RED,fg="white",border=0,padx=10).pack(side="left",padx=2,pady=4)
         self.action_button(line_bar,"Show Rates",self.toggle_voucher_rates).pack(side="left",padx=(8,2),pady=4)
         self.action_button(line_bar,"Unposted Entries",self.show_unposted).pack(side="left",padx=(8,2),pady=4)
@@ -740,6 +741,14 @@ class BrainsScreensMixin(BalanceReportsMixin):
         if previous and isinstance(index,int) and index>0: row["description"]=previous[index-1].get("description") or ""
         new = self.voucher_sheet.insert(row, index)
         self.voucher_sheet.tree.selection_set(new); self.voucher_sheet.tree.focus(new); self.after(30, lambda: self.voucher_sheet.edit(new, "account"))
+
+    def duplicate_manual_item(self):
+        """2.9.150: the selected line again, just below it, with its account, text, side, amount and rates."""
+        iid, row = self.voucher_sheet.selected()
+        if not iid: return messagebox.showwarning("Journal Voucher", "Select a line first")
+        copy = {key: value for key, value in row.items() if not key.startswith("_") and key != "line"}
+        new = self.voucher_sheet.insert(self.recalculate_voucher_line(copy), self.voucher_sheet.tree.index(iid) + 1)
+        self.voucher_sheet.mark_cell(new, "amount"); self.update_manual_totals()
 
     def remove_manual_item(self):
         if not self.voucher_sheet.delete_selected(): return messagebox.showwarning("Journal Voucher", "Select a line first")
