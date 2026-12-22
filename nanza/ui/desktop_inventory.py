@@ -134,7 +134,8 @@ class InventoryMixin:
             else: widget = tk.Entry(form, textvariable=self.item_vars[key], width=width)
             item_fields.append((caption, widget))
             if key == "brand": self.item_brand_widgets = (caption, widget)
-        self.item_link_label = tk.Label(form, text="", bg=LIGHT, fg=NAVY, anchor="w", justify="left", wraplength=620)
+        self.item_link_label = tk.Label(form, text="", bg=LIGHT, fg=NAVY, anchor="w", justify="left", wraplength=620,
+                                        width=1)  # 2.9.150: asks for no width; its wrapping followed the page and the page followed it, without end
         self.item_cost_label = tk.Label(form, text="Cost price (average of purchases): -", bg=LIGHT, fg="#1a5fb4", cursor="hand2", font=("Segoe UI", 9, "bold",
                 "underline"))
         # The cost is a link: click it to open the item's Stock Card (each purchase / sale and the running average cost).
@@ -162,7 +163,9 @@ class InventoryMixin:
                 # list gets more of the available height. Drop columns before
                 # the labels and full account names become cramped.
                 columns = 4 if width >= 1450 else 3 if width >= 1050 else 2 if width >= 690 else 1
-                if layout_state["columns"] != columns:
+                before = layout_state["columns"]
+                if before and columns > before and width < {2: 690, 3: 1050, 4: 1450}[before + 1] + 80: columns = before  # no flicker at a limit
+                if before != columns:
                     layout_state["columns"] = columns
                     for column in range(6): form.grid_columnconfigure(column, weight=0, uniform="")
                     for index, (caption, widget) in enumerate(item_fields):
