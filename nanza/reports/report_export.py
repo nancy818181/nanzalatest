@@ -812,7 +812,7 @@ def classic_trial_columns(section, *, currency_labels=False):
     rows = []
     for currency, split_total, row in zip(header["currencies"], header["usd_totals"], section["rows"]):
         code, name, debit, credit, usd, debit_lbp, credit_lbp, lbp = row
-        usd_debit, usd_credit = split_total if split_total is not None else (max(usd, 0), max(-usd, 0))
+        usd_debit, usd_credit = split_total if split_total is not None else (max(usd, 0.0), max(-usd, 0.0))
         rows.append([code, currency, name, debit, credit, usd_debit, usd_credit,
                      debit_lbp, credit_lbp, lbp])
     headers = ["Account No", "Curr", "Description", "Debit", "Credit",
