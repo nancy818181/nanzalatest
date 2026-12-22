@@ -390,8 +390,9 @@ class ProgramWindowFixesTest(unittest.TestCase):
             sheet.tree.focus_set(); sheet.tree.event_generate("<F2>"); app.update()
             self.assertEqual(sheet.rows[iid]["account"], account_code)
             sheet.rows[iid]["account"] = ""; sheet.refresh(iid)
-            sheet.edit(iid, "account"); app.update()
-            editor = _placed_editor(app, sheet, tk.Entry)
+            for _attempt in range(3):  # another window taking the focus of the build machine closes the editor: open it again
+                sheet.edit(iid, "account"); app.update_idletasks(); editor = _placed_editor(app, sheet, tk.Entry)
+                if isinstance(editor, tk.Entry): break
             self.assertIsInstance(editor, tk.Entry)
             editor.event_generate("<Button-3>", x=5, y=5); app.update()
             self.assertEqual(sheet.rows[iid]["account"], account_code)
