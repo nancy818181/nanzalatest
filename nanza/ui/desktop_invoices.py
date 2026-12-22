@@ -450,7 +450,7 @@ class InvoicesMixin(SalesInvoiceMixin):
                     self.edit_purchase()
                 PurchasesMixin._refresh_loaded_invoice_reports(self)
             else:
-                self.load_invoices(); self.load_dashboard(); reports_changed(self)
+                self.load_invoices(); reports_changed(self)
             paid=float(values.get("amount_paid") or 0)
             messagebox.showinfo("Invoices",
                     "Invoice updated successfully"+(f". Payment of {paid:,.2f} posted to {values.get('cash_account') or ('531' if (values.get('payment_method') or '').lower()=='cash' else '512')} (see its account statement)." if paid else ""))
@@ -484,7 +484,7 @@ class InvoicesMixin(SalesInvoiceMixin):
         if permanent is None: return
         if permanent:
             bulk_action("Invoices",names,lambda invoice_id:self.client.delete_permanently("invoice",invoice_id))
-            self.load_invoices(); self.load_dashboard(); reports_changed(self); return
+            self.load_invoices(); reports_changed(self); return
         posted=any(self.invoice_rows.get(iid,{}).get("status")=="posted" for iid in selected)
         reason=simpledialog.askstring("Void Invoices", "Reason for voiding selected posted invoices (required):", parent=self) if posted else None
         if posted and not str(reason or "").strip(): return
@@ -493,7 +493,7 @@ class InvoicesMixin(SalesInvoiceMixin):
                      else "Draft invoices will be deleted.")
         if not messagebox.askyesno("Invoices",f"{action} {len(names)} selected invoice(s)?\n{shown}\n\n{explanation}"): return
         bulk_action("Invoices",names,lambda invoice_id:self.client.delete_invoice(invoice_id,reason=reason))
-        self.load_invoices(); self.load_dashboard(); reports_changed(self)
+        self.load_invoices(); reports_changed(self)
 
     INVOICE_ACCOUNT_FIELDS = (("expense_account","Purchases / Expense / Sales account"),("vat_account","VAT account"),
                               ("expense_no_vat_account","Non-deductible account"),("supplier_account","Customer / Supplier account"),
@@ -518,7 +518,7 @@ class InvoicesMixin(SalesInvoiceMixin):
             if not messagebox.askyesno("Invoices",f"Put account {code} as the {field.get().lower()} of {len(selected)} row(s)?",parent=window): return
             try: result=self.client.set_invoices_account([int(i) for i in selected],key,code)
             except Exception as exc: return messagebox.showerror("Invoices",str(exc),parent=window)
-            window.destroy(); self.load_invoices(); self.load_dashboard(); reports_changed(self)
+            window.destroy(); self.load_invoices(); reports_changed(self)
             skipped=result.get("skipped") or []
             text=f'{len(result.get("done") or [])} row(s) now use {result.get("account")}.'
             if skipped: text+=f"\n\nNot changed ({len(skipped)}):\n"+"\n".join(skipped[:15])+(f"\n... and {len(skipped)-15} more" if len(skipped)>15 else "")
@@ -550,7 +550,7 @@ class InvoicesMixin(SalesInvoiceMixin):
             if not messagebox.askyesno("Check Sales Accounts",f"Correct the accounts of {len(ids)} sale(s)? A backup is recommended first (Settings > Backup & Restore).",parent=window): return
             try: result=self.client.fix_sales_accounts([int(i) for i in ids])
             except Exception as exc: return messagebox.showerror("Check Sales Accounts",str(exc),parent=window)
-            window.destroy(); self.load_invoices(); self.load_dashboard(); reports_changed(self)
+            window.destroy(); self.load_invoices(); reports_changed(self)
             skipped=result.get("skipped") or []
             text=f'{len(result.get("done") or [])} sale(s) corrected.'+(f"\n\nNot corrected ({len(skipped)}):\n"+"\n".join(skipped[:15]) if skipped else "")
             (messagebox.showwarning if skipped else messagebox.showinfo)("Check Sales Accounts",text)
@@ -564,7 +564,7 @@ class InvoicesMixin(SalesInvoiceMixin):
         if invoice_id is None: return
         try: created=self.client.duplicate_invoice(invoice_id)
         except Exception as exc: return messagebox.showerror("Invoices",str(exc))
-        self.load_invoices(); self.load_dashboard(); reports_changed(self)
+        self.load_invoices(); reports_changed(self)
         messagebox.showinfo("Invoices",f'Invoice duplicated as {created["invoice_number"]}')
 
     def cancel_selected_invoice(self):
@@ -580,7 +580,7 @@ class InvoicesMixin(SalesInvoiceMixin):
             if not reason.get().strip(): return messagebox.showwarning("Cancel Invoice","Enter a cancellation reason",parent=window)
             try: self.client.cancel_invoice(invoice_id,reason.get().strip())
             except Exception as exc: return messagebox.showerror("Cancel Invoice",str(exc),parent=window)
-            window.destroy(); self.load_invoices(); self.load_dashboard(); reports_changed(self)
+            window.destroy(); self.load_invoices(); reports_changed(self)
             messagebox.showinfo("Cancel Invoice","Invoice cancelled and reversing journal entry created")
         tk.Button(window,text="Confirm Cancellation",command=confirm,bg="#8B1E1E",fg="white",border=0,padx=18,pady=7).grid(row=1,column=0,columnspan=2,pady=12)
 
@@ -671,7 +671,7 @@ class InvoicesMixin(SalesInvoiceMixin):
                 created=self.client.create_invoice_return(invoice_id,selections,parsed_date,return_request_id)
             except Exception as exc:
                 return messagebox.showerror(title,str(exc),parent=window)
-            window.destroy(); self.load_invoices(); self.load_dashboard(); reports_changed(self)
+            window.destroy(); self.load_invoices(); reports_changed(self)
             messagebox.showinfo(title,f"Posted {created['invoice_number']} linked to {invoice['invoice_number']}. "
                               "No cash refund or allocation was created.")
         buttons=tk.Frame(window,bg=LIGHT); buttons.pack(pady=10)
@@ -803,7 +803,7 @@ class InvoicesMixin(SalesInvoiceMixin):
                   "vat_rate":0 if deductible==0 else vat*100/deductible,"vat":vat,"total":total}
             try: self.client.create_manual_invoice(values,[item])
             except Exception as exc: return messagebox.showerror("Invoices",str(exc),parent=window)
-            window.destroy(); self.load_invoices(); self.load_dashboard(); reports_changed(self); self.load_statement_parties()
+            window.destroy(); self.load_invoices(); reports_changed(self); self.load_statement_parties()
             messagebox.showinfo("Invoices","Invoice row added successfully")
         tk.Button(form,text="Save Invoice",command=save,bg=GOLD,fg=NAVY,font=("Segoe UI",10,"bold"),border=0,padx=24,pady=8).grid(row=11,column=0,columnspan=4,pady=16)
 
@@ -832,6 +832,6 @@ class InvoicesMixin(SalesInvoiceMixin):
                 return messagebox.showwarning("Invoices","Enter a description and valid amounts",parent=window)
             try: self.client.add_invoice_item(invoice_id,item)
             except Exception as exc: return messagebox.showerror("Invoices",str(exc),parent=window)
-            window.destroy(); self.load_invoices(); self.load_dashboard(); reports_changed(self)
+            window.destroy(); self.load_invoices(); reports_changed(self)
             messagebox.showinfo("Invoices","Item added and invoice totals updated")
         tk.Button(window,text="Add Item",command=save,bg=GOLD,fg=NAVY,font=("Segoe UI",10,"bold"),border=0,padx=24,pady=8).grid(row=7,column=0,columnspan=2,pady=14)

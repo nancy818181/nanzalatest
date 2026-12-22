@@ -571,7 +571,7 @@ class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
             for row in remaining: self.import_sheet.insert(row)
             self.import_rows = remaining
             if remaining and self.import_replace.get(): self.import_replace.set(False)
-        self.load_dashboard(); reports_changed(self, invoices=True); self.load_transactions()
+        reports_changed(self, invoices=True); self.load_transactions()
 
     def start_import_asset_review(self,row):
         """Route an Assets preview row to the register, never to invoice import/posting."""

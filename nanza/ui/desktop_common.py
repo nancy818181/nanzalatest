@@ -207,6 +207,7 @@ _NOT_AMOUNT = ("account", "name", "date", "status", "method", "type", "descripti
 def is_amount_column(key, label=""):
     """True for a column that holds amounts (shown on the right, like a spreadsheet)."""
     text = f"{key} {label}".strip().casefold()
+    if str(label).casefold() in ("cash in", "cash out"): return True
     if any(word in text for word in ("vat_status", "vat deductible", "vat treatment", "currency", "date", "rate date")): return False
     words = str(key).casefold().replace("_", " ").split() + str(label).casefold().split()
     if any(w in _NOT_AMOUNT for w in words) and not any(w in ("debit", "credit", "balance", "total", "amount") for w in words): return False
@@ -980,6 +981,13 @@ def reports_changed(app, invoices=False):
     refresh_when_shown(app, "load_journal", "journal_tab", "journal_tree")
     refresh_when_shown(app, "load_trial", "trial_tab", "trial_state")
     refresh_when_shown(app, "load_statement", "statement_tab", "statement_state")
+    if "main_notebook" not in app.__dict__: return
+    # 2.9.150: these kept the figures of before the save until Apply or Refresh was pressed
+    refresh_when_shown(app, "load_dashboard", "dashboard_tab", "dashboard_cards")
+    refresh_when_shown(app, "load_profit_loss", "pnl_tab", "pnl_tree")
+    refresh_when_shown(app, "load_financial_reports", "reports_tab", "ledger_tree")
+    if app.__dict__.get("_ageing_loaded"): refresh_when_shown(app, "load_ageing_report", "aging_page", "aging_tree")
+    refresh_when_shown(app, "load_inventory", "inventory_tab", "items_tree")
 
 
 DELETABLE = ("journal_voucher", "invoice", "payment")  # the entries a list can delete with their document

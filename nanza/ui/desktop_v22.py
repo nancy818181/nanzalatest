@@ -457,7 +457,7 @@ class V22Mixin:
         box = tk.Frame(parent, bg=LIGHT); box.pack(fill="both", expand=True, padx=12, pady=(4, 8))
         bar = tk.Frame(box, bg=LIGHT); bar.pack(fill="x")
         self.dash_basis = tk.StringVar(value="USD")
-        tk.Label(bar, text=f"Year {getattr(self, 'current_fiscal_year', '')} - charts in", bg=LIGHT, fg=NAVY, font=("Segoe UI", 10, "bold")).pack(side="left")
+        tk.Label(bar, text="Charts in", bg=LIGHT, fg=NAVY, font=("Segoe UI", 10, "bold")).pack(side="left")
         box_basis = ttk.Combobox(bar, textvariable=self.dash_basis, values=["USD", "LBP"], state="readonly", width=5); box_basis.pack(side="left", padx=6)
         box_basis.bind("<<ComboboxSelected>>", lambda _e: self.load_dashboard_charts())
         grid = tk.Frame(box, bg=LIGHT); grid.pack(fill="both", expand=True, pady=(4, 0))
@@ -481,7 +481,7 @@ class V22Mixin:
 
         grid.bind("<Destroy>", cancel_redraw)
         for index, key in enumerate(("months", "receivables", "top_clients", "cash")):
-            canvas = tk.Canvas(grid, bg="white", highlightthickness=1, highlightbackground="#dfe6ee", height=190)
+            canvas = tk.Canvas(grid, bg="white", highlightthickness=1, highlightbackground="#dfe6ee", height=205)
             canvas.grid(row=index // 2, column=index % 2, sticky="nsew", padx=4, pady=4); self.dash_canvases[key] = canvas
             canvas.bind("<Configure>", schedule_redraw)
         for col in range(2): grid.grid_columnconfigure(col, weight=1)
@@ -504,44 +504,58 @@ class V22Mixin:
         data = getattr(self, "dash_data", None)
         if not data or not getattr(self, "dash_canvases", None): return
         basis = data["basis"]
-        self._bar_chart(self.dash_canvases["months"], f"Sales vs purchases & expenses by month (HT, {basis})", [m[0] for m in data["months"]],
-                        [("Sales", "#1F6E8C", [m[1] for m in data["months"]]), ("Purchases", GOLD, [m[2] for m in data["months"]])])
+        self._bar_chart(self.dash_canvases["months"], f"Income, expenses and profit by month ({basis})", [m[0] for m in data["months"]],
+                        [("Income", "#1F6E8C", [m[1] for m in data["months"]]), ("Expenses", GOLD, [m[2] for m in data["months"]])],
+                        line=("Profit", "#2E7D5B", [m[1] - m[2] for m in data["months"]]))
         self._bar_chart(self.dash_canvases["receivables"], f"Receivables by age ({basis})", [r[0].replace(" days", "d") for r in data["receivables"]],
                         [("Open", "#8B1E1E", [r[1] for r in data["receivables"]])])
         self._hbar_chart(self.dash_canvases["top_clients"], f"Top 5 clients (TTC, {basis})", data["top_clients"], "#1F6E8C")
-        self._hbar_chart(self.dash_canvases["cash"], f"Cash and bank balances ({basis})", data["cash"], "#2E7D5B")
+        self._hbar_chart(self.dash_canvases["cash"], f"Cash and bank balances ({basis})",
+                         [[(data.get("cash_names") or {}).get(code) or code, value] for code, value in data["cash"]], "#2E7D5B")
 
     def _short(self, value):
         value = float(value); sign = "-" if value < 0 else ""; value = abs(value)
         return f"{sign}{value / 1e9:.1f}B" if value >= 1e9 else f"{sign}{value / 1e6:.1f}M" if value >= 1e6 else f"{sign}{value / 1e3:.1f}K" if value >= 1e4 else f"{sign}{value:,.0f}"
 
-    def _bar_chart(self, canvas, title, labels, series):
+    def _bar_chart(self, canvas, title, labels, series, line=None):
+        """Bars per label; `line` (name, colour, values) is drawn over them. Amounts below zero go under the zero line."""
         canvas.delete("all"); width = max(canvas.winfo_width(), 300); height = max(canvas.winfo_height(), 160)
-        canvas.create_text(10, 8, anchor="nw", text=title, fill=NAVY, font=("Segoe UI", 9, "bold"))
-        values = [v for _n, _c, vals in series for v in vals]; top = max([1.0] + [abs(v) for v in values])
+        canvas.create_text(12, 9, anchor="nw", text=title, fill=NAVY, font=("Segoe UI", 10, "bold"))
+        shown = [*series, *([line] if line else [])]
+        values = [v for _n, _c, vals in shown for v in vals]
         if not any(values): canvas.create_text(width / 2, height / 2, text="No data yet", fill="#8a96a3"); return
-        left, bottom, chart_h = 40, height - 22, height - 60
-        slot = (width - left - 10) / max(1, len(labels)); bar = max(4, min(22, slot / (len(series) + 1)))
+        x = 12  # the legend has its own line under the title: it was cut at the edge on narrow windows
+        for name, color, vals in shown:
+            canvas.create_rectangle(x, 32, x + 9, 41, fill=color, outline="")
+            text = canvas.create_text(x + 13, 36, anchor="w", text=f"{name} {self._short(sum(vals))}", font=("Segoe UI", 8), fill=NAVY)
+            x = canvas.bbox(text)[2] + 14
+        top = max(0.0, max(values)); low = min(0.0, min(values)); span = (top - low) or 1.0
+        left, upper, lower = 48, 54, height - 22
+        place = lambda value: lower - (lower - upper) * (value - low) / span
+        slot = (width - left - 12) / max(1, len(labels)); bar = max(3, min(20, slot / (len(series) + 1)))
         for step in range(4):
-            y = bottom - chart_h * step / 3; canvas.create_line(left, y, width - 8, y, fill="#eef2f6")
-            canvas.create_text(left - 4, y, anchor="e", text=self._short(top * step / 3), fill="#8a96a3", font=("Segoe UI", 7))
+            value = low + span * step / 3; y = place(value)
+            canvas.create_line(left, y, width - 10, y, fill="#eef2f6"); canvas.create_text(left - 5, y, anchor="e", text=self._short(value), fill="#8a96a3", font=("Segoe UI", 7))
+        canvas.create_line(left, place(0), width - 10, place(0), fill="#b8c4d0")
         for i, label in enumerate(labels):
             x0 = left + i * slot + (slot - bar * len(series)) / 2
             for j, (_name, color, vals) in enumerate(series):
-                h = chart_h * max(0, vals[i]) / top; canvas.create_rectangle(x0 + j * bar, bottom - h, x0 + (j + 1) * bar - 1, bottom, fill=color, outline="")
-            canvas.create_text(left + i * slot + slot / 2, bottom + 9, text=label, fill="#5f6b76", font=("Segoe UI", 7))
-        for j, (name, color, vals) in enumerate(series):
-            x = width - 170 + j * 85; canvas.create_rectangle(x, 11, x + 10, 19, fill=color, outline=""); canvas.create_text(x + 14, 15, anchor="w",
-                    text=f"{name} {self._short(sum(vals))}", font=("Segoe UI", 7), fill=NAVY)
+                if vals[i]: canvas.create_rectangle(x0 + j * bar, place(max(0, vals[i])), x0 + (j + 1) * bar - 1, place(min(0, vals[i])), fill=color, outline="")
+            canvas.create_text(left + i * slot + slot / 2, height - 10, text=label, fill="#5f6b76", font=("Segoe UI", 7))
+        if line:
+            active = [i for i in range(len(labels)) if any(vals[i] for _n, _c, vals in series)]
+            points = [(left + i * slot + slot / 2, place(line[2][i])) for i in active]
+            if len(points) > 1: canvas.create_line(*[c for point in points for c in point], fill=line[1], width=2)
+            for px, py in points: canvas.create_oval(px - 3, py - 3, px + 3, py + 3, fill="white", outline=line[1], width=2)
 
     def _hbar_chart(self, canvas, title, rows, color):
         canvas.delete("all"); width = max(canvas.winfo_width(), 300); height = max(canvas.winfo_height(), 160)
-        canvas.create_text(10, 8, anchor="nw", text=title, fill=NAVY, font=("Segoe UI", 9, "bold"))
+        canvas.create_text(12, 9, anchor="nw", text=title, fill=NAVY, font=("Segoe UI", 10, "bold"))
         if not rows: canvas.create_text(width / 2, height / 2, text="No data yet", fill="#8a96a3"); return
-        top = max([1.0] + [abs(v) for _l, v in rows]); line_h = min(26, (height - 36) / len(rows)); label_w = 150
+        top = max([1.0] + [abs(v) for _l, v in rows]); line_h = min(28, (height - 40) / len(rows)); label_w = min(190, width * .36)
         for i, (label, value) in enumerate(rows):
-            y = 32 + i * line_h; w = (width - label_w - 70) * abs(value) / top
-            canvas.create_text(10, y + line_h / 2, anchor="w", text=str(label)[:24], fill=NAVY, font=("Segoe UI", 8))
+            y = 36 + i * line_h; w = (width - label_w - 70) * abs(value) / top
+            canvas.create_text(10, y + line_h / 2, anchor="w", text=str(label)[:max(12, int(label_w / 7))], fill=NAVY, font=("Segoe UI", 8))
             canvas.create_rectangle(label_w, y + 4, label_w + w, y + line_h - 4, fill=color if value >= 0 else "#8B1E1E", outline="")
             canvas.create_text(label_w + w + 6, y + line_h / 2, anchor="w", text=self._short(value), fill="#5f6b76", font=("Segoe UI", 8))
 

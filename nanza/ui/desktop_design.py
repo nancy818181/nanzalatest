@@ -122,7 +122,7 @@ class _TabBar:
     PAD = (14, 8)
 
     def __init__(self, notebook):
-        self.nb = notebook; self.buttons = {}
+        self.nb = notebook; self.buttons = {}; self.groups = []; self.group_buttons = {}; self.last = {}
         style = ttk.Style(notebook)
         style.layout("Strip.TNotebook", [("Notebook.client", {"sticky": "nswe"})])
         style.layout("Strip.TNotebook.Tab", [])  # the native tabs take no room: this bar replaces them
@@ -137,9 +137,8 @@ class _TabBar:
         self.inner = _Strip(self.canvas, bg=LIGHT)
         self.window = self.canvas.create_window(0, 0, window=self.inner, anchor="nw")
         # Tabs wrap onto additional rows so every report stays readable on a small display.
-        # Keep the menu as a keyboard/mouse fallback; the horizontal arrows remain available
-        # to the existing callers but are hidden when the wrapped strip is active.
-        self.more.pack(side="right"); self.canvas.pack(side="left", fill="x", expand=True)
+        # 2.9.150: every tab is in view, so the "All tabs" list and the arrows (kept for their callers) are not shown.
+        self.canvas.pack(side="left", fill="x", expand=True)
         # sit just above the notebook, in the same place in the layout
         info = notebook.pack_info(); self.bar.pack(before=notebook, fill="x", padx=info.get("padx", 0), pady=(4, 0))
         self.canvas.bind("<Configure>", lambda _e: self._resize())
@@ -153,6 +152,24 @@ class _TabBar:
         self.bar.bind("<Destroy>", self._cancel_watch, add="+")
         self._watch()
 
+    def set_groups(self, groups):
+        """2.9.150: [(caption, [pages])]. A first line shows the groups and only the tabs of the open group are listed,
+        so 18 reports take two lines instead of three and each one is where it is expected."""
+        self.groups = [(caption, [str(page) for page in pages]) for caption, pages in groups if pages]
+        self.group_strip = _Strip(self.bar, bg=LIGHT); self.group_strip.pack(side="top", fill="x", before=self.canvas, pady=(0, 3))
+        for index, (caption, _pages) in enumerate(self.groups):
+            button = tk.Label(self.group_strip, text=caption, padx=16, pady=6, cursor="hand2", font=(FONT, 10, "bold"))
+            button.pack(side="left", padx=(0, 4)); button.bind("<Button-1>", lambda _e, i=index: self.open_group(i))
+            self.group_buttons[index] = button
+        self.signature = None; self.rebuild()
+
+    def group_of(self, tab):
+        return next((i for i, (_caption, pages) in enumerate(self.groups) if tab in pages), None)
+
+    def open_group(self, index):
+        shown = [tab for tab in self.groups[index][1] if self.nb.tab(tab, "state") == "normal"]
+        if shown: self.nb.select(self.last[index] if self.last.get(index) in shown else shown[0])
+
     def _cancel_watch(self, event):
         if event.widget is self.bar and self._watch_id is not None:
             self.bar.after_cancel(self._watch_id)
@@ -162,11 +179,15 @@ class _TabBar:
         """Tabs added, renamed (language), hidden or shown after the bar was built are picked up within a second."""
         try:
             if not self.bar.winfo_exists(): return
-            signature = tuple((t, self.nb.tab(t, "text"), self.nb.tab(t, "state")) for t in self.nb.tabs())
-            if signature != self.signature: self.rebuild()
+            if self._signature() != self.signature: self.rebuild()
             self._watch_id = self.bar.after(1000, self._watch)
         except tk.TclError:
             pass
+
+    def _signature(self):
+        group = self.group_of(self.nb.select()) if self.groups else None
+        tabs = [t for t in self.nb.tabs() if group is None or self.group_of(t) in (group, None)]
+        return (group, *((t, self.nb.tab(t, "text"), self.nb.tab(t, "state")) for t in tabs))
 
     def _resize(self):
         """Lay every tab out in readable rows sized to the available window width."""
@@ -194,15 +215,19 @@ class _TabBar:
     def rebuild(self):
         """Refresh labels only when tabs change, and update selection in place."""
         try:
-            signature = tuple((t, self.nb.tab(t, "text"), self.nb.tab(t, "state")) for t in self.nb.tabs())
+            signature = self._signature()
             current = self.nb.select()
+            if self.groups and signature[0] is not None:
+                self.last[signature[0]] = current
+                for index, button in self.group_buttons.items():
+                    button.configure(bg=NAVY if index == signature[0] else "#DCE4EF", fg="white" if index == signature[0] else NAVY)
             if signature != self.signature:
                 for widget in self.inner.winfo_children():
                     widget.destroy()
                 self.buttons.clear()
                 self.underline = None
                 self.current = None
-                for tab, text, state in signature:
+                for tab, text, state in signature[1:]:
                     if state == "hidden":
                         continue
                     disabled = state == "disabled"

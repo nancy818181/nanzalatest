@@ -958,14 +958,14 @@ class WorkbenchMixin:
         self._wb_badge = tk.Label(
             actions, text="Overdue…", bg="#ffe1e5", fg="#a32032", padx=10, pady=7, cursor="hand2"
         )
-        self._wb_badge.pack(side="right", padx=5)
+        # 2.9.150: not packed: the Overdue card and "Needs attention" above already show it (the text is still kept)
         self._wb_badge.bind("<Button-1>", lambda _e: self.open_ageing_workbench())
-        self._wb_canvas = tk.Canvas(panel, height=85, bg="white", highlightthickness=0)
-        self._wb_canvas.pack(fill="x", padx=12, pady=4)
+        self._wb_canvas = tk.Canvas(panel, height=1, bg="white", highlightthickness=0)  # opens when there is something to draw
+        self._wb_canvas.pack(fill="x", padx=12, pady=(4, 0))
         self._wb_status = tk.Label(
             panel, text="30-day cash illustration", bg="white", fg=NAVY, anchor="w"
         )
-        self._wb_status.pack(fill="x", padx=12)
+        self._wb_status.pack(fill="x", padx=12, pady=(0, 5))
         self.bind("<Control-w>", lambda _e: self.open_whatsapp_summary())
         self.bind("<Control-W>", lambda _e: self.open_whatsapp_summary())
         self.bind("<Control-e>", self.export_workbench_shortcut)
@@ -998,7 +998,7 @@ class WorkbenchMixin:
 
         def work(c):
             return {
-                "ageing": c.workbench("ageing", date=day, kind="sale"),
+                "ageing": c.workbench("ageing", date=day, kind="sale", totals_only="1"),
                 "forecast": c.workbench("forecast", date=day, currency=currency),
                 "preferences": c.workbench("preferences"),
             }
@@ -1023,11 +1023,11 @@ class WorkbenchMixin:
         canvas.delete("all")
         points = result.get("points", [])
         width = max(400, canvas.winfo_width())
-        if not points:
-            canvas.create_text(
-                12, 32, anchor="w", text=tr(self.language.get(),"Insufficient cash history"), fill=NAVY
-            )
+        if not points:  # one line of text, not an empty box
+            canvas.configure(height=1)
+            self._wb_status.configure(text="30-day cash illustration: " + tr(self.language.get(),"Insufficient cash history"), fg=NAVY)
             return
+        canvas.configure(height=85)
         values = [float(p["balance"]) for p in points]
         lower, upper = min(values), max(values)
         spread = upper - lower or max(1, abs(upper) * 0.1)

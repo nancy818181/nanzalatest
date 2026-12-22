@@ -3,7 +3,8 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from nanza.ai_accountant.nlu import ACCOUNT_KEYWORDS, parse_question
+from nanza.ai_accountant import books_answers
+from nanza.ai_accountant.nlu import ACCOUNT_KEYWORDS, PERIOD_KEYWORDS, INTENT_KEYWORDS, _normalize, contains_word, parse_question
 from nanza.reports import cash_forecast_13_week
 
 
@@ -30,9 +31,27 @@ def _matching_account_ids(connection, category):
     posting_clause = ("AND NOT EXISTS (SELECT 1 FROM accounts child WHERE child.parent_id=a.id)"
                       if "parent_id" in account_columns else "")
     rows = connection.execute(
-        "SELECT a.id FROM accounts a WHERE a.type='expense' AND COALESCE(a.active,1)=1 "
+        f"SELECT a.id,{','.join('a.'+column for column in name_columns)} FROM accounts a WHERE a.type='expense' AND COALESCE(a.active,1)=1 "
         f"{posting_clause} AND ({' OR '.join(terms)})", parameters).fetchall()
-    return [int(row["id"]) for row in rows]
+    # LIKE finds "rent" inside "Current ...": only whole words count
+    return [int(row["id"]) for row in rows if any(contains_word(row[column], word) for column in name_columns for word in aliases)]
+
+
+def _named_expense_accounts(connection, question):
+    """'electricity last month': the posting expense accounts whose name has every subject word of the question."""
+    known = {word for groups in (PERIOD_KEYWORDS, INTENT_KEYWORDS) for phrases in groups.values() for phrase in phrases
+             for word in _normalize(phrase).split()}
+    text = _normalize(question)
+    words = [word for word in "".join(ch if ch.isalnum() else " " for ch in text).split()
+             if len(word) > 3 and not word.isdigit() and word not in known and word not in books_answers._FILLER]
+    if not words: return [], []
+    columns = [c for c in ("name_en", "name_ar", "name_fr") if c in _table_names(connection, "accounts")]
+    rows = connection.execute(f"SELECT a.id,a.name_en,{','.join('a.'+c+' n_'+c for c in columns)} FROM accounts a WHERE a.type='expense' "
+                              "AND COALESCE(a.active,1)=1 AND EXISTS (SELECT 1 FROM journal_lines l WHERE l.account_id=a.id)").fetchall()
+    for word in words:  # the first word that names an account decides
+        found = [row for row in rows if any(contains_word(row["n_"+c], word) for c in columns)]
+        if found: return [int(row["id"]) for row in found], sorted({row["name_en"] for row in found})
+    return [], []
 
 
 def _match_named_entity(connection, table, candidate):
@@ -93,6 +112,11 @@ def query_expenses(database, question, user=None, today=None):
             conditions.append(f"a.id IN ({','.join('?' for _ in account_ids)})")
             parameters.extend(account_ids)
             filters.append(f"account={account_filter}")
+        elif not entities.get("vendor") and not entities.get("project"):
+            named_ids, named = _named_expense_accounts(connection, question)
+            if named_ids:
+                conditions.append(f"a.id IN ({','.join('?' for _ in named_ids)})"); parameters.extend(named_ids)
+                account_filter = ", ".join(named[:5]); filters.append(f"account={account_filter}")
         if entities.get("vendor"):
             vendor = _match_named_entity(connection, "parties", entities["vendor"])
             if not vendor:
@@ -214,7 +238,7 @@ def _aging(database, kind, today=None, currency=None):
     }
 
 
-def _profit_comparison(database, today=None):
+def _profit_comparison(database, today=None, user=None):
     today = today or date.today()
     if not isinstance(today, date):
         today = date.fromisoformat(str(today)[:10])
@@ -244,10 +268,11 @@ def _profit_comparison(database, today=None):
              prior_from.isoformat(), prior_end.isoformat())).fetchall()
     result_rows = []
     totals = {}
+    hide_payroll = not books_answers.may_see_payroll(database, user)
     for row in rows:
         current = round(float(row["current_amount"] or 0), 2)
         prior = round(float(row["prior_amount"] or 0), 2)
-        result_rows.append({
+        if not (hide_payroll and books_answers.is_payroll_account(row["account_name"])): result_rows.append({
             "account_code": row["account_code"], "account_name": row["account_name"],
             "type": row["type"], "currency": row["currency"],
             "current_month": current, "previous_month": prior,
@@ -265,7 +290,12 @@ def _profit_comparison(database, today=None):
     }
 
 
+EXAMPLES = ("net profit this year", "sales last month", "top customers", "overdue invoices", "cash and bank balance",
+            "balance of <customer name>", "electricity expenses this year", "VAT this quarter", "stock value", "duplicate invoices")
+
+
 def query_accountant(database, question, user=None, today=None):
+    today = books_answers.reference_day(database, today)
     parsed = parse_question(question, today=today)
     intent = parsed["intent"]
     if intent == "expense_report":
@@ -284,7 +314,11 @@ def query_accountant(database, question, user=None, today=None):
         return {"ok": True, "intent": intent, "rows": rows, "totals": {},
                 "filters_applied": ["same supplier, currency and amount within 7 days"]}
     if intent == "profit_why":
-        return _profit_comparison(database, today=today)
-    supported = "expense reports, AR/AP aging, 13-week cash forecast, duplicate checks, and profit comparisons"
-    return {"ok": False, "intent": intent, "message": f"That request is not supported yet. Supported: {supported}.",
+        return _profit_comparison(database, today=today, user=user)
+    result = books_answers.answer(database, parsed, question, user=user, today=today)
+    if result: return result
+    if intent == "unknown":  # "electricity last month": no verb, but it names an expense account
+        with database.connect() as connection: named, _names = _named_expense_accounts(connection, question)
+        if named: return query_expenses(database, f"expenses {question}", user=user, today=today)
+    return {"ok": False, "intent": intent, "message": "I did not understand this question. You can ask, for example: " + "; ".join(EXAMPLES) + ".",
             "filters_applied": [], "rows": [], "totals": {}}

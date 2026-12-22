@@ -1067,7 +1067,7 @@ class SalesInvoiceMixin:
             try: self.client.delete_permanently("invoice",self.sales_edit_id)
             except Exception as exc: return messagebox.showerror("Sales Invoice",str(exc))
             self.new_sales_invoice(confirm=False)
-            self.load_dashboard(); reports_changed(self, invoices=True); return
+            reports_changed(self, invoices=True); return
         posted=row.get("status")=="posted"
         reason = simpledialog.askstring("Void Invoice", f"Reason for voiding {number} (required):", parent=self) if posted else None
         if posted and reason is None: return
@@ -1078,4 +1078,4 @@ class SalesInvoiceMixin:
         try: self.client.delete_invoice(self.sales_edit_id, reason=reason)
         except Exception as exc: return messagebox.showerror("Sales Invoice",str(exc))
         self.new_sales_invoice(confirm=False)
-        self.load_dashboard(); reports_changed(self, invoices=True)
+        reports_changed(self, invoices=True)

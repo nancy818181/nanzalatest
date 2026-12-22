@@ -2,7 +2,30 @@
 from __future__ import annotations
 
 
+def _day(value):
+    text = str(value or "")[:10]
+    return f"{text[8:10]}-{text[5:7]}-{text[:4]}" if text[4:5] == "-" else text
+
+
+def _table(heading, headers, rows, totals=()):
+    return {"heading": heading, "headers": headers, "rows": [*rows, *totals], "total_rows": list(range(len(rows), len(rows)+len(totals)))}
+
+
+def _plain_filters(result):
+    """'Rent | 01-01-2026 to 22-12-2026' instead of 'account=rent, from=2026-01-01, ...'."""
+    parts = [part.split("=", 1)[1] for part in result.get("filters_applied") or [] if part.split("=", 1)[0] in ("account", "vendor", "project")]
+    period = result.get("period") or {}
+    if period.get("from"): parts.append(f"{_day(period['from'])} to {_day(period['to'])}")
+    return " | ".join(part[:1].upper()+part[1:] for part in parts)
+
+
 def respond(result):
+    """The answer of the screen: `message` in one or two lines, and `tables` with every figure behind it."""
+    if result.get("headline") is not None:  # the everyday questions (books_answers)
+        notes = [note for note in result.get("notes") or [] if note]
+        period = ", ".join(result.get("filters_applied") or [])
+        return {"message": result["headline"], "period": period, "notes": notes, "where": result.get("where", ""), "tables": result["tables"],
+                "filters_applied": result.get("filters_applied", []), "sources": [], "totals": result.get("totals") or {}, "confidence": "Exact ledger query"}
     if not result.get("ok"):
         return {"message": result.get("message", "The request could not be answered."),
                 "filters_applied": result.get("filters_applied", []),
@@ -21,33 +44,35 @@ def respond(result):
         message += (" UNRECONCILED - " + "; ".join(mismatches) if mismatches
                     else " Aging agrees with the selected GL control accounts.")
         return {"message": message, "filters_applied": result.get("filters_applied", []),
+                "tables": [_table("Ageing by name", ["Name", "Currency", "Current", "1-30", "31-60", "61-90", "Over 90", "Balance"],
+                    [[row["party"], row["currency"], *(round(row[key], 2) for key in ("current", "1_30", "31_60", "61_90", "over_90", "balance"))] for row in rows],
+                    [["TOTAL", code, "", "", "", "", "", round(amount, 2)] for code, amount in sorted(totals.items())])],
                 "sources": [], "rows": rows, "reconciliation": reconciliation,
                 "totals": totals, "confidence": "Exact ledger query"}
     if intent == "cash_forecast":
         currencies = sorted({str(row.get("currency") or "") for row in rows})
         message = f"13-week cash forecast: {len(rows)} weekly currency rows across {len(currencies)} currencies."
         return {"message": message, "filters_applied": result.get("filters_applied", []),
+                "tables": [_table(f"Cash forecast {code}", ["Week", "From", "To", "Opening", "Cash in", "Cash out", "Net", "Closing"],
+                    [[row["week"], _day(row["from"]), _day(row["to"]), *(float(row[key]) for key in ("opening", "cash_in", "cash_out", "net", "closing"))]
+                     for row in rows if str(row.get("currency") or "") == code]) for code in currencies],
+                "notes": result.get("assumptions", []),
                 "sources": [], "rows": rows, "assumptions": result.get("assumptions", []),
                 "confidence": "Exact ledger query"}
     if intent == "duplicate_check":
-        pairs = [
-            f"{row['vendor']}: {row['invoices'][0]['number']} ({row['invoices'][0]['date']}) "
-            f"/ {row['invoices'][1]['number']} ({row['invoices'][1]['date']}), "
-            f"{row['currency']} {row['amount']:,.2f}"
-            for row in rows
-        ]
-        message = ("Possible duplicate invoices: " + "; ".join(pairs)) if pairs else "No possible duplicate invoices found."
+        message = f"{len(rows)} possible duplicate(s): same supplier and amount within 7 days. Check them before paying." if rows else "No possible duplicate invoices found."
         return {"message": message, "filters_applied": result.get("filters_applied", []),
+                "tables": [_table("Possible duplicate invoices", ["Supplier", "Currency", "Amount", "Invoice", "Date", "Second invoice", "Second date", "Days between"],
+                    [[row["vendor"], row["currency"], row["amount"], row["invoices"][0]["number"], _day(row["invoices"][0]["date"]), row["invoices"][1]["number"],
+                      _day(row["invoices"][1]["date"]), row["date_gap_days"]] for row in rows])] if rows else [],
                 "sources": [], "rows": rows, "confidence": "Exact ledger query"}
     if intent == "profit_why":
-        changes = sorted(rows, key=lambda row: abs(row["change"]), reverse=True)[:10]
-        lines = [f"{row['account_code']} {row['account_name']}: "
-                 f"{row['currency']} {row['current_month']:,.2f} this month vs "
-                 f"{row['previous_month']:,.2f} last month (change {row['change']:+,.2f})"
-                 for row in changes]
-        message = "Profit and loss account movements: " + (
-            "; ".join(lines) if lines else "no posted activity in either month.")
+        changes = sorted(rows, key=lambda row: abs(row["change"]), reverse=True)
+        names = [f"{row['account_name']} {row['currency']} {row['change']:+,.2f}" for row in changes[:3] if row["change"]]
+        message = ("Largest changes against last month: " + "; ".join(names) + ".") if names else "No posted income or expense changed between the two months."
         return {"message": message, "filters_applied": result.get("filters_applied", []),
+                "tables": [_table("Income and expense accounts", ["Account", "Account Name", "Currency", "This month", "Last month", "Change"],
+                    [[row["account_code"], row["account_name"], row["currency"], row["current_month"], row["previous_month"], row["change"]] for row in changes])],
                 "sources": [], "rows": rows, "totals": totals,
                 "confidence": "Exact ledger query"}
     amounts = "; ".join(f"{currency} {amount:,.2f}" for currency, amount in sorted(totals.items()))
@@ -59,7 +84,15 @@ def respond(result):
         for row in rows
     ]
     source_text = "\n".join(source_lines) if source_lines else "- No matching journal entries"
+    by_account = {}
+    for row in rows:
+        key = (row["account_code"], row["account_name"], row["currency"]); by_account[key] = round(by_account.get(key, 0.0) + row["amount"], 2)
     return {
+        "headline": f"Expenses: {amounts} ({len(rows)} line(s))" if rows else "No expenses are posted for this question.",
+        "period": _plain_filters(result),
+        "tables": [_table("Expenses by account", ["Account", "Account Name", "Currency", "Amount"],
+                          [[*key, amount] for key, amount in sorted(by_account.items(), key=lambda item: -item[1])],
+                          [["TOTAL", "", currency, amount] for currency, amount in sorted(totals.items())])] if rows else [],
         "message": (f"Filtered expense total: {amounts}.\nSources:\n{source_text}\n"
                     f"Filters: {labels}.\nExact ledger query ({len(rows)} source line(s))."),
         "filters_applied": result.get("filters_applied", []),

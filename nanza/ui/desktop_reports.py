@@ -181,7 +181,7 @@ class ReportsMixin:
                 f"\n\n{len(skipped)} other entr(ies) are not vouchers and are kept: {', '.join(skipped[:8])}" if skipped else "")
             if not messagebox.askyesno("Delete Journal Vouchers",text+"\nThis is recorded in the audit log."): return
             bulk_action("Delete Journal Vouchers",vouchers,lambda number: delete_entry(self,rows[number]) if admin else delete_voucher(self,rows[number]["entry_id"]))
-            self.load_dashboard(); reports_changed(self, invoices=True); return
+            reports_changed(self, invoices=True); return
         entry_number=numbers[0]
         row=next((item for item in getattr(self,"journal_rows",[]) if str(item["entry_number"])==entry_number),None)
         if not row: return messagebox.showwarning("General Journal","Selected entry was not found")
@@ -201,13 +201,13 @@ class ReportsMixin:
             if not messagebox.askyesno("General Journal",f"Delete {entry_number} with its {document}?\nA copy stays in the audit log."): return
             try: delete_entry(self,row)
             except Exception as exc: return messagebox.showerror("General Journal",str(exc))
-            self.load_dashboard(); reports_changed(self, invoices=True); return
+            reports_changed(self, invoices=True); return
         if row.get("source_type")!="journal_voucher":
             return messagebox.showwarning("General Journal","This system entry must be cancelled or reversed from its original module")
         if not messagebox.askyesno("Delete Journal Voucher",f"Delete {entry_number} and all its debit/credit lines?\nThis action is recorded in the audit log."): return
         try: delete_voucher(self,row["entry_id"])
         except Exception as exc: return messagebox.showerror("Delete Journal Voucher",str(exc))
-        self.load_dashboard(); reports_changed(self, invoices=True); messagebox.showinfo("General Journal","Journal Voucher deleted")
+        reports_changed(self, invoices=True); messagebox.showinfo("General Journal","Journal Voucher deleted")
 
     def journal_report(self,format_name):
         rows=getattr(self,"journal_rows",[])
@@ -396,14 +396,9 @@ class ReportsMixin:
         # filter groups wrap independently on narrow windows; all existing variables and
         # callbacks remain unchanged.
         controls=tk.Frame(self.reports_tab,bg=LIGHT); controls.pack(fill="x",padx=10,pady=(6,3))
-        heading=tk.Frame(controls,bg=NAVY,padx=10,pady=4); heading.pack(fill="x")
-        tk.Label(heading,text="Financial Reports",bg=NAVY,fg="white",font=("Segoe UI",12,"bold")).pack(side="left")
-        self.financial_scope_label=tk.Label(heading,text="Choose a period and account range, then open a report.",
-                 bg=NAVY,fg="#DCE4EF",font=("Segoe UI",9),anchor="w",justify="left",wraplength=600)
-        self.financial_scope_label.pack(side="left",fill="x",expand=True,padx=(10,0))
-        self.financial_scope_label.bind("<Configure>",lambda event:self.financial_scope_label.configure(wraplength=max(150,event.width)))
+        # 2.9.150: the page title already says "Financial Reports"; the saved layouts open with their button
         filter_card=tk.Frame(controls,bg="white",highlightbackground="#D7DEE8",highlightthickness=1,padx=9,pady=6)
-        filter_card.pack(fill="x",pady=(3,0))
+        filter_card.pack(fill="x",pady=(3,0)); self.financial_filter_card=filter_card
         ranges_row=tk.Frame(filter_card,bg="white"); ranges_row.pack(fill="x")
         def range_field(label, make_widget):
             cell=tk.Frame(ranges_row,bg="white")
@@ -421,9 +416,16 @@ class ReportsMixin:
                   padx=18,pady=7,font=("Segoe UI",9,"bold"),cursor="hand2").pack(side="left",padx=(0,6))
         tk.Button(actions,text="More filters",command=self.choose_financial_filters,bg=NAVY,fg="white",border=0,
                   padx=12,pady=7,font=("Segoe UI",9),cursor="hand2").pack(side="left")
+        def show_layouts():
+            if preset_row.winfo_manager(): preset_row.pack_forget()
+            else: preset_row.pack(fill="x",pady=(4,0))
+        self.action_button(actions,"Saved layouts",show_layouts).pack(side="left",padx=(6,0))
         actions.pack(side="right",padx=(6,0),pady=(12,0))
         flow_toolbars(ranges_row)
-        preset_row=tk.Frame(filter_card,bg="white"); preset_row.pack(fill="x",pady=(4,0))
+        self.financial_scope_label=tk.Label(filter_card,text="Choose a period and account range, then open a report.",
+                 bg="white",fg=MUTED,font=("Segoe UI",8),anchor="w",justify="left",wraplength=900)
+        self.financial_scope_label.pack(fill="x",pady=(3,0))
+        preset_row=tk.Frame(filter_card,bg="white")
         tk.Label(preset_row,text="Saved report layouts",bg="white",fg=NAVY,font=("Segoe UI",9,"bold")).pack(side="left",padx=(2,6))
         self.financial_preset_name=tk.StringVar()
         self.financial_preset_box=ttk.Combobox(preset_row,textvariable=self.financial_preset_name,state="readonly",width=24)
@@ -465,7 +467,7 @@ class ReportsMixin:
         self.cash_tree=self.table(cash,[("currency","Currency",90),("category","Cash Flow Category",280),("inflow","Inflow",140),("outflow","Outflow",140),
                 ("net","Net Cash Movement",160)]); self.report_buttons(cash,"cash")
         quarter_bar=tk.Frame(cash_quarterly,bg=LIGHT); quarter_bar.pack(fill="x",padx=10,pady=8)
-        self.cash_quarter_start_year=tk.StringVar(value="2024"); self.cash_quarter_threshold=tk.StringVar(value="0")
+        self.cash_quarter_start_year=tk.StringVar(value=str(min(int(self.current_fiscal_year),datetime.now().year)-1)); self.cash_quarter_threshold=tk.StringVar(value="0")
         tk.Label(quarter_bar,text="From year",bg=LIGHT,fg=NAVY).pack(side="left")
         tk.Entry(quarter_bar,textvariable=self.cash_quarter_start_year,width=6).pack(side="left",padx=(4,10))
         tk.Label(quarter_bar,text="Cash shortage threshold",bg=LIGHT,fg=NAVY).pack(side="left")
@@ -479,7 +481,8 @@ class ReportsMixin:
         short_bar=tk.Frame(cash_13_week,bg=LIGHT); short_bar.pack(fill="x",padx=10,pady=8)
         self.action_button(short_bar,"Build 13-Week Forecast",self.load_13_week_cashflow).pack(side="left",padx=3)
         self.cash_13_week_info=tk.Label(cash_13_week,text="Uses unpaid invoices and bills, posted payroll due, and outstanding statutory liabilities.",
-            bg=LIGHT,fg=NAVY,anchor="w"); self.cash_13_week_info.pack(fill="x",padx=12)
+            bg=LIGHT,fg=NAVY,anchor="w",justify="left"); self.cash_13_week_info.pack(fill="x",padx=12)
+        self.cash_13_week_info.bind("<Configure>",lambda event:event.widget.configure(wraplength=max(200,event.width-8)))
         self.cash_13_week_tree=self.table(cash_13_week,[("week","Week",60),("from","From",95),("to","To",95),("currency","Currency",80),
             ("opening","Opening",115),("cash_in","Cash In",115),("cash_out","Cash Out",115),("net","Net",115),("closing","Closing",115)])
         self.cash_13_week_tree.tag_configure("shortage",foreground="#a32020")
@@ -559,17 +562,44 @@ class ReportsMixin:
                 ("movement","Movement",120),("closing","Closing",120),("prior","Prior Year Closing",130),("variance","Variance",120)]); self.report_buttons(ctb_page,"ctb")
         self.enable_drill_down(self.ctb_tree,1,lambda:(self.financial_report_range() or (None,None)))
         self.enable_drill_down(self.balance_tree,1,lambda:(None,(self.financial_report_range() or (None,None))[1]))
+        # the figures stay in view on a laptop: the names and descriptions give way first
+        self.ledger_tree._saber_flexible={"description":150,"name":150}; self.balance_tree._saber_flexible={"name":170}
+        self.comparative_tree._saber_flexible={"name":170}; self.ctb_tree._saber_flexible={"name":170}
         # Keep the report chooser at the top of the screen; the normal notebook still owns
         # page selection and content, while its compact tab strip is moved above the filters.
         import desktop_design
         report_tab_bar=desktop_design.tab_bar(nested)
         if report_tab_bar is not None:
             report_tab_bar.bar.pack(before=controls,fill="x",padx=10,pady=(2,0))
+            # 2.9.150: 18 reports in four groups; a page that is not in a group stays listed in every group
+            names={nested.tab(tab,"text"):tab for tab in nested.tabs()}
+            def pages(*texts): return [names[text] for text in texts if text in names]
+            report_tab_bar.set_groups((
+                ("Statements",pages("General Ledger","Balance Sheet","Comparative P&L","Comparative Trial Balance","Lebanese VAT Report","Business Reports","Management Pack")),
+                ("Cash",pages("Cash Flow","Cash Flow Outlook","Cash Budget","Quarterly Cash Flow","13-Week Cash Forecast","5-Year Cash Forecast")),
+                ("Budget & projection",pages("Budget","Quarterly Budget vs Actual","Projection & Budget (3D)")),
+                ("Analysis",[self.ai_accountant_page,self.analytic_page])))
+        # The dates and accounts above the reports belong to these pages only; every other page has its own controls.
+        dated={str(page) for page in (gl,bs,vat,cash,comparative,ctb_page)}
+        stacked=set(pages("Budget","Projection & Budget (3D)","Cash Flow Outlook")) if report_tab_bar is not None else set()  # several blocks one under the other
+        def show_filters(_event=None):
+            current=nested.select()
+            for frame,wanted,options in ((controls,current in dated,{"padx":10,"pady":(6,3)}),(self.fin_filter_row,current==str(gl),{"padx":10,"pady":(0,4)})):
+                if wanted and not frame.winfo_manager(): frame.pack(before=nested,fill="x",**options)
+                elif not wanted and frame.winfo_manager(): frame.pack_forget()
+            # a page takes the width and height of the window, so its totals and sideways scrollbar stay in view
+            height=0 if current in stacked else 280
+            if (str(nested.cget("width")),str(nested.cget("height")))!=("640",str(height)): nested.configure(width=640,height=height)
+            self.reports_tab.after_idle(lambda: self.reports_tab.event_generate("<Configure>") if self.reports_tab.winfo_exists() else None)
+        nested.bind("<<NotebookTabChanged>>",show_filters,add="+"); show_filters()
         outlook_opened = False
         self.cash_projection_rows = []
 
+        waiting={str(cash_quarterly):self.load_quarterly_cashflow,str(cash_13_week):self.load_13_week_cashflow}
         def load_outlook_on_show(_event):
             nonlocal outlook_opened
+            first=waiting.pop(nested.select(),None)  # 2.9.150: these two need no choice, so they are ready when opened
+            if first: self.reports_tab.after(60,lambda: first() if self.reports_tab.winfo_exists() else None)
             if not outlook_opened and nested.select() == str(cash_outlook):
                 outlook_opened = True
                 self.load_cashflow_outlook()
@@ -578,7 +608,7 @@ class ReportsMixin:
         self.load_financial_reports()
 
     def build_ageing_report(self, aging):
-        self._ageing_loaded = False
+        self._ageing_loaded = False; self.aging_page = aging
         self.aging_rows = []
         ageing_controls=tk.Frame(aging,bg=LIGHT); ageing_controls.pack(fill="x",padx=8,pady=4)
         self.ageing_kind=tk.StringVar(value="Customers & Suppliers")
@@ -969,7 +999,11 @@ class ReportsMixin:
             if start_year < 2000 or start_year > datetime.now().year: raise ValueError("Choose a year from 2000 through the current year")
             currency=None if self.view_currency.get()=="All Currencies" else self.view_currency.get()
             end=datetime.now().strftime("%Y-%m-%d"); start=f"{start_year}-01-01"
-            monthly=self.client.cash_flow_monthly(start,end,currency,convert=bool(currency))
+            try: monthly=self.client.cash_flow_monthly(start,end,currency,convert=bool(currency))
+            except RuntimeError:  # a company in its first year has no books before it: start with the year that is open
+                if start_year>=int(self.current_fiscal_year): raise
+                start_year=int(self.current_fiscal_year); start=f"{start_year}-01-01"; self.cash_quarter_start_year.set(str(start_year))
+                monthly=self.client.cash_flow_monthly(start,end,currency,convert=bool(currency))
             try: opening_rows=self.client.fiscal_year_balance_sheet(start_year-1,f"{start_year-1}-12-31",currency,convert=bool(currency))
             except Exception: opening_rows=self.client.balance_sheet(f"{start_year-1}-12-31",currency,convert=bool(currency))
             opening={}
@@ -1260,20 +1294,38 @@ class ReportsMixin:
         if charts: show_3d_charts(self,charts,"Analytic Study Charts")
         else: messagebox.showinfo("Analytic Study","There are no chartable rows for this period.")
 
+    # 2.9.150: what the owner asks every day; one click asks it
+    AI_QUESTIONS=(("Net profit","net profit this year"),("Sales this month","sales this month"),("Expenses this month","expenses this month"),
+                  ("Cash and banks","cash and bank balance"),("Overdue customers","overdue invoices"),("Overdue suppliers","overdue suppliers"),
+                  ("Top customers","top customers"),("VAT this quarter","vat this quarter"),("Stock value","stock value"),
+                  ("Why did profit change?","why did profit change"),("Duplicate invoices","duplicate invoices"))
+
     def build_ai_accountant_page(self, nested):
         language=self.language.get()
         page=tk.Frame(nested,bg=LIGHT); nested.add(page,text=tr(language,"ai_accountant_title")); self.ai_accountant_page=page
-        controls=tk.Frame(page,bg=LIGHT); controls.pack(fill="x",padx=10,pady=8)
+        controls=tk.Frame(page,bg="white",highlightthickness=1,highlightbackground="#D7DEE8",padx=10,pady=7); controls.pack(fill="x",padx=10,pady=(8,4))
         self.ai_accountant_question=tk.StringVar()
-        tk.Entry(controls,textvariable=self.ai_accountant_question,width=64).pack(side="left",fill="x",expand=True,padx=(0,8))
-        self.action_button(controls,tr(language,"ai_run_analysis"),self.run_ai_accountant_query).pack(side="left")
-        flow_toolbars(controls)
-        tk.Label(page,text="Human-reviewed analysis from this company’s ledger. Confidence is a rule score, not measured accuracy; open the listed evidence before acting. No posting is done here. No verified Lebanese law, tax, IFRS, or IAS source pack is integrated. NEEDS ACCOUNTANT SIGN-OFF.",
-                 bg="#FFF8E6",fg=NAVY,anchor="w",justify="left",wraplength=1150).pack(fill="x",padx=12,pady=(0,6))
-        self.ai_accountant_info=tk.Label(page,text=tr(language,"ai_accountant_prompt"),
-                                         bg=LIGHT,fg=NAVY,anchor="w"); self.ai_accountant_info.pack(fill="x",padx=12)
+        entry=tk.Entry(controls,textvariable=self.ai_accountant_question,width=64,font=("Segoe UI",11)); entry.pack(side="left",fill="x",expand=True,padx=(0,8),ipady=3)
+        entry.bind("<Return>",lambda _event:self.run_ai_accountant_query())
+        tk.Button(controls,text=tr(language,"ai_run_analysis"),command=self.run_ai_accountant_query,bg=GOLD,fg=NAVY,border=0,padx=18,pady=6,
+                  font=("Segoe UI",9,"bold"),cursor="hand2").pack(side="left")
+        quick=tk.Frame(page,bg=LIGHT); quick.pack(fill="x",padx=8)
+        for caption,question in self.AI_QUESTIONS:
+            self.action_button(quick,caption,lambda text=question:self.ask_ai_accountant(text)).pack(side="left",padx=2,pady=2)
+        flow_toolbars(quick)
+        answer=tk.Frame(page,bg="white",highlightthickness=1,highlightbackground="#D7DEE8"); answer.pack(fill="x",padx=10,pady=(5,4))
+        tk.Frame(answer,bg=GOLD,width=4).pack(side="left",fill="y")
+        self.ai_accountant_info=tk.Label(answer,text=tr(language,"ai_accountant_prompt"),bg="white",fg=NAVY,anchor="w",justify="left",
+                                         font=("Segoe UI",12,"bold"),padx=10); self.ai_accountant_info.pack(fill="x",pady=(6,0))
+        self.ai_accountant_note=tk.Label(answer,text=tr(language,"ai_accountant_examples"),bg="white",fg="#506274",anchor="w",justify="left",
+                                         font=("Segoe UI",9),padx=10); self.ai_accountant_note.pack(fill="x",pady=(1,6))
+        for label in (self.ai_accountant_info,self.ai_accountant_note):
+            label.bind("<Configure>",lambda event:event.widget.configure(wraplength=max(200,event.width-24)))
         self.ai_accountant_viewer=self.report_viewer(page); self.ai_accountant_report=None
         self.ai_accountant_viewer.bind("<Double-1>", self.open_ai_accountant_source, add="+")
+
+    def ask_ai_accountant(self, question):
+        self.ai_accountant_question.set(question); self.run_ai_accountant_query()
 
     def run_ai_accountant_query(self):
         language = self.language.get()
@@ -1284,25 +1336,28 @@ class ReportsMixin:
             return self.client.ai_chat(question)
 
         def render(answer):
+            if not self.ai_accountant_info.winfo_exists() or self.ai_accountant_question.get().strip()!=question: return  # another question was asked
             sources=answer.get("sources") or []
-            rows=[[item["entry_number"],item["date"],item["account_code"],item["account_name"],
-                   item["description"],item["vendor"],item["project"],item["currency"],item["amount"]]
-                  for item in sources]
             self.ai_accountant_report={"answer":answer,"sources":sources}
-            sections=[{"heading":"Filtered ledger sources",
+            sections=list(answer.get("tables") or [])
+            if sources:
+                sections.append({"heading":"Entries (double-click opens the entry)",
                        "headers":["Journal Entry","Date","Account","Account Name","Description","Vendor","Project","Currency","Amount"],
-                       "rows":rows,"total_rows":[]}]
-            if answer.get("totals"):
-                sections.append({"heading":"Totals","headers":["Currency","Amount"],
-                                 "rows":[[currency,amount] for currency,amount in sorted(answer["totals"].items())],
-                                 "total_rows":[]})
-            self.show_sections(self.ai_accountant_viewer,sections)
-            self.ai_accountant_info.config(
-                text=answer.get("message","No answer")+
-                (f" | Confidence: {answer.get('confidence')}" if answer.get("confidence") else ""))
+                       "rows":[[item["entry_number"],item["date"],item["account_code"],item["account_name"],item["description"],
+                                item["vendor"],item["project"],item["currency"],item["amount"]] for item in sources],"total_rows":[]})
+            self.show_sections(self.ai_accountant_viewer,[section for section in sections if section["rows"]])
+            self.ai_accountant_info.config(text=answer.get("headline") or answer.get("message","No answer"))
+            lines=[answer.get("period") or ", ".join(answer.get("filters_applied") or []),*(answer.get("notes") or [])]
+            if answer.get("where"): lines.append(self.ai_where_text(answer["where"]))
+            self.ai_accountant_note.config(text="\n".join(line for line in lines if line))
 
-        self.ai_accountant_info.config(text=tr(language, "analytic_building"))
+        self.ai_accountant_info.config(text=tr(language, "analytic_building")); self.ai_accountant_note.config(text="")
         self.run_ai_task(lambda _key: build(), render)
+
+    def ai_where_text(self, screen):
+        from arabic_ui import translate
+        arabic=self.language.get()=="ar"
+        return ("نفس الأرقام في: " if arabic else "Same figures in: ")+(translate(screen) if arabic else screen)
 
     def open_ai_accountant_source(self, _event=None):
         selected=self.ai_accountant_viewer.selection()

@@ -752,7 +752,7 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, ReportsExtrasMix
         help_button.pack(side="left",padx=(14,0)); help_button._saber_icon_done=True
         currency_filter=ttk.Combobox(filter_bar,textvariable=self.view_currency,values=["All Currencies"]+self.currency_codes,state="readonly",width=16)
         currency_filter.pack(side="right",padx=(8,2))
-        tk.Label(filter_bar,text="Show currency",bg=LIGHT,fg="#5f6b76",font=("Segoe UI",9,"bold")).pack(side="right")
+        tk.Label(filter_bar,text="Show currency",bg=LIGHT,fg="#5f6b76",font=("Segoe UI",9,"bold")).pack(side="right",padx=(12,0))
         self.highlight_main_tab(); currency_filter.bind("<<ComboboxSelected>>",lambda _event:self.currency_changed())
         builders=[self.build_dashboard,self.build_invoices,self.build_sales_invoice,self.build_manual,self.build_import,self.build_parties,
                 self.build_transactions,self.build_purchases_expenses,self.build_inventory]
@@ -1084,9 +1084,10 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, ReportsExtrasMix
         except ValueError: pass
 
     def currency_changed(self):
-        self.load_dashboard(); self.load_invoices(); self.load_journal(); self.load_trial(); self.load_profit_loss(); self.load_financial_reports()
-        if self.__dict__.get("_ageing_loaded") and self.__dict__.get("aging_tree") is not None:
-            self.load_ageing_report()
+        # 2.9.150: the screen in view now, the others when they are opened (six reports used to load at once)
+        self.dashboard_base_currency.set(self.view_currency.get())
+        from desktop_common import reports_changed
+        reports_changed(self,invoices=True)
 
     def table(self,parent,columns):
         search_bar=tk.Frame(parent,bg=LIGHT); search_bar.pack(fill="x",padx=10,pady=(10,0))
@@ -1207,44 +1208,37 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, ReportsExtrasMix
         return tree
 
     def build_dashboard(self):
-        # A clear executive landing area: one quiet hero, one compact control surface,
-        # then the decision-support cards and charts. Existing commands and data stay unchanged.
-        hero=tk.Frame(self.dashboard_tab,bg=NAVY,padx=14,pady=8); hero.pack(fill="x",padx=12,pady=(6,5))
-        hero_copy=tk.Frame(hero,bg=NAVY); hero_copy.pack(side="left",fill="x",expand=True)
-        tk.Label(hero_copy,text="FINANCIAL OVERVIEW",bg=NAVY,fg=GOLD,font=("Segoe UI",8,"bold")).pack(anchor="w")
-        tk.Label(hero_copy,text="Company performance",bg=NAVY,fg="white",font=("Segoe UI",14,"bold")).pack(anchor="w",pady=(2,0))
+        # 2.9.150: figures first. A slim title, the key figures, the charts; then what needs attention beside the tools.
+        # The shortcuts that repeated the side menu are gone.
+        import desktop_layout
+        hero=tk.Frame(self.dashboard_tab,bg=NAVY,padx=14,pady=7); hero.pack(fill="x",padx=12,pady=(6,5))
         company_name=str(getattr(self,"current_company",{}).get("name","") or "Company")
         fiscal_year=str(getattr(self,"current_fiscal_year","") or "")
-        tk.Label(hero_copy,text=f"{company_name}  ·  Fiscal year {fiscal_year}",bg=NAVY,fg="#DCE4EF",
-                 font=("Segoe UI",9)).pack(anchor="w",pady=(3,0))
-        actions=tk.Frame(self.dashboard_tab,bg="white",highlightthickness=1,highlightbackground="#D5DEE8",padx=12,pady=8)
-        actions.pack(fill="x",padx=12,pady=(0,8))
-        tk.Label(actions,text="VIEW SETTINGS",bg="white",fg="#718096",font=("Segoe UI",8,"bold")).pack(side="left",padx=(0,12))
-        self.action_button(actions,tr(self.language.get(),"refresh"),self.load_dashboard).pack(side="left",padx=4)
-        tk.Label(actions,text="Base currency",bg="white",fg=NAVY).pack(side="left",padx=(10,3))
-        ttk.Combobox(actions,textvariable=self.dashboard_base_currency,values=["All Currencies","USD","LBP","EUR","AED"],state="readonly",width=13).pack(side="left")
-        tk.Label(actions,text="Convert to",bg="white",fg=NAVY).pack(side="left",padx=(10,3))
-        ttk.Combobox(actions,textvariable=self.dashboard_display_currency,values=["Original","USD","LBP","EUR","AED"],state="readonly",width=9).pack(side="left")
-        self.action_button(actions,"Apply",self.load_dashboard).pack(side="left",padx=4)
-        self.action_button(actions,"Export Excel",lambda:self.export_report("dashboard","xlsx")).pack(side="left",padx=4)
-        self.action_button(actions,"Export PDF",lambda:self.export_report("dashboard","pdf")).pack(side="left",padx=4)
-        self.action_button(actions,"Print",lambda:self.export_report("dashboard","print")).pack(side="left",padx=4)
-        self.action_button(actions,"Period summary",self.open_dashboard_brief).pack(side="left",padx=4)
+        tk.Frame(hero,bg=GOLD,width=4).pack(side="left",fill="y",padx=(0,10))
+        tk.Label(hero,text=company_name,bg=NAVY,fg="white",font=("Segoe UI",13,"bold")).pack(side="left")
+        tk.Label(hero,text=f"Fiscal year {fiscal_year}",bg=NAVY,fg="#DCE4EF",font=("Segoe UI",9)).pack(side="left",padx=(12,0),pady=(4,0))
+        actions=tk.Frame(self.dashboard_tab,bg="white",highlightthickness=1,highlightbackground="#D5DEE8",padx=10,pady=5)
+        actions.pack(fill="x",padx=12,pady=(0,5))
+        self.action_button(actions,tr(self.language.get(),"refresh"),self.load_dashboard).pack(side="left",padx=(0,4))
+        self.dashboard_base_currency.set(self.view_currency.get())  # "Show currency" above every screen chooses it
+        tk.Label(actions,text="Convert to",bg="white",fg=NAVY).pack(side="left",padx=(8,3))
+        convert_box=ttk.Combobox(actions,textvariable=self.dashboard_display_currency,values=["Original","USD","LBP","EUR","AED"],state="readonly",width=9); convert_box.pack(side="left",padx=(0,8))
+        convert_box.bind("<<ComboboxSelected>>",lambda _event:self.load_dashboard())  # the choice applies at once
         self.action_button(actions,"Executive dashboard",self.open_executive_dashboard).pack(side="left",padx=4)
-        self.action_button(actions,"Quotes / Orders / Consignment",self.open_commercial_documents).pack(side="left",padx=4)
+        self.action_button(actions,"Period summary",self.open_dashboard_brief).pack(side="left",padx=4)
+        for text,fmt in (("Export Excel","xlsx"),("Export PDF","pdf"),("Print","print")):
+            self.action_button(actions,text,lambda kind=fmt:self.export_report("dashboard",kind)).pack(side="left",padx=4)
         flow_toolbars(actions)
-        import desktop_layout; desktop_layout.build_today_panel(self,self.dashboard_tab)  # 2.9.60: quick actions + needs attention
-        # Keep the workbench shortcuts near the top of the Dashboard so reports and
-        # day-to-day tools do not disappear below the charts on laptop screens.
-        self.build_workbench_tools(self.dashboard_tab)
-        tk.Label(self.dashboard_tab,text="KEY FIGURES",bg=LIGHT,fg=NAVY,font=("Segoe UI",9,"bold"),anchor="w").pack(fill="x",padx=14,pady=(2,0))
-        tk.Label(self.dashboard_tab,text="Sales/Purchases: posted documents. Expenses/Net profit: posted ledger. Overdue: today.",bg=LIGHT,fg="#506274",font=("Segoe UI",8),anchor="w",wraplength=900,justify='left').pack(fill='x',padx=14,pady=(0,2))
         self.dashboard_cards=tk.Frame(self.dashboard_tab,bg=LIGHT); self.dashboard_cards.pack(fill="x",padx=12)
         self.dashboard_load_status=tk.Label(self.dashboard_tab,text="",bg=LIGHT,fg=NAVY,anchor="w",font=("Segoe UI",9))
         self.dashboard_load_status.pack(fill="x",padx=14)
         self.dashboard_chart=tk.Canvas(self.dashboard_tab,height=105,bg="white",highlightthickness=0)
         # 2.9.60: the small monthly strip repeated the "by month" chart below; it is kept (exports use it) but not shown
         self.build_dashboard_charts(self.dashboard_tab)
+        desktop_layout.build_today_panel(self,self.dashboard_tab)
+        self.build_workbench_tools(self.dashboard_tab)
+        tk.Label(self.dashboard_tab,text="Sales/Purchases: posted documents. Expenses/Net profit: posted ledger. Overdue: today.",bg=LIGHT,fg="#506274",
+                 font=("Segoe UI",8),anchor="w",wraplength=900,justify="left").pack(fill="x",padx=14,pady=(0,8))
         self.load_dashboard()
 
     def load_dashboard(self):
@@ -1320,7 +1314,7 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, ReportsExtrasMix
     # 2.9.116: the figures as KPI cards (as in Zoho): one row per currency, a large number per card with a colour
     # strip that says what it is. The same figures as before, only shown larger.
     KPI_CARDS=(("sales","Sales","#1F6E8C"),("purchases","Purchases","#D4A017"),("expenses","Expenses","#7A8794"),("profit","Net profit","#2E7D5B"),
-               ("receivables","Receivables","#0A1931"),("payables","Payables","#8B5E1E"),("overdue","Overdue invoices","#8B1E1E"))
+               ("receivables","Receivables","#0A1931"),("payables","Payables","#8B5E1E"),("overdue","Overdue","#8B1E1E"))
 
     def draw_kpi_cards(self,rows):
         holder=self.dashboard_cards
@@ -1329,19 +1323,27 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, ReportsExtrasMix
             if available<100: available=max(1,self.winfo_screenwidth()-(240 if getattr(self,"side_menu_mode",False) else 48))
         except tk.TclError: available=960
         import desktop_layout
-        columns=desktop_layout.dashboard_columns(available)
+        from tkinter import font as tkfont
+        # all the figures of a currency on one line when the longest one fits whole, else on two
+        figure=("Segoe UI",13,"bold"); measure=tkfont.Font(font=figure)
+        texts={(index,key):str(r[key]) if key=="overdue" else f'{float(r[key] or 0):,.2f}' for index,r in enumerate(rows) for key,_t,_c in self.KPI_CARDS}
+        need=max([measure.measure(text) for text in texts.values()]+[tkfont.Font(font=("Segoe UI",8,"bold")).measure(t.upper()) for _k,t,_c in self.KPI_CARDS])+30
+        columns=len(self.KPI_CARDS) if need*len(self.KPI_CARDS)<=available-24 else desktop_layout.dashboard_columns(available)
         for index,r in enumerate(rows):
-            block=tk.Frame(holder,bg=LIGHT); block.grid(row=index,column=0,sticky="ew",pady=(2,4))
-            tk.Label(block,text=r["currency"],bg=LIGHT,fg=NAVY,font=("Segoe UI",10,"bold"),anchor="w").grid(row=0,column=0,columnspan=columns,sticky="w",padx=4,pady=(0,5))
+            block=tk.Frame(holder,bg=LIGHT); block.grid(row=index,column=0,sticky="ew",pady=(1,3))
+            tk.Label(block,text=r["currency"],bg=LIGHT,fg=NAVY,font=("Segoe UI",9,"bold"),anchor="w").grid(row=0,column=0,columnspan=columns,sticky="w",padx=4,pady=(0,2))
             for col,(key,title,colour) in enumerate(self.KPI_CARDS):
                 card=tk.Frame(block,bg="white",highlightthickness=1,highlightbackground="#D5DEE8"); card.grid(row=1+col//columns,column=col%columns,sticky="nsew",padx=2,pady=2)
-                tk.Frame(card,bg=colour,height=4).pack(fill="x")
-                inner=tk.Frame(card,bg="white",padx=10,pady=7); inner.pack(fill="both",expand=True)
+                tk.Frame(card,bg=colour,height=3).pack(fill="x")
+                inner=tk.Frame(card,bg="white",padx=9,pady=5); inner.pack(fill="both",expand=True)
                 tk.Label(inner,text=title.upper(),bg="white",fg="#6B7A89",font=("Segoe UI",8,"bold"),anchor="w").pack(anchor="w")
-                number=float(r[key] or 0)
-                value=str(r[key]) if key=="overdue" else f'{number:,.2f}'
+                number=float(r[key] or 0); text=texts[(index,key)]
                 tone=("#8B1E1E" if number<0 else "#2E7D5B") if key=="profit" else ("#8B1E1E" if key=="overdue" and number else NAVY)
-                tk.Label(inner,text=value,bg="white",fg=tone,font=("Segoe UI",16,"bold"),anchor="w").pack(anchor="w",pady=(3,0))
+                tk.Label(inner,text=text,bg="white",fg=tone,font=figure,anchor="w").pack(anchor="w",pady=(2,0))
+                target={"sales":"sales_tab","purchases":"purchases_tab","expenses":"pnl_tab","profit":"pnl_tab","overdue":"invoices_tab"}.get(key,"account_reports_tab")
+                if target in getattr(self,"_page_attributes",()):  # a figure opens the page behind it
+                    for widget in (card,inner,*inner.winfo_children()):
+                        widget.configure(cursor="hand2"); widget.bind("<Button-1>",lambda _event,name=target:self.select_main_tab(getattr(self,name)))
             for col in range(columns): block.grid_columnconfigure(col,weight=1,uniform="kpi")
         holder.grid_columnconfigure(0,weight=1)
 

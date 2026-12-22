@@ -153,8 +153,14 @@ def build_side_menu(app, holder, attributes, pages, names):
 
                 quotation = tk.Button(body, text="Quotations", command=open_quotations,
                                       bg=MENU_BG, fg=MENU_TEXT, anchor="w", activebackground=GOLD,
-                                      activeforeground=NAVY, border=0, relief="flat",
+                                      activeforeground=NAVY, border=0, relief="flat", highlightthickness=0,
                                       font=("Segoe UI", 10), padx=26, pady=4, cursor="hand2")
+                try:  # 2.9.150: the same line icon, hover and margin as the other pages
+                    quotation._quote_icon = icons.tk_icon(quotation, "voucher", MENU_MUTED, 17, gap=9)
+                    quotation.configure(image=quotation._quote_icon, compound="left", padx=16)
+                except (NameError, OSError, ValueError, tk.TclError): log.debug("Menu icon left out", exc_info=True)
+                quotation.bind("<Enter>", lambda _e=None, b=quotation: b.config(bg=MENU_HOVER))
+                quotation.bind("<Leave>", lambda _e=None, b=quotation: b.config(bg=MENU_BG))
                 quotation.pack(fill="x")
             buttons[str(page)] = button
     return [buttons[str(page)] for page in pages]
@@ -171,12 +177,6 @@ def colour_menu_button(button, selected):
 
 
 # ---------------------------------------------------------------- dashboard "Today"
-QUICK_ACTIONS = (
-    ("+ Sales Invoice", "sales_tab"), ("+ Purchase / Expense", "purchases_tab"), ("Import Excel / PDF", "import_tab"),
-    ("Journal Voucher", "manual_tab"), ("Statement of Account", "account_reports_tab"), ("Financial Reports", "reports_tab"),
-)
-
-
 def fetch_attention(client, year, include_backups=True):
     """Fetch slow checks off Tk's thread using a frozen company/year client."""
     result = {}
@@ -238,23 +238,9 @@ def attention_items(app, metrics=None, snapshot=None):
 
 
 def build_today_panel(app, parent):
-    """Quick actions + 'Needs attention' list at the top of the Dashboard."""
-    box = tk.Frame(parent, bg=LIGHT); box.pack(fill="x", padx=12, pady=(0, 8))
-    actions = tk.Frame(box, bg="white", highlightthickness=1, highlightbackground="#D5DEE8", padx=12, pady=9)
-    actions.pack(fill="x"); actions._saber_no_fold = True  # 2.9.116: shortcuts stay all in view
-    action_heading = tk.Frame(actions, bg="white"); action_heading.pack(fill="x", pady=(0, 5))
-    tk.Label(action_heading, text="QUICK ACTIONS", bg="white", fg="#718096", font=("Segoe UI", 8, "bold")).pack(side="left")
-    tk.Label(action_heading, text="Common tasks, one click away", bg="white", fg="#718096", font=("Segoe UI", 8)).pack(side="right")
-    action_row = tk.Frame(actions, bg="white"); action_row.pack(fill="x")
-    for text, attribute in QUICK_ACTIONS:
-        if attribute not in getattr(app, "_page_attributes", ()): continue
-        tk.Button(action_row, text=text, command=lambda a=attribute: app.select_main_tab(getattr(app, a)), bg="white", fg=NAVY,
-                  activebackground=GOLD, border=1, relief="solid", padx=12, pady=6, cursor="hand2", font=("Segoe UI", 9, "bold")).pack(side="left", padx=3, pady=2)
-    try:
-        from desktop_common import flow_toolbars
-        flow_toolbars(action_row)
-    except Exception: log.debug("Quick actions left unwrapped", exc_info=True)
-    card = tk.Frame(box, bg="white", highlightthickness=1, highlightbackground="#D5DEE8"); card.pack(fill="x", pady=(8, 0))
+    """'Needs attention' list of the Dashboard (the quick actions repeated the side menu and were removed in 2.9.150)."""
+    box = tk.Frame(parent, bg=LIGHT); box.pack(fill="x", padx=12, pady=(0, 6))
+    card = tk.Frame(box, bg="white", highlightthickness=1, highlightbackground="#D5DEE8"); card.pack(fill="x")
     heading = tk.Frame(card, bg="white"); heading.pack(fill="x", padx=14, pady=(10, 3))
     tk.Label(heading, text="NEEDS ATTENTION", bg="white", fg=NAVY, font=("Segoe UI", 9, "bold"), anchor="w").pack(side="left")
     tk.Label(heading, text="Items that may need your review", bg="white", fg="#718096", font=("Segoe UI", 8)).pack(side="right")

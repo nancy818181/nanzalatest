@@ -275,6 +275,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     result=settings(self.db)
                 elif action == "ageing":
                     result = ageing_report.get_ageing_buckets(day, self.db, kind=self._query(parsed, "kind", "sale"), currency=self._query(parsed, "currency"))
+                    if self._query(parsed, "totals_only"): result = {"totals": result["totals"]}  # 2.9.150: the dashboard shows only the totals
                 elif action == "summary":
                     result = {"text": whatsapp_daily_summary.generate_whatsapp_summary(day, self.db, currency=currency, language=self._query(parsed, "language", "en"))}
                 elif action == "forecast":

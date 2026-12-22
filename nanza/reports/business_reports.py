@@ -100,7 +100,7 @@ def ageing(db, options):
         if abs(open_amount) < Decimal("0.01"): continue
         try: due = iso_date(inv["due_date"]) if inv.get("due_date") else (datetime.strptime(day, "%Y-%m-%d") + timedelta(days=inv.get("due_days") or 0)).strftime("%Y-%m-%d")
         except ValueError: due = day
-        days = (as_of_date - datetime.strptime(due, "%Y-%m-%d")).days
+        days = (as_of_date - datetime.fromisoformat(due)).days
         index = 0 if days <= 0 else next((i + 1 for i, limit in enumerate(limits) if days <= limit), len(limits) + 1)
         value = convert(open_amount, inv["currency"], day)
         party = parties.setdefault(inv["party_id"], {"name": inv["party_name"] or "-", "account": inv.get("account_number") or "",
@@ -316,26 +316,25 @@ def build(db, report, options):
 
 
 def dashboard_charts(db, options):
-    """Data for the dashboard charts: sales vs purchases by month, receivables by age, top 5 clients, cash and bank."""
-    year = int(options.get("year") or datetime.now().year); convert = _Converter(db, options.get("basis")); basis = convert.basis
+    """Data for the dashboard charts: income, expenses and profit by month, receivables by age, top 5 clients, cash and bank.
+    2.9.150: the months come from the posted ledger (salaries, depreciation and vouchers included), so they add up to the
+    Profit & Loss; they used to add documents only and could show a profit where the books show a loss."""
+    year = int(options.get("year") or datetime.now().year); basis = _Converter(db, options.get("basis")).basis
     start, end = f"{year}-01-01", f"{year}-12-31"; months = [[ZERO, ZERO] for _ in range(12)]
-    for index, kind in enumerate(("sale", "purchase")):
-        for invoice in _documents(db, kind, start, end, {}, lines=False):
-            months[int(invoice["iso_date"][5:7]) - 1][index] += convert(_d(invoice["subtotal"]) * invoice["sign"], invoice["currency"], invoice["iso_date"])
-    with db.connect() as connection: expenses = [dict(r) for r in connection.execute("SELECT expense_date,currency,with_vat_subtotal,without_vat_subtotal FROM expenses")]
-    for e in expenses:
-        try: day = iso_date(e["expense_date"])
-        except ValueError: continue
-        if start <= day <= end: months[int(day[5:7]) - 1][1] += convert(_d(e["with_vat_subtotal"]) + _d(e["without_vat_subtotal"]), e["currency"], day)
+    for line in db._converted_lines(basis, start, end):
+        if line["account_type"] not in ("income", "expense"): continue
+        value = _d(line["signed"].get(basis)); income = line["account_type"] == "income"
+        months[int(line["iso_date"][5:7]) - 1][0 if income else 1] += -value if income else value
     receivables = ageing(db, {"side": "receivables", "date_to": options.get("as_of") or datetime.now().strftime("%d-%m-%Y"), "basis": basis, "detail": False})
     buckets = [[row[0], float(row[1])] for row in receivables["sections"][0]["rows"][:6]]
     top = top_parties(db, {"side": "clients", "date_from": f"01-01-{year}", "date_to": f"31-12-{year}", "basis": basis, "top": 5})["sections"][0]["rows"]
     top = [[row[1], float(row[5])] for row in top if row[0] != ""]
     from ledger_reports import _load_lines, _digits
-    cash = {}
+    cash = {}; names = {}
     column = basis
     for line in _load_lines(db, {"posting_status": "posted", "first_column": column, "second_column": "none", "code_prefixes": ("51", "53")}):
         code = _digits(line["code"])
-        if code.startswith(("51", "53")) and line["iso_date"] <= end: cash[line["code"]] = cash.get(line["code"], ZERO) + line["signed"][column]
+        if code.startswith(("51", "53")) and line["iso_date"] <= end:
+            names[line["code"]] = line.get("name_en") or ""; cash[line["code"]] = cash.get(line["code"], ZERO) + line["signed"][column]
     return {"basis": basis, "year": year, "months": [[calendar.month_abbr[i + 1], float(m[0]), float(m[1])] for i, m in enumerate(months)],
-            "receivables": buckets, "top_clients": top, "cash": sorted([[code, float(v)] for code, v in cash.items() if abs(v) >= Decimal("0.01")], key=lambda x: -abs(x[1]))[:6]}
+            "receivables": buckets, "top_clients": top, "cash": sorted([[code, float(v)] for code, v in cash.items() if abs(v) >= Decimal("0.01")], key=lambda x: -abs(x[1]))[:6], "cash_names": names}

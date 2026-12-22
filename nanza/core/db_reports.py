@@ -7,6 +7,7 @@ from database_common import (  # 2.9.102: the names this module uses (no more 'i
     datetime, Decimal, json, utcnow
 )
 from database_common import _soft_iso  # noqa: F401
+from datetime import date, timedelta
 from decimal import ROUND_HALF_UP  # Audit F-12
 from settlements import posted_payment_sql, invoice_kind as payment_invoice_kind, settlement_sign
 
@@ -99,7 +100,8 @@ class ReportsStore:
 
     def cash_flow_converted(self, from_date=None, to_date=None, currency="USD"):
         """Cash and bank (51 / 53) movements of every currency in one currency, without the opening / closing entries."""
-        categories = {"invoice": "Operating - Invoices", "expense": "Operating - Expenses", "payroll": "Operating - Payroll", "payment": "Operating - Receipts / Payments"}
+        categories = {"invoice": "Operating - Invoices", "expense": "Operating - Expenses", "payroll": "Operating - Payroll", "payment": "Operating - Receipts / Payments",
+                      "invoice_payment": "Operating - Receipts / Payments"}
         grouped = {}
         for row in self._converted_lines(currency, from_date, to_date, without_opening=True):
             digits = "".join(ch for ch in str(row["code"]) if ch.isdigit())
@@ -117,7 +119,8 @@ class ReportsStore:
         """Monthly cash movements by currency and origin, excluding opening and closing entries."""
         from_date = _soft_iso(from_date); to_date = _soft_iso(to_date)
         categories = {"invoice": "Operating - Invoices", "expense": "Operating - Expenses",
-                      "payroll": "Operating - Payroll", "payment": "Operating - Receipts / Payments"}
+                      "payroll": "Operating - Payroll", "payment": "Operating - Receipts / Payments",
+                      "invoice_payment": "Operating - Receipts / Payments"}
         grouped = {}
         if convert and currency:
             lines = self._converted_lines(currency, from_date, to_date, without_opening=True)
@@ -688,7 +691,7 @@ class ReportsStore:
         grouped={}
         for line in lines:
             category={"invoice":"Operating - Invoices","expense":"Operating - Expenses","payroll":"Operating - Payroll",
-                "payment":"Operating - Receipts / Payments","opening":"Opening Balance","year_close":"Year Closing"}.get(line["source"],"Other Cash Movement")
+                "payment":"Operating - Receipts / Payments","invoice_payment":"Operating - Receipts / Payments","opening":"Opening Balance","year_close":"Year Closing"}.get(line["source"],"Other Cash Movement")
             item=grouped.setdefault((line["currency"],category),{"currency":line["currency"],"category":category,"inflow":Decimal("0"),"outflow":Decimal("0"),"net":Decimal("0")})
             item["inflow"]+=_exact_side(line,"in"); item["outflow"]+=_exact_side(line,"out"); item["net"]=item["inflow"]-item["outflow"]
         for item in grouped.values():  # 2.9.97: exact sums, numbers at the end (Audit F-12: kept exact when a float cannot hold them)
@@ -709,7 +712,7 @@ class ReportsStore:
         if kind in ("sale","purchase"): conditions.append("i.kind=?"); parameters.append(kind)
         if currency: conditions.append("i.currency=?"); parameters.append(currency)
         with self.connect() as db:
-            rows=[dict(row) for row in db.execute(f"""SELECT i.id,i.party_id,i.invoice_number,i.invoice_date,i.due_date,i.kind,i.currency,i.doc_subtype,p.name party_name,p.account_number,
+            rows=[dict(row) for row in db.execute(f"""SELECT i.id,i.party_id,i.invoice_number,i.invoice_date,i.due_date,i.kind,i.currency,i.doc_subtype,p.name party_name,p.account_number,p.due_days,
                 i.total,COALESCE(i.amount_paid,'0') amount_paid,
                 (SELECT COALESCE(DSUM_EXACT(a.amount),'0') FROM payment_allocations a JOIN payments x ON x.id=a.payment_id
                  WHERE a.invoice_id=i.id AND {payment_day}<=? AND {posted_payment_sql(as_of=as_of.isoformat())}) allocated FROM invoices i LEFT JOIN parties p ON p.id=i.party_id
@@ -722,10 +725,10 @@ class ReportsStore:
         rows=[row for row in rows if abs(row["outstanding"])>=Decimal("0.01")]
         for row in rows: row["outstanding"] = _report_number(row["outstanding"])
         for row in rows:
-            raw=row.get("due_date") or row.get("invoice_date"); due=as_of
-            for pattern in ("%d-%m-%Y","%Y-%m-%d"):
-                try: due=datetime.strptime(str(raw),pattern).date(); break
-                except ValueError: pass
+            raw=str(row.get("due_date") or row.get("invoice_date")); terms=0 if row.get("due_date") else int(row.pop("due_days",0) or 0); row.pop("due_days",None)
+            if raw[2:3]=="-": raw=f"{raw[6:10]}-{raw[3:5]}-{raw[:2]}"
+            try: due=date.fromisoformat(raw[:10])+timedelta(days=terms)  # 2.9.150: no due date = the payment terms of the party, as in the ageing by party
+            except ValueError: due=as_of
             days=max(0,(as_of-due).days); row["days_overdue"]=days
             row["bucket"]="Current" if days==0 else "1-30" if days<=30 else "31-60" if days<=60 else "61-90" if days<=90 else "Over 90"
         return rows
