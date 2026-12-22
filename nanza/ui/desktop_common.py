@@ -66,7 +66,7 @@ def account_suggestions(accounts, query):
     return sorted(matches)
 
 
-def bind_account_suggestions(editor, accounts, apply_account):
+def bind_account_suggestions(editor, accounts, apply_account, caption=None):
     # The popup never takes keyboard focus, so additional input still goes to the entry.
     popup = None
     listing = None
@@ -116,7 +116,7 @@ def bind_account_suggestions(editor, accounts, apply_account):
         listing = tk.Listbox(popup, height=min(7, len(matches)), exportselection=False, takefocus=False)
         listing.pack(fill="both", expand=True)
         for code, name in matches:
-            listing.insert("end", f"{code} - {name}")
+            listing.insert("end", caption(code) if caption else f"{code} - {name}")
         x, y = editor.winfo_rootx(), editor.winfo_rooty() + editor.winfo_height()
         width = min(max(420, editor.winfo_width()), editor.winfo_screenwidth())
         popup.geometry(f"{width}x{listing.winfo_reqheight()}+{min(x, editor.winfo_screenwidth()-width)}+{y}")
@@ -376,6 +376,9 @@ def _install_column_fit():
             if not widths: return
             total = sum(widths.values()) + (int(real_column(tree, "#0", "width")) if "tree" in str(tree.cget("show")) else 0)
             space = tree.winfo_width() - 4
+            for column, minimum in (tree.__dict__.get("_saber_flexible") or {}).items():  # the text columns give way to the figures
+                give = min(max(0, total - space), max(0, widths.get(column, 0) - minimum))
+                if give: widths[column] -= give; total -= give
             if space > total + 8:
                 extra = space - total; share = sum(widths.values())
                 for column in widths: widths[column] += int(extra * widths[column] / share)
@@ -468,10 +471,10 @@ def digits_width(font, text):
     return font.measure("".join("8" if ch.isdigit() else ch for ch in str(text)))
 
 
-def invoice_discount_editor(parent, percent, amount, changed):
+def invoice_discount_editor(parent, percent, amount, changed, caption=True):
     """One invoice discount input with an explicit unit and one active value."""
     frame = tk.Frame(parent, bg="white")
-    tk.Label(frame, text="Discount", bg="white").pack(side="left")
+    if caption: tk.Label(frame, text="Discount", bg="white").pack(side="left")
     mode = tk.StringVar(frame, value="percent")
     entry = tk.Entry(frame, textvariable=percent, width=8, justify="right")
     entry.pack(side="left", padx=3)
@@ -728,6 +731,101 @@ def account_names(app):
             try: app._all_accounts = names
             except Exception: logging.getLogger("saber").debug("ignored error", exc_info=True)  # 2.9.105
     return names or {}
+
+
+def account_name_box(app, parent, variable, accounts, width=22):
+    """2.9.150: an account field that shows the account NAME only (Sales and Purchases). `variable` still holds
+    'number - name' or the number, exactly as the other account fields do, so saving and posting are not changed.
+    Two accounts with the same name: the list adds the number to tell them apart; the field shows the name."""
+    names = {str(row["code"]): str(row.get("name_en") or "").strip() for row in accounts}
+    count = {}
+    for name in names.values(): count[name.casefold()] = count.get(name.casefold(), 0) + 1
+
+    def name_of(value):
+        text = str(value or "").strip()
+        code, _dash, written = text.partition(" - ")
+        code = code.strip()
+        if not code.isdigit(): return text
+        return written.strip() or names.get(code) or account_names(app).get(code) or names.get(code.ljust(9, "0")) or code
+
+    def caption(code):
+        name = names.get(str(code)) or str(code)
+        return f"{name}  ({code})" if count.get(name.casefold(), 0) > 1 else name
+    captions = {caption(code): code for code in names}
+    shown = tk.StringVar(parent, value=name_of(variable.get()))
+    box = ttk.Combobox(parent, textvariable=shown, values=list(captions), width=width)
+    state = {"busy": False, "previous": variable.get()}
+
+    def put(value):
+        """Set the account (number, 'number - name' or empty) and show its name."""
+        state["busy"] = True
+        try:
+            text = str(value or "").strip()
+            if text.isdigit() and name_of(text) != text: text = f"{text} - {name_of(text)}"
+            variable.set(text); shown.set(name_of(text)); state["previous"] = text
+        finally: state["busy"] = False
+
+    def found(typed):
+        return [row for row in accounts if row_matches_search((row["code"], row["name_en"], row.get("name_ar"), row.get("name_fr")), typed)]
+
+    def typed_text(*_args):  # typed in the field: a half-typed name is never taken for the old account
+        if state["busy"]: return
+        state["busy"] = True
+        try: variable.set(shown.get().strip())
+        finally: state["busy"] = False
+
+    def filled_in(*_args):  # filled in by the program
+        if state["busy"]: return
+        try:
+            if box.winfo_exists(): put(variable.get())
+        except tk.TclError: logging.getLogger("saber.ui").debug("account field already closed", exc_info=True)
+    shown.trace_add("write", typed_text)
+    trace = variable.trace_add("write", filled_in)
+
+    def apply_account(code):
+        put(code); box.tk_focusNext().focus_set()
+    select, close = bind_account_suggestions(box, lambda: accounts, apply_account, caption)
+
+    def commit(event=None):
+        if event is not None and event.keysym == "Return" and select(event) == "break": return "break"
+        close()
+        text = shown.get().strip()
+        if text == name_of(state["previous"]) or not text: put(state["previous"] if text else "")
+        elif text in captions: put(captions[text])
+        elif text.split(" - ", 1)[0].strip() in names: put(text.split(" - ", 1)[0].strip())
+        else:
+            rows = found(text)
+            exact = [row for row in rows if any(text.casefold() == str(row.get(key) or "").casefold() for key in ("name_en", "name_ar", "name_fr"))]
+            rows = exact or rows
+            put(str(rows[0]["code"]) if len(rows) == 1 and not text.isdigit() else state["previous"])
+        if event is not None and event.keysym == "Return":
+            box.tk_focusNext().focus_set(); return "break"
+
+    def focus(_event):
+        state["previous"] = variable.get(); app.active_account_variable = variable
+        box.select_range(0, "end"); box.icursor("end")
+
+    def cancel(_event):
+        close(); put(state["previous"]); box.select_range(0, "end"); return "break"
+
+    def choices():
+        text = shown.get().strip()
+        rows = accounts if not text or text == name_of(state["previous"]) else found(text)
+        box["values"] = [caption(str(row["code"])) for row in rows]
+
+    def closed(event):
+        if event.widget is box:
+            try: variable.trace_remove("write", trace)
+            except tk.TclError: logging.getLogger("saber.ui").debug("trace already removed", exc_info=True)
+    box.bind("<<ComboboxSelected>>", lambda _event: (close(), put(captions.get(shown.get(), state["previous"]))))
+    box.bind("<FocusOut>", commit); box.bind("<Return>", commit); box.bind("<Tab>", commit)
+    box.bind("<Escape>", cancel); box.bind("<FocusIn>", focus); box.bind("<Destroy>", closed, add="+")
+    box.configure(postcommand=choices)
+    box._f2 = lambda: app.open_account_lookup(variable, include_groups=True)
+    box.bind("<F2>", lambda _event: (box._f2(), "break")[1])
+    box._account_var = variable; box._shown_name = shown
+    put(variable.get())
+    return box
 
 
 def account_label(app, value):

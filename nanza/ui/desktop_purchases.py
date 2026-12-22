@@ -33,6 +33,46 @@ def _discounted_bases(taxable, exempt, discount, legacy=False):
     return taxable - taxable_share, exempt - (discount - taxable_share)
 
 
+def total_card(parent, label, accent=False):
+    """One amount of the totals strip: small caption above a large figure (the total in a gold frame)."""
+    background = "#F7EACB" if accent else "white"
+    card = tk.Frame(parent, bg=background, padx=10 if accent else 6, pady=4,
+                    highlightthickness=2 if accent else 0, highlightbackground=GOLD)
+    top = tk.Frame(card, bg=background); top.pack(anchor="w")
+    caption = tk.Label(top, text=label, bg=background, fg=NAVY if accent else MUTED, font=("Segoe UI", 9, "bold" if accent else "normal"))
+    caption.pack(side="left")
+    value = tk.Label(card, text="0.00", bg=background, fg=NAVY, font=("Segoe UI", 20 if accent else 14, "bold"))
+    value.pack(anchor="w")
+    return value, background, caption
+
+
+def totals_strip(frame, cards):
+    """The cards share the full width in one row, or in two / three rows where one row cannot show the figures whole."""
+    state = {"key": None, "pending": False}
+
+    def arrange():
+        state["pending"] = False
+        if not frame.winfo_exists() or frame.winfo_width() <= 1: return
+        needs = [card.winfo_reqwidth() + 6 for card in cards]
+        for rows in (1, 2, 3):
+            size = -(-len(cards) // rows)
+            widths = [max(needs[column::size]) for column in range(size)]
+            if sum(widths) <= frame.winfo_width(): break
+        if size == state["key"]: return
+        state["key"] = size
+        for column in range(len(cards)): frame.grid_columnconfigure(column, weight=1 if column < size else 0)
+        for index, card in enumerate(cards):
+            row, column = divmod(index, size)
+            card.grid(row=row, column=column, sticky="nsew", padx=2, pady=1)
+
+    def schedule(_event=None):
+        if not state["pending"]:
+            state["pending"] = True; frame.after_idle(arrange)
+    for index, card in enumerate(cards):
+        card.grid(row=0, column=index, sticky="nsew", padx=2, pady=1); card.bind("<Configure>", schedule, add="+")
+    frame.bind("<Configure>", schedule, add="+"); schedule()
+
+
 def _allocate_purchase_amount(total, weights):
     """Cumulative cents give the final line exactly the remaining amount."""
     base = sum(weights)
@@ -181,14 +221,16 @@ class PurchasesMixin:
             state["pending"] = False
             if not grid.winfo_exists(): return
             advanced = {"Cost / Asset A/C", "VAT A/C", "Type"}
+            if f["paid_by"].get() == PAID_BY[0]: advanced.add("Paid from A/C")  # asked for only when something is paid
             current = [cell for cell in cells if state["details"] or cell[1].__dict__.get("_purchase_field_key") not in advanced]
             for cell in cells:
                 if cell not in current: cell[1].grid_remove(); cell[2].grid_remove()
+            names = tuple(cell[1]._purchase_field_key for cell in current)
             measure = tkfont.Font(font=label_font)
             def positions(pairs):
                 slot = 0
                 for kind, label, widget in current:
-                    width = 2 if kind == "wide" and pairs >= 4 else 1
+                    width = 2 if kind == "wide" and pairs >= 4 and state["details"] else 1
                     if slot % pairs + width > pairs:
                         slot += pairs - slot % pairs
                     row, column = divmod(slot, pairs)
@@ -211,7 +253,7 @@ class PurchasesMixin:
             def needed(n): return label_widths(n) + n * (label_gap + minimum(n)) + (n - 1) * pair_gap
             pairs = next((n for n in (4, 3, 2, 1) if needed(n) <= available), 1)
             field_width = max(minimum(pairs), (available - label_widths(pairs) - pairs * label_gap - (pairs - 1) * pair_gap) // pairs)
-            key = (pairs, field_width)
+            key = (pairs, field_width, names)
             if key == state["key"]: return
             state["key"] = key
             target = max((w.winfo_reqheight() for _k, _l, w in current if isinstance(w, ttk.Combobox)), default=0)
@@ -228,13 +270,14 @@ class PurchasesMixin:
             for label, widget, row, column, width in positions(pairs):
                 place(label, widget, row, column, span=2 * width - 1)
 
-        def schedule(_event=None):
-            if state["pending"]: return
+        def schedule(*_args):
+            if state["pending"] or not grid.winfo_exists(): return
             state["pending"] = True
             grid.after_idle(layout)
         def show_details(shown):
             state["details"] = bool(shown); state["key"] = None; schedule()
         f["set_posting_details"] = show_details
+        f["paid_by"].trace_add("write", schedule)
         parent.bind("<Configure>", schedule, add="+")
         schedule()
         return grid
@@ -258,11 +301,11 @@ class PurchasesMixin:
             def fit_header(_event=None):
                 # Reserve physical space for the item toolbar, heading and rows
                 # even when Arabic totals wrap onto an additional line.
-                # Reserve six complete rows before expanding advanced header fields.
+                # Reserve five complete rows before expanding advanced header fields.
                 sheet=f.get('items_sheet')
                 tree=sheet.tree if sheet is not None else None
                 row_height=int(ttk.Style(tree).lookup('Treeview','rowheight') or 28) if tree is not None else 28
-                table_space=6*row_height+round(page.winfo_fpixels('1.25i'))
+                table_space=5*row_height+round(page.winfo_fpixels('1.25i'))
                 height=min(header_parent.winfo_reqheight(),max(80,page.winfo_height()-table_space))
                 if header_view.winfo_height()!=height:header_view.configure(height=height)
             page.bind('<Configure>',fit_header,add='+')
@@ -310,10 +353,10 @@ class PurchasesMixin:
             ("Type", lambda parent: ttk.Combobox(parent, textvariable=v["type"], values=["Purchases", "Assets"], state="readonly", width=9)),
             ("Document", lambda parent: ttk.Combobox(parent, textvariable=f["doc"], values=list(PURCHASE_DOCUMENTS), state="readonly", width=10)),
         ], [
-            ("Cost / Asset A/C", lambda parent: self.account_search_box(parent, v["account"], 18)),
-            ("VAT A/C", lambda parent: self.account_search_box(parent, v["vat_account"], 18)),
+            ("Cost / Asset A/C", lambda parent: self.account_search_box(parent, v["account"], 18, name_only=True)),
+            ("VAT A/C", lambda parent: self.account_search_box(parent, v["vat_account"], 18, name_only=True)),
             ("Paid", lambda parent: ttk.Combobox(parent, textvariable=f["paid_by"], values=PAID_BY, state="readonly", width=18)),
-            ("Paid from A/C", lambda parent: self.account_search_box(parent, f["paid_account"], 18)),
+            ("Paid from A/C", lambda parent: self.account_search_box(parent, f["paid_account"], 18, name_only=True)),
             ("VAT Treatment", lambda parent: ttk.Combobox(parent,textvariable=f["use"],values=list(PURCHASE_USES),state="readonly",width=23)),
         ])
         f["header_widgets"]["VAT Treatment"].bind("<<ComboboxSelected>>",lambda _e:self.purchase_amounts_changed("use"))
@@ -344,27 +387,26 @@ class PurchasesMixin:
             entry.bind("<KeyRelease>", lambda _event, k=key: self.purchase_amounts_changed(k))
 
         summary = tk.Frame(totals_box, bg=card_bg)
-        summary.pack(fill="x", pady=(2, 0))
-        for column, (key, label) in enumerate((
+        summary.pack(fill="x", pady=2)
+        pairs = []
+        for key, label in (
             ("gross_summary", "Total"), ("discount_value", "Discount"),
             ("ht_summary", "Total HT"), ("vat_summary", "VAT"), ("total", "TOTAL TTC"),
             ("paid_amount_entry", "Amount Paid"), ("paid_balance", "Balance Due"),
-        )):
-            accent = key == "total"
-            pair_bg = "#F7EACB" if accent else card_bg
-            pair = tk.Frame(summary, bg=pair_bg, padx=10 if accent else 5, pady=3,
-                            highlightthickness=1 if accent else 0, highlightbackground=GOLD)
-            summary.grid_columnconfigure(column, weight=1, uniform="purchase_totals")
-            pair.grid(row=0, column=column, sticky="nsew", padx=2)
-            tk.Label(pair, text=label, bg=pair_bg, fg=NAVY if key == "total" else MUTED,font=("Segoe UI",8)).pack(anchor="w")
+        ):
+            value, pair_bg, caption = total_card(summary, label, key == "total"); pairs.append(value.master)
+            if key == "discount_value":  # the discount is typed where it is shown
+                editor, f["select_discount"] = invoice_discount_editor(
+                    caption.master, f["discount_percent"], f["discount_amount"], self.purchase_discount_changed, caption=False)
+                editor.pack(side="left", padx=(4, 0))
             if key == "paid_amount_entry":  # beside the total: filled when the invoice is paid, and can be changed
-                f[key] = tk.Entry(pair, textvariable=f["paid_amount"], width=13, justify="right", font=("Segoe UI", 10, "bold"))
+                value.destroy()
+                f[key] = tk.Entry(pairs[-1], textvariable=f["paid_amount"], width=14, justify="right", font=("Segoe UI", 14, "bold"))
                 f[key].bind("<KeyRelease>", lambda _event: self.purchase_paid_changed(typed=True))
                 f[key].bind("<FocusOut>", lambda _event: self.purchase_paid_changed())
-                f[key].pack(anchor="w"); continue
-            f[key] = tk.Label(pair, text="0.00", bg=pair_bg, fg=NAVY,
-                              font=("Segoe UI", 13 if key == "total" else 10, "bold"))
-            f[key].pack(anchor="w")
+                f[key].pack(anchor="w", fill="x"); continue
+            f[key] = value
+        totals_strip(summary, pairs)
         f["discount_summary"] = tk.Label(totals_box, text="", bg=card_bg, fg=RED)
         f["discount_summary"].pack(side="bottom", anchor="w")
         f["discount_summary"].pack_forget()
@@ -379,9 +421,6 @@ class PurchasesMixin:
         dimensions=tk.Frame(tax_options,bg=LIGHT); dimensions.pack(fill="x")
         self.dimension_selectors(dimensions,f["department"],f["project"])
         treatment=tk.Frame(tax_options,bg=LIGHT); treatment.pack(fill="x",pady=(2,0))
-        tk.Label(treatment,text="VAT use",bg=LIGHT,fg=NAVY,font=("Segoe UI",9,"bold")).pack(side="left")
-        use_box=ttk.Combobox(treatment,textvariable=f["use"],values=list(PURCHASE_USES),state="readonly",width=23)
-        use_box.pack(side="left",padx=(4,6)); use_box.bind("<<ComboboxSelected>>",lambda _e:self.purchase_amounts_changed("use"))
         tk.Label(treatment,text="Mixed prorates input VAT by taxable / total use.",bg=LIGHT,fg=MUTED).pack(side="left",padx=4)
         tk.Checkbutton(treatment,text="Reverse charge",variable=f["reverse"],bg=LIGHT).pack(side="left")
         f["not_deductible"]=tk.BooleanVar(value=False); place_tick(tax_tick(treatment,f["not_deductible"],LIGHT),side="left",padx=(10,0))
@@ -414,6 +453,7 @@ class PurchasesMixin:
             ("unit", "Unit", 60, "center"), ("unit_cost", "Unit Price", 95, "e"), ("discount_percent", "Discount %", 85, "e"), ("vat_flag", "VAT", 50, "center"), ("total", "Net", 105, "e")],
             ["item_code", "name", "quantity", "unit", "unit_cost", "discount_percent", "vat_flag"], self.purchase_item_changed,
                     height=8)
+        f["items_sheet"].tree._saber_flexible = {"name": 150, "item_code": 90}
         f["items_sheet"].tree.bind("<F2>", lambda _e: self.purchase_item_lookup())
         f["items_sheet"].tree.master.pack_configure(expand=True, fill="both", padx=0, pady=(1, 0))
         self.action_button(tax_options, "Delete / void multiple purchases", self.delete_multiple_purchases).pack(anchor="w")
@@ -436,14 +476,11 @@ class PurchasesMixin:
         self.action_button(r4, "New", self.new_purchase).pack(side="left", padx=(0, 3))
         tk.Button(r4, text="Save Purchase", command=self.save_purchase, bg=GOLD, fg=NAVY, border=0, padx=18, pady=6, font=("Segoe UI", 9, "bold")).pack(side="left", padx=3)
         tk.Button(r4, text="Delete", command=self.delete_purchase, bg=RED, fg="white", border=0, padx=12, pady=6).pack(side="left", padx=3)
-        tk.Button(r4, text="Cancel Purchase", command=self.cancel_purchase, bg=RED, fg="white", border=0, padx=12, pady=6).pack(side="left", padx=3)  # 2.9.97
         tk.Button(r4, text="Return (goods back)", command=self.return_open_purchase, bg=NAVY, fg="white", border=0, padx=10, pady=6, font=("Segoe UI", 9, "bold")).pack(side="left", padx=3)
         tk.Button(r4, text="Auto Calculate", command=self.purchase_auto_calculate, bg=NAVY, fg="white", border=0, padx=12, pady=6).pack(side="left", padx=3)  # 2.9.90
-        discount_inputs, f["select_discount"] = invoice_discount_editor(
-            r4, f["discount_percent"], f["discount_amount"], self.purchase_discount_changed)
-        discount_inputs.pack(side="left", padx=3)
         free_read = self.action_button(r5, "Free PDF Read", self.ai_read_purchase_pdf); free_read.pack(side="left", padx=3)
         self.action_button(r5, "Attachments", lambda: self.purchase_attachments()).pack(side="left", padx=3)
+        tk.Button(r5, text="Cancel Purchase", command=self.cancel_purchase, bg=RED, fg="white", border=0, padx=12, pady=6).pack(side="left", padx=3)  # 2.9.97 (under More: Delete is the daily button)
         self.azure_button(r5, self.azure_read_purchase, free_read)  # 2.9.120: only where Azure is set up
         ocr_notice=tk.Label(r5, text="Review OCR values before saving.", bg=LIGHT, fg=RED, justify="left")
         ocr_notice.pack(side="left", padx=6)
@@ -494,7 +531,7 @@ class PurchasesMixin:
         tk.Label(payment, text="Payment Mode", bg=LIGHT).pack(side="left")
         ttk.Combobox(payment, textvariable=f["lc_payment_method"], values=PAID_BY, state="readonly", width=22).pack(side="left", padx=6)
         tk.Label(payment, text="Paid from", bg=LIGHT).pack(side="left")
-        self.account_search_box(payment, f["lc_cash_account"], 20).pack(side="left", padx=6)
+        self.account_search_box(payment, f["lc_cash_account"], 20, name_only=True).pack(side="left", padx=6)
         actions = tk.Frame(cost, bg=LIGHT); actions.pack(fill="x", pady=3)
         attachments = tk.Frame(cost, bg=LIGHT); attachments.pack(fill="x", pady=3)
         tk.Button(actions, text="Add Cost on Purchase", command=self.save_landed_cost, bg=GOLD, fg=NAVY, border=0, padx=12, pady=5, font=("Segoe UI", 9, "bold")).pack(side="left", padx=3)
@@ -519,7 +556,7 @@ class PurchasesMixin:
     def purchase_item_total(self, row):
         qty = _decimal(row.get("quantity")); cost = _decimal(row.get("unit_cost")); percent = _decimal(row.get("discount_percent"))
         row["total"] = _cent(qty * cost * (1 - percent / 100))
-        row["_display"] = {"quantity": f"{qty:g}", "unit_cost": f"{cost:,.4f}", "discount_percent": f"{percent:g}" if percent else "", "total": f'{row["total"]:,.2f}',
+        row["_display"] = {"quantity": f"{qty:g}", "unit_cost": f"{cost:,.2f}" if cost == _cent(cost) else f"{cost:,.4f}", "discount_percent": f"{percent:g}" if percent else "", "total": f'{row["total"]:,.2f}',
                            "vat_flag": row.get("vat_flag") or "Yes"}
 
     def purchase_item_changed(self, iid, key, text):
@@ -751,7 +788,7 @@ class PurchasesMixin:
             follows = shown.lower() in ("", "full") or shown == f.get("paid_filled")
             account = f["paid_account"].get().split(" - ", 1)[0].strip(); method = f["paid_by"].get()
             if method == PAID_BY[0] or f["doc"].get() in ("Return", "Credit Note"):
-                f["paid_amount"].set(""); f["paid_filled"] = None; paid = Decimal(0)
+                f["paid_amount"].set("0.00"); f["paid_filled"] = "0.00"; paid = Decimal(0)
                 if account and account == f.get("paid_account_filled"): f["paid_account"].set("")
                 f["paid_account_filled"] = None; f["paid_amount_entry"].config(state="disabled")
             else:
@@ -760,7 +797,7 @@ class PurchasesMixin:
                     f["paid_account_filled"] = default_account_code(self, "cash") if method == "Cash" else "512"
                     f["paid_account"].set(account_label(self, f["paid_account_filled"]))
                 if follows and not typed:
-                    f["paid_filled"] = f"{total:.2f}"; f["paid_amount"].set(f["paid_filled"]); shown = f["paid_filled"]
+                    f["paid_filled"] = f"{total:,.2f}"; f["paid_amount"].set(f["paid_filled"]); shown = f["paid_filled"]
                 try: paid = total if shown.lower() in ("", "full") else _cent(shown.replace(",", ""))
                 except (InvalidOperation, ValueError): paid = None
             valid = paid is not None and paid.is_finite() and 0 <= paid <= total
@@ -1301,10 +1338,12 @@ class PurchasesMixin:
                 "Mixed (partial deduction)")); f["reverse"].set(row.get("vat_treatment") == "reverse_charge")
         if "paid_by" in f:
             paid = float(row.get("amount_paid") or 0); method = row.get("payment_method") or ""
-            f["paid_filled"] = f["paid_account_filled"] = None; f["paid_amount"].set(f"{paid:.2f}" if paid else "")
+            f["paid_filled"] = f["paid_account_filled"] = None; f["paid_amount"].set(f"{paid:,.2f}" if paid else "")
+            usual = default_account_code(self, "cash") if method == "Cash" else "512"
+            if str(row.get("payment_account") or "") == usual: f["paid_account_filled"] = usual  # follows Cash / Bank when changed
             f["paid_account"].set(row.get("payment_account") or "")
             f["paid_by"].set(method if paid and method in PAID_BY else PAID_BY[0])
-            if paid and _cent(row.get("amount_paid")) == _cent(row.get("total")): f["paid_filled"] = f"{paid:.2f}"  # paid in full: follows the total
+            if paid and _cent(row.get("amount_paid")) == _cent(row.get("total")): f["paid_filled"] = f"{paid:,.2f}"  # paid in full: follows the total
         if "doc" in f: f["doc"].set("Return" if row.get("doc_subtype") == "credit_note" and row.get("is_return") else
                                     {"credit_note": "Credit Note", "debit_note": "Debit Note"}.get(row.get("doc_subtype") or "", "Invoice"))
         f["pdf_label"].config(text=f"Editing {row['invoice_number']} ({row.get('attachment_count') or 0} document(s) attached)", fg=NAVY); self.purchase_amounts_changed("none")
@@ -1465,7 +1504,7 @@ class PurchasesMixin:
         for key, var in self.purchase_form["lc_accounts"].items():
             row = tk.Frame(window, bg=LIGHT); row.pack(fill="x", padx=12, pady=3)
             tk.Label(row, text=key.replace("_", " ").title(), width=18, anchor="w", bg=LIGHT).pack(side="left")
-            self.account_search_box(row, var, 24).pack(side="left")
+            self.account_search_box(row, var, 24, name_only=True).pack(side="left")
         self.action_button(window, "Restore defaults", lambda: [var.set(chart_extra.LANDED_COST_ACCOUNTS[key]) for key,
                 var in self.purchase_form["lc_accounts"].items()]).pack(side="left", padx=12, pady=12)
         self.action_button(window, "Done", window.destroy).pack(side="right", padx=12, pady=12)

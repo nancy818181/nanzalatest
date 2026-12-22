@@ -88,10 +88,13 @@ class FinalFeaturesMixin:
         inner = tk.Frame(canvas, bg=LIGHT); window = canvas.create_window((0, 0), window=inner, anchor="nw")
         def resize(_event=None):
             width = canvas.winfo_width() if fit_width else max(canvas.winfo_width(), inner.winfo_reqwidth())
-            height = canvas.winfo_height() if inner.__dict__.get('_fit_invoice_content') else max(inner.winfo_reqheight(), canvas.winfo_height()) if fill_height else inner.winfo_reqheight()
+            height = canvas.winfo_height() if inner.__dict__.get('_fit_invoice_content') else max(inner.winfo_reqheight(), canvas.winfo_height()) if fill_height else 0  # 0: the page's own height, followed as it grows and shrinks
             canvas.itemconfigure(window, width=width, height=height)
             canvas.configure(scrollregion=canvas.bbox("all"))
-            if fit_width:
+            if fit_width:  # the bar appears only when the content is taller than the view (never both ways: no flicker)
+                taller = not inner.__dict__.get('_fit_invoice_content') and inner.winfo_reqheight() > canvas.winfo_height() + 1
+                if taller and not scroll.winfo_manager(): scroll.grid()
+                elif not taller and scroll.winfo_manager(): scroll.grid_remove(); canvas.yview_moveto(0)
                 return
             if inner.winfo_reqheight()>canvas.winfo_height()+1:
                 if not scroll.winfo_manager(): scroll.grid()

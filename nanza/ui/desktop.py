@@ -1359,7 +1359,7 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, ReportsExtrasMix
     def action_button(self,parent,text,command):
         return tk.Button(parent,text=text,command=command,bg=NAVY,fg="white",border=0,padx=15,pady=7)
 
-    def account_search_box(self,parent,variable,width=22,replace_on_focus=False,*,account_prefixes=()):
+    def account_search_box(self,parent,variable,width=22,replace_on_focus=False,*,account_prefixes=(),name_only=False):
         cache = self.__dict__.get("_building_account_choices")
         client = self.client
         context = (client, getattr(client, "company_id", None), getattr(client, "fiscal_year", None), getattr(client, "token", None))
@@ -1378,6 +1378,9 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, ReportsExtrasMix
         if account_prefixes:
             accounts = [row for row in accounts if str(row["code"]).startswith(account_prefixes)]
             choices = [f'{row["code"]} - {row["name_en"]}' for row in accounts]
+        if name_only:
+            from desktop_common import account_name_box
+            return account_name_box(self,parent,variable,accounts,width)
         box=ttk.Combobox(parent,textvariable=variable,values=choices,width=width)
         def matches(value):
             return [row for row in accounts if row_matches_search((row["code"],row["name_en"],row.get("name_ar"),row.get("name_fr")),value)]

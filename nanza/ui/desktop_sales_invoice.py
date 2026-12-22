@@ -32,7 +32,8 @@ def _responsive_invoice_details(form, fields, dimensions):
         gap = max(10, round(form.winfo_fpixels("0.10i")))
         # Keep three roomy groups on typical desktop widths so the last account/payment
         # controls do not run into the viewport edge. Use four only on extra-wide pages.
-        columns = 4 if width >= 1700 else 3 if width >= 900 else 2 if width >= 650 else 1
+        scale = max(1.0, form.winfo_fpixels('1i') / 96)  # the same rows at 100% and 150% display size
+        columns = 4 if width >= 1000 * scale else 3 if width >= 900 else 2 if width >= 650 else 1
         if columns == state["columns"] and width == state["width"]: return
         state.update(columns=columns, width=width)
         for _label,widget in fields:
@@ -75,7 +76,7 @@ class SalesInvoiceMixin:
         # The summary belongs to the visible page, outside its scrollable content.
         self.sales_tab._fit_sales_invoice = True
         bottom=tk.Frame(self.sales_tab,bg=LIGHT); bottom.pack(side="bottom",fill="x",padx=10,pady=(0,4))
-        content_outer, content = self.scrollable_page(self.sales_tab,fit_width=True,fill_height=True)
+        content_outer, content = self.scrollable_page(self.sales_tab,fit_width=True)
         content_outer.pack(fill="x")
         content_outer.grid_propagate(False)
         import desktop_design as design  # 2.9.134: framed panel with a gold-marked title (same controls and bindings as before)
@@ -145,7 +146,7 @@ class SalesInvoiceMixin:
         detail_fields=[]
         def put(row,column,label,widget,bold=False):
             if label:
-                caption=tk.Label(widget.master,text=label,bg=LIGHT,font=("Segoe UI",8,"bold") if bold else ("Segoe UI",8))
+                caption=tk.Label(widget.master,text=label,bg=LIGHT,font=("Segoe UI",8,"bold"),fg=NAVY)
                 caption.grid(row=row,column=2*column,sticky="w",padx=(0 if column==0 else 28,8),pady=1)
                 if widget.master==form:detail_fields.append((caption,widget))
                 caption._nanza_field_key=label
@@ -159,7 +160,6 @@ class SalesInvoiceMixin:
         self.sales_party_box=put(1,0,"Customer",ttk.Combobox(form,textvariable=self.sales_party,width=28))
         self.sales_party_box.bind("<KeyRelease>",self.search_sales_customers); self.sales_party_box.bind("<<ComboboxSelected>>",lambda _event:self.sales_customer_chosen())
         self.sales_party_box.bind("<Return>",lambda _event:self.select_searched_sales_customer())
-        put(1,1,"Client Account",tk.Entry(form,textvariable=self.sales_supplier_account,width=16))
         put(2,0,"Currency",ttk.Combobox(form,textvariable=self.sales_currency,values=self.currency_codes,state="readonly",width=6))
         account_fields=[("Client Account",self.sales_supplier_account,self.sales_supplier_side),("VAT Account",self.sales_vat_account,self.sales_vat_side),
                 ("Revenue Account",self.sales_expense_account,self.sales_expense_side)]
@@ -168,7 +168,7 @@ class SalesInvoiceMixin:
             cell=tk.Frame(accounts_grid,bg=LIGHT,bd=1,relief="groove"); cell.grid(row=0,column=col,padx=4,pady=2,sticky="nw")
             caption=tk.Label(cell,text=label,bg=LIGHT,anchor="w",font=("Segoe UI",9,"bold")); caption.pack(anchor="w",padx=(6,4),pady=(2,0))
             if label=="Revenue Account": self.sales_revenue_caption=caption
-            self.account_search_box(cell,var,26).pack(anchor="w",padx=6,pady=1)
+            self.account_search_box(cell,var,26,name_only=True).pack(anchor="w",padx=6,pady=1)
             side_box=ttk.Combobox(cell,textvariable=side,values=["D - Debit","C - Credit"],state="readonly",width=11); side_box.pack(anchor="w",padx=6,pady=(0,3))
             side_box.bind("<<ComboboxSelected>>",lambda _event:self.update_sales_totals())
         tk.Label(account_details,text="Department and Project",bg=LIGHT,fg=NAVY,font=("Segoe UI",9,"bold")).pack(anchor="w",padx=4,pady=(4,0))
@@ -181,19 +181,18 @@ class SalesInvoiceMixin:
         self.sales_category_box.bind("<Key-space>",lambda _event:self.cycle_sales_type())
         put(3,1,"Payment Mode",ttk.Combobox(form,textvariable=self.sales_payment_method,values=["On Account (Not Cash)","Cash","Bank Transfer","Cheque","Card","Other"],
                 state="readonly",width=16))
-        put(0,0,"Due Date",self.date_entry(extras,self.sales_due_date,12))
+        put(0,0,"Due Date",self.date_entry(form,self.sales_due_date,12))
         vat_row=form
         put(1,0,"Branch",self.branch_selector(extras,self.sales_branch,14,False))
         # 2.9.116: the branch can be in the number (Settings > Numbering): a new invoice takes the number of its branch
         self.sales_branch.trace_add("write",lambda *_a:(not getattr(self,"sales_edit_id",None) and len(self.sales_date.get())==10
                                                        and self.after_idle(self.refresh_sales_number)))
-        put(5,1,"Amount Paid",tk.Entry(form,textvariable=self.sales_amount_paid,width=10))
         self.sales_cash_account=tk.StringVar()
-        put(6,0,"Paid into",self.account_search_box(form,self.sales_cash_account,20))
+        put(6,0,"Paid into",self.account_search_box(form,self.sales_cash_account,20,name_only=True))
         self.sales_treatment=tk.StringVar(value=TAXABLE_LABEL)
         treatment_box=put(6,1,"VAT Treatment",ttk.Combobox(form,textvariable=self.sales_treatment,values=list(SALE_TREATMENTS),state="readonly",width=19),True)
         treatment_box.bind("<<ComboboxSelected>>",lambda _event:self.sales_treatment_changed())
-        order=('Customer','Client Account','Invoice No.','Date','Currency','Document','Payment Mode','Amount Paid','Paid into','Due Date','Sales Type','Branch','VAT Treatment')
+        order=('Customer','Invoice No.','Date','Due Date','Currency','Payment Mode','Paid into','VAT Treatment')
         detail_fields.sort(key=lambda pair:order.index(pair[0]._nanza_field_key))
         _responsive_invoice_details(form,detail_fields,None)
         # the NEW INVOICE / EDITING badge sits at the end of the Find invoice row, as a status in Zoho
@@ -244,6 +243,7 @@ class SalesInvoiceMixin:
             ("gross_amount","Total Amount",105),("discount_percent","Discount %",80),("vat_rate","VAT %",60),("total","Net",105)]
         self.sales_sheet=ttk.Treeview(sheet_frame,columns=[c[0] for c in self.sales_columns],show="headings",height=6,style="Sales.Treeview")
         for key,label,width in self.sales_columns: self.sales_sheet.heading(key,text=label); self.sales_sheet.column(key,width=width,anchor="w" if key=="description" else "e")
+        self.sales_sheet._saber_flexible={"description":130,"item_code":90}
         scroll=ttk.Scrollbar(sheet_frame,orient="vertical",command=self.sales_sheet.yview)
         xscroll=ttk.Scrollbar(sheet_frame,orient="horizontal",command=self.sales_sheet.xview)
         self.sales_sheet.configure(yscrollcommand=scroll.set,xscrollcommand=xscroll.set)
@@ -267,30 +267,32 @@ class SalesInvoiceMixin:
         self.sales_sheet.bind("<Double-1>",self.edit_sales_cell); self.sales_sheet.bind("<Return>",self.edit_sales_cell)
         self.sales_sheet.bind("<Delete>",lambda _event:self.remove_sales_item())
         self.sales_sheet.bind("<F2>",lambda _event:self.sales_item_lookup())
-        # Match Purchases: discount inputs above a full-width, wrapping summary.
-        card_bg="white"; line="#DDE4EC"
+        # The same strip as Purchases: large figures over the full width, the discount typed where it is shown.
         totals=tk.Frame(bottom,bg=LIGHT); totals.pack(fill="x")
-        box=tk.Frame(totals,bg=card_bg,padx=12,pady=6,highlightthickness=1,highlightbackground=line); box.pack(side="top",fill="x")
+        box=tk.Frame(totals,bg="white",padx=6,pady=2,highlightthickness=1,highlightbackground="#DDE4EC"); box.pack(side="top",fill="x")
         self.sales_total_labels={}
-        summary=tk.Frame(box,bg=card_bg); summary.pack(fill="x")
+        summary=tk.Frame(box,bg="white"); summary.pack(fill="x",pady=2)
         import arabic_ui
+        from desktop_purchases import total_card,totals_strip
         short_ar={'Total':'قبل الخصم','Discount':'الخصم','Total HT':'قبل الضريبة','VAT':'الضريبة','TOTAL':'الإجمالي'}
-        for key,caption in (("Total","Total"),("Discount","Discount"),("Total HT","Total HT"),("VAT",f"VAT {vat_rate_text(self)}"),("TOTAL","TOTAL TTC")):
-            if arabic_ui.active():caption=short_ar[key]
-            accent=key=="TOTAL"; pair_bg="#F7EACB" if accent else card_bg
-            pair=tk.Frame(summary,bg=pair_bg,padx=10 if accent else 5,pady=3,
-                          highlightthickness=1 if accent else 0,highlightbackground=GOLD)
-            pair.pack(side="left",padx=(0,8))
-            label=tk.Label(pair,text=caption,bg=pair_bg,fg="#5F6B76",font=("Segoe UI",9))
-            label.pack(side="left",padx=(0,5))
+        cards=[]
+        for key,caption in (("Total","Total"),("Discount","Discount"),("Total HT","Total HT"),("VAT",f"VAT {vat_rate_text(self)}"),("TOTAL","TOTAL TTC"),
+                            ("paid","Amount Paid"),("balance","Balance Due")):
+            if arabic_ui.active():caption=short_ar.get(key,caption)
+            value,_bg,label=total_card(summary,caption,key=="TOTAL"); cards.append(value.master)
             if key=="VAT": self.sales_vat_caption=label
-            value=tk.Label(pair,text="0.00",bg=pair_bg,fg=NAVY,anchor="e",font=("Segoe UI",15 if key=="TOTAL" else 11,"bold"))
-            value.pack(side="left"); self.sales_total_labels[key]=value
-        discount, self.select_sales_discount = invoice_discount_editor(
-            summary, self.sales_discount_percent, self.sales_discount_amount,
-            lambda _mode: self.update_sales_totals())
-        discount.pack(side="left", padx=3)
-        flow_toolbar(summary)
+            if key=="Discount":
+                editor,self.select_sales_discount=invoice_discount_editor(
+                    label.master,self.sales_discount_percent,self.sales_discount_amount,lambda _mode:self.update_sales_totals(),caption=False)
+                editor.pack(side="left",padx=(4,0))
+            if key=="paid":
+                value.destroy()
+                self.sales_paid_entry=tk.Entry(cards[-1],textvariable=self.sales_amount_paid,width=14,justify="right",font=("Segoe UI",14,"bold"))
+                self.sales_paid_entry.pack(anchor="w",fill="x")
+            elif key=="balance": self.sales_balance=value
+            else: self.sales_total_labels[key]=value
+        totals_strip(summary,cards)
+        self.sales_amount_paid.trace_add("write",lambda *_args:self.show_sales_balance())
         self.sales_totals=tk.Label(bottom,text="",bg=LIGHT,fg=NAVY); self.sales_totals.pack(side="right",padx=8)
         self.sales_words=tk.Label(bottom,text="",bg=LIGHT,fg="#5f6b76",anchor="w",justify="left",wraplength=380,font=("Segoe UI",8))
         self.sales_words.pack(side="left",fill="x",expand=True,padx=4,pady=(1,0))
@@ -320,6 +322,7 @@ class SalesInvoiceMixin:
                 fit_header()
             self.after_idle(run)
         self.sales_tab.bind("<Configure>",schedule_fit,add="+")
+        header_outer.bind("<Configure>",schedule_fit,add="+")
         bottom.bind('<Configure>',schedule_fit,add='+')
         toolbar.bind('<Configure>',schedule_fit,add='+')
         self._fit_sales_header=schedule_fit
@@ -337,6 +340,16 @@ class SalesInvoiceMixin:
 
     def sales_payment_changed(self):
         if self.sales_payment_method.get().startswith("On Account"): self.sales_amount_paid.set("0")
+
+    def show_sales_balance(self):
+        """Balance Due beside the total: the total less the amount paid."""
+        if not hasattr(self,"sales_balance"): return
+        calculation=self.__dict__.get("sales_calculation") or {}
+        try:
+            total=Decimal(str(calculation.get("grand_total",0) or 0)); paid=Decimal(self.sales_amount_paid.get().strip().replace(",","") or "0")
+            valid=paid.is_finite() and 0<=paid<=max(total,Decimal(0))
+        except ArithmeticError: valid=False
+        self.sales_balance.config(text=f"{total-paid:,.2f}" if valid else "Check amount",fg=NAVY if valid else "#8B1E1E")
 
     def sales_date_changed(self):
         if self.__dict__.get("_resetting_sales_invoice"): return
@@ -664,13 +677,16 @@ class SalesInvoiceMixin:
             if getattr(event,"keysym","")=="Return": iid=tree.focus(); column_index=0
             else:
                 iid=tree.identify_row(event.y); column=tree.identify_column(event.x) or "#1"
-                column_index=max(0,int(column.lstrip("#") or 1)-1)
+                shown=list(tree["displaycolumns"]); position=max(0,int(column.lstrip("#") or 1)-1)
+                keys=[column_key for column_key,_label,_width in self.sales_columns]
+                # in Arabic the columns are shown from right to left: the clicked cell is found by its name
+                column_index=position if shown[:1]==["#all"] or position>=len(shown) else keys.index(shown[position])
         iid=iid or tree.focus()
         if not iid or not tree.exists(iid) or not tree.winfo_ismapped(): return
         editable=[key for key,_label,_width in self.sales_columns if key not in ("total","gross_amount")]
         key=self.sales_columns[column_index][0]
         if key in ("total","gross_amount"): key="description"; column_index=1
-        bbox=tree.bbox(iid,f"#{column_index+1}")
+        bbox=tree.bbox(iid,key)
         if not bbox: return
         item=self.sales_item_for(iid)
         if item is None: return
@@ -763,6 +779,7 @@ class SalesInvoiceMixin:
             if key not in cache:
                 words=amount_in_words(result["grand_total"],currency); cache[key]=shape_arabic(words['ar']) if arabic_ui.active() else words['en']
                 if len(cache)>500: cache.clear()
+            self.show_sales_balance()
             if self.sales_words.cget("text")!=cache[key]: self.sales_words.config(text=cache[key])
         import arabic_ui
         self.sales_totals.config(text=f'{len(lines)} أسطر' if arabic_ui.active() else f'{len(lines)} line(s)')
