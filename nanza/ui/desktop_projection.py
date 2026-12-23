@@ -69,7 +69,7 @@ class ProjectionMixin:
         columns = [("year", "Year", 70, "center")] + [(key, label, 110, "e") for key, label in pm.GROWTH_FIELDS] + [("capex", "Investments", 110, "e"), ("financing", "Financing", 110, "e")]
         self.pj_sheet = EditableSheet(self, page, columns, [key for key, *_ in columns[1:]], self.projection_cell_changed, height=5)
         self.pj_info = tk.Label(page, text="Press Build from the books.", bg=LIGHT, fg=NAVY, anchor="w", font=("Segoe UI", 9, "bold")); self.pj_info.pack(fill="x", padx=12)
-        self.pj_viewer = self.report_viewer(page, [230, 200, 120, 120, 120, 120, 120, 120])
+        self.pj_viewer = self.report_viewer(page, [230, 200, 120, 120, 120, 120, 120, 120], book=True)
         self.load_projection_assumptions(); self.fill_projection_sheet()
 
     # ------------------------------------------------------------ assumptions

@@ -244,7 +244,9 @@ class ReportsMixin:
         if (self.current_user or {}).get("role")=="admin":
             tk.Button(closing,text=f"Delete Year {year}",command=self.delete_fiscal_year,bg="#5a0f0f",fg="white",border=0,padx=10,pady=7).pack(side="left",padx=4)
         self.action_button(closing,"Year-End Check",self.show_year_end_check).pack(side="left",padx=4)  # 2.9.81
-        tk.Label(closing,text="1 Journal Voucher per currency; result to 138 profit / 139 loss",bg=LIGHT,fg="#5f6b76",wraplength=190,justify="left").pack(side="left",padx=6)
+        self.action_button(closing,"Closing accounts...",self.closing_accounts_dialog).pack(side="left",padx=4)  # 2.9.151
+        tk.Label(closing,text="Closing the year does everything in order: open VAT quarters, stock variation, 6 & 7 (one voucher per currency), opening of the new year.",
+                 bg=LIGHT,fg="#5f6b76",wraplength=900,justify="left").pack(side="left",padx=6)
         actions=tk.Frame(self.pnl_tab,bg=LIGHT); actions.pack(side="bottom",pady=(0,8))
         self.pnl_stock_notice=tk.Label(self.pnl_tab,text="",bg="#F7EACB",fg=NAVY,anchor="w",justify="left",font=("Segoe UI",9,"bold"),padx=8,pady=4)
         self.pnl_stock_notice.bind("<Configure>",lambda event:self.pnl_stock_notice.configure(wraplength=max(200,event.width-20)))
@@ -355,7 +357,8 @@ class ReportsMixin:
     def close_fiscal_year(self):
         year=int(getattr(self,"current_fiscal_year",self.close_year.get()))
         if not self.show_year_end_check(before_closing=True): return  # 2.9.81: the Year-End Check comes first
-        warning=(f"Close fiscal year {year}?\n\n- Any earlier closing of {year} is deleted first.\n- A 'CLOSING 6&7' Journal Voucher is made for each currency (result to 138 profit / 139 loss).\n"
+        warning=(f"Close fiscal year {year}?\n\n- Any earlier closing of {year} is deleted first.\n{self.vat_before_closing(year)}- The stock variation is booked when there is stock.\n"
+                 f"- A 'CLOSING 6&7' Journal Voucher is made for each currency (result to the accounts chosen in Closing accounts).\n"
                  f"- {year} becomes read-only and {year+1} is opened with the balance-sheet balances.\n\nYou can undo this with 'Delete Closing & Reopen Year'.")
         if not messagebox.askyesno("Close Fiscal Year",warning): return
         try: result=self.client.close_fiscal_year(year)
@@ -366,9 +369,11 @@ class ReportsMixin:
         vouchers=", ".join(result.get("opening_vouchers",[])) or "No opening balance required"
         closing_vouchers=", ".join(result.get("closing_vouchers",[])) or "no P&L balances"
         summary=" / ".join(f"{code}: {amount:,.2f}" for code,amount in result.get("net_results",{}).items()) or "No P&L activity"
+        vat_line="".join(f"VAT Q{item['quarter']} closed: {item['voucher']}\n" for item in result.get("vat_closed") or [])
         self.main_screen()
         messagebox.showinfo("Fiscal Year",
-                f"Year {year} closed.\nClosing 6&7 vouchers: {closing_vouchers}\nYear {year+1} opened for {self.current_company['name']}.\nOpening vouchers: {vouchers}\nNet results: {summary}")
+                f"Year {year} closed.\n{vat_line}Closing 6&7 vouchers: {closing_vouchers}\n"
+                f"Year {year+1} opened for {self.current_company['name']}.\nOpening vouchers: {vouchers}\nNet results: {summary}")
 
     def reopen_fiscal_year(self):
         year=int(getattr(self,"current_fiscal_year",self.close_year.get()))
@@ -450,6 +455,7 @@ class ReportsMixin:
                 text="Comparative P&L"); ctb_page=tk.Frame(nested,bg=LIGHT); nested.add(ctb_page,text="Comparative Trial Balance"); \
                     self.build_budget_page(nested); self.build_projection_page(nested); self.build_business_reports_page(nested)
         self.build_management_pack_page(nested)  # 2.9.82
+        self.build_financial_statements_page(nested); self.build_cfo_pages(nested)  # 2.9.151
         self.build_quarterly_budget_page(nested)
         self.build_analytic_study_page(nested)
         self.build_ai_accountant_page(nested)
@@ -569,17 +575,19 @@ class ReportsMixin:
         report_tab_bar=desktop_design.tab_bar(nested)
         if report_tab_bar is not None:
             report_tab_bar.bar.pack(before=controls,fill="x",padx=10,pady=(2,0))
-            # 2.9.150: 18 reports in four groups; a page that is not in a group stays listed in every group
+            # 2.9.151: the reports by the question they answer; a page that is not in a group stays listed in every group
             names={nested.tab(tab,"text"):tab for tab in nested.tabs()}
             def pages(*texts): return [names[text] for text in texts if text in names]
             report_tab_bar.set_groups((
-                ("Statements",pages("General Ledger","Balance Sheet","Comparative P&L","Comparative Trial Balance","Lebanese VAT Report","Business Reports","Management Pack")),
-                ("Cash",pages("Cash Flow","Cash Flow Outlook","Cash Budget","Quarterly Cash Flow","13-Week Cash Forecast","5-Year Cash Forecast")),
-                ("Budget & projection",pages("Budget","Quarterly Budget vs Actual","Projection & Budget (3D)")),
-                ("Analysis",[self.ai_accountant_page,self.analytic_page])))
+                ("Overview",pages("CFO Summary","Management Pack")),
+                ("Financial Statements",pages("Financial Statements","Balance Sheet","Comparative P&L","Comparative Trial Balance","General Ledger","Lebanese VAT Report")),
+                ("Budget & Projection",pages("Budget Performance","Budget","Quarterly Budget vs Actual","12-Month Forecast","Projection & Budget (3D)")),
+                ("Cash Flow",pages("Cash Flow Statement","Cash Flow","13-Week Cash Forecast","Cash Flow Outlook","Cash Budget","Quarterly Cash Flow","5-Year Cash Forecast")),
+                ("Clients & Suppliers",pages("Top Clients & Suppliers","Business Reports")),
+                ("Analysis",[self.analytic_page,self.ai_accountant_page])))
         # The dates and accounts above the reports belong to these pages only; every other page has its own controls.
         dated={str(page) for page in (gl,bs,vat,cash,comparative,ctb_page)}
-        stacked=set(pages("Budget","Projection & Budget (3D)","Cash Flow Outlook")) if report_tab_bar is not None else set()  # several blocks one under the other
+        stacked=set(pages("Budget","Projection & Budget (3D)","Cash Flow Outlook","CFO Summary")) if report_tab_bar is not None else set()  # several blocks one under the other
         def show_filters(_event=None):
             current=nested.select()
             for frame,wanted,options in ((controls,current in dated,{"padx":10,"pady":(6,3)}),(self.fin_filter_row,current==str(gl),{"padx":10,"pady":(0,4)})):
@@ -593,9 +601,12 @@ class ReportsMixin:
         outlook_opened = False
         self.cash_projection_rows = []
 
-        waiting={str(cash_quarterly):self.load_quarterly_cashflow,str(cash_13_week):self.load_13_week_cashflow}
-        def load_outlook_on_show(_event):
+        # reports that need no choice are ready when opened
+        waiting={str(cash_quarterly):self.load_quarterly_cashflow,str(cash_13_week):self.load_13_week_cashflow,
+                 str(self.management_pack_page):self.build_management_pack,str(self.business_reports_page):self.run_business_report,str(self.financial_statements_page):self.show_financial_statements}
+        def load_outlook_on_show(_event=None):
             nonlocal outlook_opened
+            if nested.winfo_viewable(): self.cfo_page_shown(nested.select())
             first=waiting.pop(nested.select(),None)  # 2.9.150: these two need no choice, so they are ready when opened
             if first: self.reports_tab.after(60,lambda: first() if self.reports_tab.winfo_exists() else None)
             if not outlook_opened and nested.select() == str(cash_outlook):
@@ -603,6 +614,9 @@ class ReportsMixin:
                 self.load_cashflow_outlook()
 
         nested.bind("<<NotebookTabChanged>>", load_outlook_on_show, add="+")
+        nested.bind("<Map>", lambda event: self.cfo_page_shown(nested.select()) if event.widget is nested else None, add="+")
+        first_page=[tab for tab in nested.tabs() if nested.tab(tab,"text")=="CFO Summary"]
+        if first_page: nested.select(first_page[0])
         self.load_financial_reports()
 
     def build_ageing_report(self, aging):

@@ -18,6 +18,12 @@ ZERO = Decimal("0")
 CENT = Decimal("0.01")
 
 
+def result_accounts(database):
+    """2.9.151: (profit, loss) accounts of the year's result: the company's choice in Settings > Accounting Settings, else 138 / 139."""
+    chosen = database.default_accounts()
+    return chosen.get("result_profit") or PROFIT_ACCOUNT, chosen.get("result_loss") or LOSS_ACCOUNT
+
+
 def _revaluations(db, date_to):
     """2.9.83: DOE lines of the USD (or EUR ...) books on balance-sheet accounts: they change only the equivalent in the
     books' currency (the balance in the account's own currency stays). {(voucher currency, code, account currency):
@@ -87,14 +93,14 @@ def _insert_lines(db, database, entry_id, currency, lines):
 
 def closing_preview(database, year):
     """Lines of the closing vouchers without saving them."""
-    year = int(year); balances = _balances(database, f"{year}-12-31", "67"); vouchers = {}
+    year = int(year); balances = _balances(database, f"{year}-12-31", "67"); vouchers = {}; profit_account, loss_account = result_accounts(database)
     for (currency, code), item in sorted(balances.items()):
         vouchers.setdefault(currency, []).append((code, -item["amount"], -item["lbp"], -item["usd"], item["name"]))
     result = {}
     for currency, lines in vouchers.items():
         net = sum((l[1] for l in lines), ZERO); net_lbp = sum((l[2] for l in lines), ZERO); net_usd = sum((l[3] for l in lines), ZERO)
         # Revenues (credit) closed with debits and expenses with credits: a positive net debit means profit.
-        result_line = (PROFIT_ACCOUNT, -net, -net_lbp, -net_usd, "Result of the year - profit") if net > 0 else (LOSS_ACCOUNT, -net, -net_lbp, -net_usd, "Result of the year - loss")
+        result_line = (profit_account, -net, -net_lbp, -net_usd, "Result of the year - profit") if net > 0 else (loss_account, -net, -net_lbp, -net_usd, "Result of the year - loss")
         result[currency] = {"lines": lines + ([result_line] if net or net_lbp else []), "net_result": net}
     return result
 
@@ -182,24 +188,42 @@ def reopen_year(database, year, user_id):
 def opening_lines(source, source_year):
     """Balance-sheet balances at the end of source_year, per currency, ready for the opening voucher."""
     end = f"{int(source_year)}-12-31"; balances = _balances(source, end, "12345"); pnl = _balances(source, end, "67")
-    per_currency = {}
+    per_currency = {}; profit_account, loss_account = result_accounts(source)
     for (currency, code), item in sorted(balances.items()):
         per_currency.setdefault(currency, {}); per_currency[currency][code] = [item["amount"], item["lbp"], item["usd"]]
     for (currency, _code), item in pnl.items():  # provisional result when the source year is not closed yet
-        target = PROFIT_ACCOUNT if item["amount"] < 0 else LOSS_ACCOUNT
+        target = profit_account if item["amount"] < 0 else loss_account
         bucket = per_currency.setdefault(currency, {}).setdefault(target, [ZERO, ZERO, ZERO])
         bucket[0] += item["amount"]; bucket[1] += item["lbp"]; bucket[2] += item["usd"]
     for currency, accounts in per_currency.items():
-        profit = accounts.get(PROFIT_ACCOUNT); loss = accounts.get(LOSS_ACCOUNT)
+        profit = accounts.get(profit_account); loss = accounts.get(loss_account)
         if profit and loss and pnl:  # keep one result line per currency
-            merged = [profit[i] + loss[i] for i in range(3)]; accounts.pop(PROFIT_ACCOUNT); accounts.pop(LOSS_ACCOUNT)
-            accounts[PROFIT_ACCOUNT if merged[0] < 0 else LOSS_ACCOUNT] = merged
+            merged = [profit[i] + loss[i] for i in range(3)]; accounts.pop(profit_account); accounts.pop(loss_account)
+            accounts[profit_account if merged[0] < 0 else loss_account] = merged
     # 2.9.83: a DOE of the books' currency (USD ...) moved the result (gain / loss closed to 138 / 139 in that currency)
     # but not the account's own currency: its line goes into the opening of that currency, so each voucher balances.
     revaluations = _revaluations(source, end)
     result = {c: [(code, *v) for code, v in sorted(a.items()) if abs(v[0]) >= CENT or abs(v[1]) >= 1] for c, a in per_currency.items()}
     result["_revaluations"] = [(voucher_currency, code, line_currency, item) for (voucher_currency, code, line_currency), item in sorted(revaluations.items())]
     return result
+
+
+def opening_differences(source, target, year):
+    """2.9.151: the opening vouchers made by the program for `year` against the balances of the year before, as they are now:
+    [{"currency", "account", "opening", "balance"}]. Empty = the opening is current, or the program did not make one."""
+    year = int(year); booked = {}
+    with target.connect() as db:
+        rows = db.execute("""SELECT l.debit,l.credit,l.amount,l.line_currency,e.currency,a.code FROM journal_lines l JOIN journal_entries e ON e.id=l.entry_id
+            JOIN accounts a ON a.id=l.account_id WHERE e.source_type='opening' AND e.entry_number LIKE ? AND e.posting_status='posted' AND e.reversal_of IS NULL
+            AND NOT EXISTS(SELECT 1 FROM journal_entries r WHERE r.reversal_of=e.id)""", (f"OPEN-{year}-%",)).fetchall()
+    if not rows: return []
+    for row in rows:
+        if row["amount"] not in (None, "") and Decimal(str(row["amount"])) == 0: continue  # an exchange revaluation line
+        key = (row["currency"], row["code"]); booked[key] = booked.get(key, ZERO) + Decimal(str(row["debit"] or 0)) - Decimal(str(row["credit"] or 0))
+    wanted = opening_lines(source, year - 1); wanted.pop("_revaluations", None)
+    current = {(currency, code): amount.quantize(CENT) for currency, lines in wanted.items() for code, amount, _lbp, _usd in lines}
+    return [{"currency": key[0], "account": key[1], "opening": float(booked.get(key, ZERO)), "balance": float(current.get(key, ZERO))}
+            for key in sorted(set(booked) | set(current)) if abs(booked.get(key, ZERO) - current.get(key, ZERO)) >= CENT]
 
 
 def _bring_accounts(source, db, codes):

@@ -499,6 +499,10 @@ class ApiClient:
     def delete_vat_adjustment(self,adjustment_id): return self.request("DELETE",f"/api/vat-return/adjustments/{adjustment_id}")
     def save_vat_return(self,year,quarter,credit_brought_forward=None,refund_requested=None):
         return self.request("POST","/api/vat-return/save",{"year":year,"quarter":quarter,"credit_brought_forward":credit_brought_forward,"refund_requested":refund_requested})
+    def close_vat_quarter(self,year,quarter,credit_brought_forward=None,refund_requested=None):
+        return self.request("POST","/api/vat-return/close",{"year":year,"quarter":quarter,"credit_brought_forward":credit_brought_forward,"refund_requested":refund_requested})
+    def vat_open_quarters(self,year): return self.request("GET",f"/api/vat-return/open-quarters?{urlencode({'year':year})}")
+    def opening_check(self,year): return self.request("GET",f"/api/fiscal-years/opening-check?{urlencode({'year':year})}")
     def save_vat_ratio(self,year,ratio): return self.request("POST","/api/vat-ratio",{"year":year,"ratio":ratio})["ratio"]
     def set_vat_classification(self,source,document_id,vat_treatment=None,vat_use=None):
         return self.request("POST","/api/vat-classification",{"source":source,"id":document_id,"vat_treatment":vat_treatment,"vat_use":vat_use})
@@ -615,12 +619,14 @@ class ApiClient:
     def unbalanced_entries(self): return self.request("GET","/api/journal/unbalanced")["items"]
     def financial_config(self,year): return self.request("GET","/api/reports/financial-config?"+urlencode({"year":year}))
     def save_financial_config(self,year,config): return self.request("POST","/api/reports/financial-config",{"year":year,"config":config})
+    def cfo_report(self,report,options): return self.request("GET","/api/reports/cfo?"+urlencode({"report":report,"options":json.dumps(options)}))
     def business_report(self,report,options): return self.request("GET","/api/reports/business?"+urlencode({"report":report,"options":json.dumps(options)}))
     def save_payroll_periods(self,periods): return self.request("POST","/api/payroll/periods",{"periods":periods})["items"]
     def delete_payroll_period(self,date_from): return self.request("POST","/api/payroll/delete-period",{"date_from":date_from})["items"]
     def dashboard_charts(self,year,basis="USD"): return self.request("GET","/api/reports/dashboard-charts?"+urlencode({"year":year,"basis":basis}))
     def bank_lines(self,account,currency,date_from,date_to,balance=None):
         return self.request("GET","/api/bank/lines?"+urlencode({k:v for k,v in {"account":account,"currency":currency,"from":date_from,"to":date_to,"balance":balance}.items() if v not in (None,"")}))
+    def bank_rules(self): return self.request("GET","/api/bank/rules")["items"]
     def bank_action(self,action,item): return self.request("POST",f"/api/bank/{action}",item)
     def match_bank_partial(self,statement_id,allocations):
         return self.bank_action("match-partial",{"statement_id":statement_id,"allocations":allocations})

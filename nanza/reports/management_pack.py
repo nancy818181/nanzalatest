@@ -129,11 +129,13 @@ def build(db, month_end, currency="USD", prior_db=None):
                    if ytd_prior and ytd_prior["revenue"] else ""],
                   ["Cash months (cash / monthly costs)", f"{cash / (sum(ytd_actual[k] for k in COSTS) / month):,.1f}" if sum(ytd_actual[k] for k in COSTS) else ""]]
     pl_headers = ["", f"{calendar.month_abbr[month]} {year}", "Budget", "Variance", f"{calendar.month_abbr[month]} {year - 1}", "Year to date", "Budget YTD", "Variance YTD", f"YTD {year - 1}"]
-    sections = [{"heading": f"Results - {calendar.month_name[month]} {year} and year to date ({currency})", "headers": pl_headers, "rows": pl_rows, "total_rows": [2, 9]},
-                {"heading": f"Balance sheet summary at {display_date(end)} ({currency})", "headers": ["", currency], "rows": bs_rows, "total_rows": [5, 10]},
-                {"heading": f"Cash and banks at {display_date(end)} ({currency})", "headers": ["Account", currency], "rows": cash_rows or [["No cash or bank balance", ""]], "total_rows": []},
-                {"heading": f"Customers and suppliers ageing at {display_date(end)} ({currency})", "headers": ["", *buckets, "Total", "Over 30 days"], "rows": ageing_rows, "total_rows": []},
-                {"heading": f"VAT position - Q{quarter} {year}", "headers": ["", "Amount"], "rows": vat_rows, "total_rows": []},
+    sections = [{"short": "Results", "heading": f"Results - {calendar.month_name[month]} {year} and year to date ({currency})", "headers": pl_headers, "rows": pl_rows, "total_rows": [2, 9]},
+                {"short": "Balance sheet", "heading": f"Balance sheet summary at {display_date(end)} ({currency})", "headers": ["", currency], "rows": bs_rows, "total_rows": [5, 10]},
+                {"short": "Cash and banks", "heading": f"Cash and banks at {display_date(end)} ({currency})", "headers": ["Account", currency],
+                    "rows": cash_rows or [["No cash or bank balance", ""]], "total_rows": []},
+                {"short": "Ageing", "heading": f"Customers and suppliers ageing at {display_date(end)} ({currency})", "headers": ["", *buckets, "Total", "Over 30 days"],
+                    "rows": ageing_rows, "total_rows": []},
+                {"short": "VAT position", "heading": f"VAT position - Q{quarter} {year}", "headers": ["", "Amount"], "rows": vat_rows, "total_rows": []},
                 {"heading": "Key ratios", "headers": ["Ratio", "Value"], "rows": ratio_rows, "total_rows": []}]
     meta = [f"Monthly management pack - {calendar.month_name[month]} {year}", f"All figures in {currency}, every currency converted at the saved rates of each entry.",
             "Budget: the company budget of the year (Financial Reports > Budget)." if has_budget else "No company budget saved for this year: the budget columns are empty.",

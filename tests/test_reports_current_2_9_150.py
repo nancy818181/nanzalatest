@@ -40,12 +40,13 @@ class ReportsCurrentTest(unittest.TestCase):
 
     def test_reports_are_in_groups_and_only_dated_reports_show_the_dates(self):
         app = self.open(); self.show(app, "reports_tab"); nb = app.financial_notebook; bar = nb._saber_tabbar
-        self.assertEqual([caption for caption, _pages in bar.groups], ["Statements", "Cash", "Budget & projection", "Analysis"])
+        self.assertEqual([caption for caption, _pages in bar.groups], ["Overview", "Financial Statements", "Budget & Projection", "Cash Flow", "Clients & Suppliers", "Analysis"])
         grouped = [page for _caption, pages in bar.groups for page in pages]
         self.assertEqual(sorted(grouped), sorted(nb.tabs()))  # every report is in one group, none is lost
-        self.assertTrue(app.financial_filter_card.winfo_ismapped())
+        nb.select(next(t for t in nb.tabs() if nb.tab(t, "text") == "General Ledger")); app.update(); self.assertTrue(app.financial_filter_card.winfo_ismapped())
         nb.select(app.ai_accountant_page); app.update(); self.assertFalse(app.financial_filter_card.winfo_ismapped())
-        self.assertEqual(bar.group_of(nb.select()), 3); bar.open_group(0); app.update(); self.assertTrue(app.financial_filter_card.winfo_ismapped())
+        self.assertEqual(bar.group_of(nb.select()), 5); bar.open_group(1); app.update()
+        nb.select(next(t for t in nb.tabs() if nb.tab(t, "text") == "General Ledger")); app.update(); self.assertTrue(app.financial_filter_card.winfo_ismapped())
 
     def test_quarterly_cash_flow_of_a_first_year_company(self):
         app = self.open(); self.show(app, "reports_tab"); self.messages.clear()

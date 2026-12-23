@@ -513,6 +513,18 @@ class CompanyManager:
         self._write(data); return {**result,"company":company,"removed_opening_entries":reversed_opening,
                                    "reversed_opening_entries":reversed_opening}
 
+    def opening_check(self,company_id,year):
+        """2.9.151: is the opening of `year` still the closing balance of the year before? {"differences","automatic","source_year"}"""
+        year=int(year); company=self._company(company_id); files={int(item["year"]):item for item in company.get("years",[])}
+        result={"source_year":year-1,"year":year,"differences":[],"automatic":False}
+        if year not in files or year-1 not in files or files[year].get("status")=="closed": return result
+        source=Database(self._database_path(files[year-1]["database"])); target=Database(self._database_path(files[year]["database"]))
+        import year_end
+        result["differences"]=year_end.opening_differences(source,target,year)
+        with target.connect() as db:
+            row=db.execute("SELECT value FROM app_settings WHERE key='auto_opening'").fetchone()
+        result["automatic"]=bool(row and row["value"]=="1"); return result
+
     def refresh_opening(self,company_id,source_year,user_id):
         source_year=int(source_year); target_year=source_year+1; company=self._company(company_id)
         source_record=next((item for item in company.get("years",[]) if int(item["year"])==source_year),None)
@@ -543,6 +555,9 @@ class CompanyManager:
         next_path=self._database_path(next_record["database"]) if next_record else None
         target_backup=Database(next_path).backup("safety") if next_path else None
         try:
+            import vat_return  # 2.9.151: the VAT of the quarters left open first, then 6 & 7, then the opening
+            before=next((y for y in company.get("years",[]) if int(y["year"])==year-1),None)
+            vat_closed=vat_return.close_open_quarters(source,year,user_id,Database(self._database_path(before["database"])) if before else None)
             close_result=source.close_fiscal_year(year,user_id)
             current["status"]="closed"
             if next_record:
@@ -573,7 +588,7 @@ class CompanyManager:
             if target_backup:
                 with closing(sqlite3.connect(target_backup)) as old,closing(sqlite3.connect(next_path)) as live: old.backup(live)
             raise
-        return {**close_result,"company":company,"opening_vouchers":opening_vouchers,"stock_openings":stock_openings}
+        return {**close_result,"company":company,"opening_vouchers":opening_vouchers,"stock_openings":stock_openings,"vat_closed":vat_closed}
 
     def _carry_year_data(self,source,target,year):
         """2.9.84: what the next fiscal year needs from the previous one besides the accounts and the parties:

@@ -22,6 +22,9 @@ from desktop_accounting_setup import AccountingSetupMixin  # 2.9.81
 from desktop_learning import LearningMixin  # 2.9.120
 from desktop_payroll_extras import PayrollExtrasMixin  # 2.9.82
 from desktop_reports_extras import ReportsExtrasMixin  # 2.9.82
+from desktop_cfo import CfoReportsMixin  # 2.9.151
+from desktop_closing import ClosingMixin  # 2.9.151
+from desktop_help import HelpMixin  # 2.9.151
 from desktop_assets import AssetsMixin
 from cnss_forms_ui import CNSSFormsMixin
 from desktop_brains import BrainsScreensMixin
@@ -43,7 +46,8 @@ from desktop_renumber import RenumberMixin  # 2.9.115
 from desktop_workbench import WorkbenchMixin
 from desktop_setup_wizard import SetupWizardMixin  # 2.9.116
 
-class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, ReportsExtrasMixin, PayrollExtrasMixin, AccountingSetupMixin, LearningMixin, ProjectionMixin, PayrollSheetMixin, \
+class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, CfoReportsMixin, ClosingMixin, HelpMixin, ReportsExtrasMixin, PayrollExtrasMixin, AccountingSetupMixin,
+    LearningMixin, ProjectionMixin, PayrollSheetMixin, \
     InvoicesMixin, PartiesMixin, PayrollMixin,
         ReportsMixin, SettingsMixin, AssetsMixin, V22Mixin, InventoryMixin, ProductionMixin, AccountToolsMixin, Stage3Mixin, DimensionsMixin,
         BrainsScreensMixin, FinalFeaturesMixin, CNSSFormsMixin, tk.Tk):
@@ -596,12 +600,12 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, ReportsExtrasMix
         currency_caption.pack(side="right",padx=10)
         from desktop_workbench import tooltip
         tooltip(currency_caption," · ".join(self.currency_codes))
-        tk.Button(top,text="Help",command=self.open_user_guide,bg=NAVY,fg="white",activebackground=GOLD,border=0,padx=10).pack(side="right",padx=4)
+        tk.Button(top,text="Help",command=self.open_help,bg=NAVY,fg="white",activebackground=GOLD,border=0,padx=10).pack(side="right",padx=4)
         # 2.9.118: one click turns every screen to Arabic (right to left) or back to English
         language_button=tk.Button(top,text="AR | EN",command=lambda:self.switch_language("en" if lang=="ar" else "ar"),
                                   bg=NAVY,fg=GOLD,activebackground=GOLD,border=1,padx=10,cursor="hand2",font=("Segoe UI",9,"bold"))
         language_button.pack(side="right",padx=4)
-        self.bind_all("<F1>",lambda _e: self.open_user_guide())  # 2.9.106: F1 opens the guide (tabs like the menu, with a search box)
+        self.bind_all("<F1>",self.open_help)  # 2.9.106: F1 opens the guide (tabs like the menu, with a search box)
         self.update_notice_bar=top; self.start_update_check()
         tk.Button(top,text="Switch Company / Year",command=self.company_selection_screen,bg=GOLD,fg=NAVY,border=0,padx=10,pady=5).pack(side="right",padx=5)
         # 2.9.136 (owner): Board Dashboard on the same top line, next to Switch Company / Year (it was at the bottom of the side menu)
@@ -745,7 +749,7 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, ReportsExtrasMix
         # 2.9.95: page title (SECTION > Screen) on the left, the currency filter on the right
         self.page_title=page_title_bar(filter_bar); self.page_title.pack(side="left",fill="x",expand=True)
         # 2.9.116: "?" beside the title opens the picture help of the screen that is open
-        help_button=tk.Button(self.page_title,text="Help",command=self.open_page_help,bg="white",fg=NAVY,border=0,padx=10,pady=3,cursor="hand2")
+        help_button=tk.Button(self.page_title,text="Help",command=self.open_help,bg="white",fg=NAVY,border=0,padx=10,pady=3,cursor="hand2")
         try:
             import icons; self._help_icon=icons.tk_icon(help_button,"help",NAVY,15); help_button.configure(image=self._help_icon,compound="left",padx=6)
         except (ImportError,OSError,ValueError,tk.TclError): log.debug("Help icon left out",exc_info=True)
@@ -858,7 +862,7 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, ReportsExtrasMix
             self._pages_finished_for=self.__dict__.get("_page_generation"); self._finish_pages()
 
     def _finish_pages(self):
-        self.setup_context_f2()
+        self.setup_context_f2(); self.check_opening_current()
 
     @classmethod
     def _is_known_lazy_ui_name(cls, name):

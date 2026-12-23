@@ -1,6 +1,6 @@
-# Nanza Accounting - 2.9.150
+# Nanza Accounting - 2.9.151
 
-Base commit: 8ab043b (2.9.149)
+Base commit: ef3594c (2.9.150)
 
-Joins the audit corrections approved on 18 and 21-12-2026 with the changes of 22-12-2026. See `README.md`, `docs/CHANGES_20261222_voucher_reports.md` and `audit/PULL_REQUEST.md`.
+Management reports, closings, bank reconciliation and searchable help of 23-12-2026. See `README.md` and `docs/CHANGES_20261223_reports_closings.md`.
 No company database, credentials or build artifacts are included.

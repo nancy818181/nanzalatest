@@ -543,6 +543,15 @@ class ApiHandler(BaseHTTPRequestHandler):
         if path.startswith("/api/invoices/") and path.endswith("/landed-costs"):
             try: return self._json(200,{"items":self.db.landed_costs(int(path.split("/")[-2]))})
             except Exception as exc: return self._json(400,{"error":str(exc)})
+        if path == "/api/fiscal-years/opening-check":  # 2.9.151
+            try: return self._json(200,self.company_manager.opening_check(self.headers.get("X-Company-ID"),self._query(parsed,"year")))
+            except (ValueError,KeyError,TypeError,RuntimeError,OSError,sqlite3.Error,ArithmeticError) as exc: return self._json(400,{"error":str(exc)})
+        if path == "/api/vat-return/open-quarters":
+            try:
+                import vat_ledgers
+                year=int(self._query(parsed,"year"))
+                return self._json(200,{"quarters":vat_return.open_quarters(self.db,year,self._previous_year_db(year)),"automatic":vat_ledgers.settings(self.db)["auto_close"]})
+            except (ValueError,KeyError,TypeError,RuntimeError,OSError,sqlite3.Error,ArithmeticError) as exc: return self._json(400,{"error":str(exc)})
         if path == "/api/fiscal-years/closing-preview":
             try:
                 import year_end
@@ -594,6 +603,9 @@ class ApiHandler(BaseHTTPRequestHandler):
                 import business_reports
                 return self._json(200,business_reports.dashboard_charts(self.db,{"year":self._query(parsed,"year"),"basis":self._query(parsed,"basis","USD")}))
             except Exception as exc: return self._json(400,{"error":str(exc)})
+        if path == "/api/bank/rules":  # 2.9.151
+            import bank_rec
+            return self._json(200,{"items":bank_rec.bank_rules(self.db)})
         if path == "/api/bank/lines":
             try:
                 import bank_rec
@@ -609,6 +621,16 @@ class ApiHandler(BaseHTTPRequestHandler):
                 others = list(self.company_manager.year_databases(self.headers.get("X-Company-ID")).values())  # 2.9.83
                 return self._json(200,financial_statements.config(target,others,self.master_db))  # 2.9.97: + the auditor profile
             except Exception as exc: return self._json(400,{"error":str(exc)})
+        if path == "/api/reports/cfo":  # 2.9.151: budget performance, cash flow statement, 12-month forecast, top parties, summary
+            try:
+                import cfo_reports
+                options=json.loads(self._query(parsed,"options","{}") or "{}")
+                year=int(options.get("year") or iso_date(options["date_to"])[:4] if options.get("year") or options.get("date_to") else self.headers.get("X-Fiscal-Year") or datetime.now().year)
+                target=self._year_db(year)
+                if target is None: raise ValueError(f"Fiscal year {year} is not available for this company")
+                result=cfo_reports.build(target,self._query(parsed,"report",""),{**options,"year":year},self._previous_year_db(year),self.db)
+                return self._json(200,ledger_reports.json_ready(result))
+            except (ValueError,KeyError,TypeError,RuntimeError,OSError,sqlite3.Error,ArithmeticError) as exc: return self._json(400,{"error":str(exc)})
         if path == "/api/reports/business":
             try:
                 import business_reports
@@ -1301,6 +1323,10 @@ class ApiHandler(BaseHTTPRequestHandler):
                 if action=="import": return self._json(201,{"added":bank_rec.add_statement_lines(self.db,body.get("account"),body.get("currency"),body.get("rows",[]),user["id"])})
                 if action=="auto-match": return self._json(200,{"matched":bank_rec.auto_match(self.db,body.get("account"),body.get("currency"),
                         iso_date(body.get("from")),iso_date(body.get("to")),int(body.get("days") or 5),user["id"])})
+                if action=="auto": return self._json(200,bank_rec.auto_reconcile(self.db,body.get("account"),body.get("currency"),  # 2.9.151
+                        iso_date(body.get("from")),iso_date(body.get("to")),user["id"],int(body.get("days") or 5)))
+                if action=="rule": return self._json(201,{"ok":bank_rec.save_rule(self.db,body.get("description"),body.get("amount"),body.get("account_code"),user["id"])})
+                if action=="delete-rule": return self._json(200,{"ok":bank_rec.delete_rule(self.db,body.get("rule_id"))})
                 if action=="match": return self._json(200,{"ok":bank_rec.match(self.db,body.get("statement_id"),body.get("journal_line_id"),user["id"])})
                 if action=="match-partial": return self._json(200,{"ok":bank_rec.match_partial(
                     self.db,body.get("statement_id"),body.get("allocations",[]),user["id"])})
@@ -1318,6 +1344,12 @@ class ApiHandler(BaseHTTPRequestHandler):
             try: adjustment_id=vat_return.add_adjustment(self.db,body,user["id"],user["username"])
             except Exception as exc: return self._json(400,{"error":str(exc)})
             return self._json(201,{"adjustment_id":adjustment_id})
+        if path == "/api/vat-return/close":  # 2.9.151: save the return and post its settlement in one step
+            try:
+                year=body.get("year"); result=vat_return.close_quarter(self.db,year,body.get("quarter"),user["id"],self._previous_year_db(year),
+                    body.get("credit_brought_forward"),user["username"],body.get("refund_requested"))
+            except (ValueError,KeyError,TypeError,RuntimeError,OSError,sqlite3.Error,ArithmeticError) as exc: return self._json(400,{"error":str(exc)})
+            return self._json(201,vat_return.json_ready(result))
         if path == "/api/vat-return/save":
             try:
                 year=body.get("year"); result=vat_return.save_return(self.db,year,body.get("quarter"),user["id"],self._previous_year_db(year),

@@ -94,6 +94,8 @@ DEFAULT_ACCOUNTS = {
     "vat_payable": ("VAT payable (settlement)", "4425", ("44",), "VAT settlement voucher"),
     "vat_credit": ("VAT credit / to recover (settlement)", "4429", ("44",), "VAT settlement voucher"),
     "vat_non_deductible": ("Non-deductible VAT expense (Art. 31)", "6459", ("6",), "VAT settlement voucher"),
+    "result_profit": ("Result of the year - profit", "138", ("12", "13"), "closing 6 & 7, opening of the next year"),
+    "result_loss": ("Result of the year - loss", "139", ("12", "13"), "closing 6 & 7, opening of the next year"),
 }
 PAYROLL_NOTE = "Payroll accounts (salaries 6311 / 6316, employer NSSF 6351, salary tax 4411, NSSF 4431) are set in Payroll > Tax & NSSF Settings > Standard Posting Accounts."
 

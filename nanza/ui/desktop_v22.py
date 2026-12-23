@@ -22,6 +22,13 @@ def _dd(value):
     return f"{text[8:10]}-{text[5:7]}-{text[:4]}" if len(text) >= 10 and text[4] == "-" else text
 
 
+def _round_ticks(low, top):
+    """Round figures from the lowest to the highest amount, zero among them: -100, 0, 100, 200."""
+    import math
+    raw = ((top - low) or 1.0) / 3; unit = 10 ** math.floor(math.log10(raw)); step = next(n * unit for n in (1, 2, 2.5, 5, 10) if n * unit >= raw * .999)
+    return [n * step for n in range(math.floor(low / step + 1e-9), math.ceil(top / step - 1e-9) + 1)]
+
+
 def _shown(text):
     """The text of a chart in the language of the program (a canvas is not translated by itself)."""
     import arabic_ui
@@ -256,7 +263,9 @@ class V22Mixin:
                    ("only", "All currencies"), ("buckets", "30,60,90,180"), ("top", "20"), ("rows", "client"), ("columns", "month"), ("measure", "ht"), ("years", str(year)))}
         self.br_review = tk.BooleanVar(value=False)
         bar = tk.Frame(page, bg=LIGHT); bar.pack(fill="x", padx=8, pady=(8, 2))
-        ttk.Combobox(bar, textvariable=self.br["report"], values=list(self.BUSINESS_REPORTS), state="readonly", width=30).pack(side="left", padx=(0, 8))
+        chooser = ttk.Combobox(bar, textvariable=self.br["report"], values=[name for name, key in self.BUSINESS_REPORTS.items() if not key.startswith("financial_")],
+                     state="readonly", width=30); chooser.pack(side="left", padx=(0, 8))  # 2.9.151: the financial statements have their own page
+        chooser.bind("<<ComboboxSelected>>", lambda _e: self.run_business_report())
         tk.Label(bar, text="From", bg=LIGHT).pack(side="left"); self.date_entry(bar, self.br["from"], 11).pack(side="left", padx=(4, 6))
         tk.Label(bar, text="As of", bg=LIGHT).pack(side="left"); self.date_entry(bar, self.br["to"], 11).pack(side="left", padx=(4, 6))
         self.action_button(bar, "Today", lambda: self.set_business_as_of(0)).pack(side="left", padx=2)
@@ -266,46 +275,37 @@ class V22Mixin:
         tk.Label(bar, text="Only", bg=LIGHT).pack(side="left"); ttk.Combobox(bar, textvariable=self.br["only"], values=["All currencies", "USD", "LBP", "EUR",
                 "AED"], state="readonly", width=12).pack(side="left", padx=4)
         bar2 = tk.Frame(page, bg=LIGHT); bar2.pack(fill="x", padx=8, pady=2)
-        tk.Label(bar2, text="Ageing buckets", bg=LIGHT).pack(side="left"); tk.Entry(bar2, textvariable=self.br["buckets"], width=13).pack(side="left", padx=(4, 8))
-        tk.Label(bar2, text="Top", bg=LIGHT).pack(side="left"); tk.Entry(bar2, textvariable=self.br["top"], width=4).pack(side="left", padx=(4, 8))
-        tk.Label(bar2, text="3D: rows", bg=LIGHT).pack(side="left"); ttk.Combobox(bar2, textvariable=self.br["rows"], values=["client", "item", "category"],
+        # 2.9.151: only the choices that belong to the report chosen
+        ages = tk.Frame(bar2, bg=LIGHT); tk.Label(ages, text="Ageing buckets", bg=LIGHT).pack(side="left"); tk.Entry(ages, textvariable=self.br["buckets"], width=13).pack(side="left", padx=(4, 8))
+        tops = tk.Frame(bar2, bg=LIGHT); tk.Label(tops, text="Top", bg=LIGHT).pack(side="left"); tk.Entry(tops, textvariable=self.br["top"], width=4).pack(side="left", padx=(4, 8))
+        cube = tk.Frame(bar2, bg=LIGHT); parts = {ages: ("receivables", "payables"), tops: ("top_clients", "top_suppliers"), cube: ("analysis",)}
+        def show_choices(*_args):
+            for part, reports in parts.items():
+                if self.BUSINESS_REPORTS.get(self.br["report"].get()) in reports: part.pack(side="left", before=review)
+                else: part.pack_forget()
+        tk.Label(cube, text="3D: rows", bg=LIGHT).pack(side="left"); ttk.Combobox(cube, textvariable=self.br["rows"], values=["client", "item", "category"],
                 state="readonly", width=8).pack(side="left", padx=2)
-        tk.Label(bar2, text="columns", bg=LIGHT).pack(side="left"); ttk.Combobox(bar2, textvariable=self.br["columns"], values=["month", "quarter", "client",
+        tk.Label(cube, text="columns", bg=LIGHT).pack(side="left"); ttk.Combobox(cube, textvariable=self.br["columns"], values=["month", "quarter", "client",
                 "item", "category"], state="readonly", width=8).pack(side="left", padx=2)
-        tk.Label(bar2, text="measure", bg=LIGHT).pack(side="left"); ttk.Combobox(bar2, textvariable=self.br["measure"], values=["quantity", "ht", "vat", "ttc"],
+        tk.Label(cube, text="measure", bg=LIGHT).pack(side="left"); ttk.Combobox(cube, textvariable=self.br["measure"], values=["quantity", "ht", "vat", "ttc"],
                 state="readonly", width=8).pack(side="left", padx=(2, 8))
-        tk.Checkbutton(bar2, text="Include Review", variable=self.br_review, bg=LIGHT).pack(side="left", padx=4)
-        fsbar = tk.Frame(page, bg=LIGHT); fsbar.pack(fill="x", padx=8, pady=3)
-        # 2.9.69: two years, or a period (From / As of above) with the same period one year before
-        self.br_fs_mode = tk.StringVar(value="Years"); self.br_fs_compare = tk.BooleanVar(value=True)
-        tk.Label(fsbar, text="Financial statements:", bg=LIGHT, font=("Segoe UI", 9, "bold")).pack(side="left")
-        ttk.Combobox(fsbar, textvariable=self.br_fs_mode, values=["Years", "Period (From - As of)"], state="readonly", width=20).pack(side="left", padx=5)
-        tk.Label(fsbar, text="Years", bg=LIGHT).pack(side="left")
-        tk.Entry(fsbar, textvariable=self.br["years"], width=12).pack(side="left", padx=5)
-        tk.Checkbutton(fsbar, text="Period: compare with the same period last year", variable=self.br_fs_compare, bg=LIGHT).pack(side="left", padx=5)
-        tk.Label(fsbar, text="Years: 2024,2025 or 2025", bg=LIGHT, fg="#5f6b76").pack(side="left", padx=5)
-        # 2.9.109: the financial statements, notes and auditor's report in English, French or Arabic
-        self.br_fs_language = tk.StringVar(value="English")
-        tk.Label(fsbar, text="Language", bg=LIGHT).pack(side="left", padx=(8, 2))
-        ttk.Combobox(fsbar, textvariable=self.br_fs_language, values=["English", "Français", "العربية"], state="readonly", width=9).pack(side="left", padx=2)
-        tk.Button(fsbar, text="Edit Notes / Audit / Mapping", command=self.edit_financial_report, bg=NAVY, fg="white").pack(side="left", padx=5)
-        # 2.9.121: management accounts without the auditor's report (ticked = as before, with the auditor's report)
-        self.br_fs_audit = tk.BooleanVar(value=True)
-        tk.Checkbutton(fsbar, text="With the auditor's report", variable=self.br_fs_audit, bg=LIGHT).pack(side="left", padx=5)
+        review = tk.Checkbutton(bar2, text="Include Review", variable=self.br_review, bg=LIGHT); review.pack(side="left", padx=4)
+        bar2._saber_flow = True  # it changes with the report: not turned into a wrapping row
+        self.br["report"].trace_add("write", show_choices); show_choices()
         bar3 = tk.Frame(page, bg=LIGHT); bar3.pack(fill="x", padx=8, pady=(2, 4))
         tk.Button(bar3, text="Show", command=self.run_business_report, bg=GOLD, fg=NAVY, border=0, padx=22, pady=5, font=("Segoe UI", 9, "bold")).pack(side="left", padx=(0, 6))
         for text, fmt in (("Print Preview", "preview"), ("Print", "print"), ("Excel", "xlsx"), ("PDF", "pdf")):
             tk.Button(bar3, text=text, command=lambda f=fmt: self.export_business_report(f), bg=NAVY, fg="white", border=0, padx=12, pady=5).pack(side="left", padx=2)
         tk.Label(bar3, text="Ageing shows invoice due dates, days overdue, and expected amounts due by the selected date.", bg=LIGHT, fg="#5f6b76").pack(side="left", padx=10)
         self.br_info = tk.Label(page, text="Choose a report and press Show.", bg=LIGHT, fg="#5f6b76", anchor="w"); self.br_info.pack(fill="x", padx=10)
-        self.br_viewer = self.report_viewer(page, [170, 150, 110, 110, 110, 110, 110, 110, 110, 110, 110, 90])
+        self.br_viewer = self.report_viewer(page, [170, 150, 110, 110, 110, 110, 110, 110, 110, 110, 110, 90], book=True)
         self.br_viewer.bind("<Double-1>", self.view_business_report_row)
 
-    def view_business_report_row(self, _event=None):
+    def view_business_report_row(self, _event=None, viewer=None):
         from tkinter.scrolledtext import ScrolledText
-        selected = self.br_viewer.selection()
+        viewer = viewer or self.br_viewer; selected = viewer.selection()
         if not selected: return
-        values = self.br_viewer.item(selected[0], "values")
+        values = viewer.item(selected[0], "values")
         window = tk.Toplevel(self); window.title("Report detail"); window.geometry("850x500")
         text = ScrolledText(window,wrap="word",font=("Segoe UI",11)); text.pack(fill="both",expand=True,padx=10,pady=10)
         text.insert("1.0", "\n\n".join(str(v) for v in values if str(v))); text.config(state="disabled")
@@ -329,20 +329,17 @@ class V22Mixin:
             options["language"] = {"Français": "fr", "العربية": "ar"}.get(self.br_fs_language.get(), "en")
         return options
 
-    def run_business_report(self):
-        self.business_result = None
-        try: result = self.client.business_report(self.BUSINESS_REPORTS[self.br["report"].get()], self.business_options())
-        except Exception as exc: return messagebox.showerror("Business Reports", str(exc))
-        if self.BUSINESS_REPORTS[self.br["report"].get()] == "financial_checks":
-            for index,width in enumerate([430,180,180,120,120]):self.br_viewer.column(f"c{index}",width=width)
-        elif self.BUSINESS_REPORTS[self.br["report"].get()] == "financial_statements":
-            for index, width in enumerate([380, 70, 170, 170, 160]): self.br_viewer.column(f"c{index}",width=width)
-        else:
-            for index, width in enumerate([170, 150, 110, 110, 110]): self.br_viewer.column(f"c{index}",width=width)
-        self.business_result = result; self.show_sections(self.br_viewer, result["sections"]); self.br_info.config(text=f'{result["title"]}  |  ' + "   ".join(result["meta"]), fg=NAVY)
+    def run_business_report(self, name=None):
+        self.business_result = None; key = self.BUSINESS_REPORTS[name or self.br["report"].get()]; own = key.startswith("financial_")
+        viewer, info = (self.fs_viewer, self.fs_info) if own else (self.br_viewer, self.br_info)
+        try: result = self.client.business_report(key, self.business_options())
+        except Exception as exc: return messagebox.showerror("Financial Statements" if own else "Business Reports", str(exc))
+        widths = {"financial_checks": [430, 180, 180, 120, 120], "financial_statements": [380, 70, 170, 170, 160]}.get(key, [170, 150, 110, 110, 110])
+        for index, width in enumerate(widths): viewer.column(f"c{index}", width=width)
+        self.business_result = result; self.show_sections(viewer, result["sections"]); info.config(text=f'{result["title"]}  |  ' + "   ".join(result["meta"]), fg=NAVY)
 
-    def export_business_report(self, mode):
-        self.run_business_report()
+    def export_business_report(self, mode, name=None):
+        self.run_business_report(name)
         result = getattr(self, "business_result", None)
         if result: self.output_sections(result["title"], result["meta"], result["sections"], result["title"].replace(" ", "_").replace("(", "").replace(")", ""), mode)
 
@@ -487,7 +484,8 @@ class V22Mixin:
 
         grid.bind("<Destroy>", cancel_redraw)
         for index, key in enumerate(("months", "receivables", "top_clients", "cash")):
-            canvas = tk.Canvas(grid, bg="white", highlightthickness=1, highlightbackground="#dfe6ee", height=205)
+            canvas = tk.Canvas(grid, bg="white", highlightthickness=1, highlightbackground="#dfe6ee",
+                               height=int(205 * max(1.0, min(1.6, grid.winfo_fpixels("1i") / 96))))  # 2.9.151: as tall as the letters need at 125-150 %
             canvas.grid(row=index // 2, column=index % 2, sticky="nsew", padx=4, pady=4); self.dash_canvases[key] = canvas
             canvas.bind("<Configure>", schedule_redraw)
         for col in range(2): grid.grid_columnconfigure(col, weight=1)
@@ -526,28 +524,29 @@ class V22Mixin:
     def _bar_chart(self, canvas, title, labels, series, line=None):
         """Bars per label; `line` (name, colour, values) is drawn over them. Amounts below zero go under the zero line."""
         canvas.delete("all"); width = max(canvas.winfo_width(), 300); height = max(canvas.winfo_height(), 160)
-        canvas.create_text(12, 9, anchor="nw", text=_shown(title), fill=NAVY, font=("Segoe UI", 10, "bold"))
+        heading = canvas.create_text(12, 8, anchor="nw", text=_shown(title), fill=NAVY, font=("Segoe UI", 10, "bold"))
         shown = [*series, *([line] if line else [])]
         values = [v for _n, _c, vals in shown for v in vals]
         if not any(values): canvas.create_text(width / 2, height / 2, text="No data yet", fill="#8a96a3"); return
-        x = 12  # the legend has its own line under the title: it was cut at the edge on narrow windows
+        # The legend has its own line under the title, below the letters really drawn (2.9.151: they covered each other at 125 %)
+        x = 12; row = canvas.bbox(heading)[3] + 5; bottom = row
         for name, color, vals in shown:
-            canvas.create_rectangle(x, 32, x + 9, 41, fill=color, outline="")
-            text = canvas.create_text(x + 13, 36, anchor="w", text=_shown(f"{name} {self._short(sum(vals))}"), font=("Segoe UI", 8), fill=NAVY)
-            x = canvas.bbox(text)[2] + 14
-        top = max(0.0, max(values)); low = min(0.0, min(values)); span = (top - low) or 1.0
-        left, upper, lower = 48, 54, height - 22
+            text = canvas.create_text(x + 13, row, anchor="nw", text=_shown(f"{name} {self._short(sum(vals))}"), font=("Segoe UI", 8), fill=NAVY)
+            box = canvas.bbox(text); middle = (box[1] + box[3]) // 2; bottom = max(bottom, box[3])
+            canvas.create_rectangle(x, middle - 4, x + 9, middle + 5, fill=color, outline=""); x = box[2] + 14
+        ticks = _round_ticks(min(0.0, min(values)), max(0.0, max(values))); low, top = ticks[0], ticks[-1]; span = (top - low) or 1.0
+        letter = bottom - row; left, upper, lower = 12 + int(letter * 2.6), bottom + 10, height - letter - 9
         place = lambda value: lower - (lower - upper) * (value - low) / span
         slot = (width - left - 12) / max(1, len(labels)); bar = max(3, min(20, slot / (len(series) + 1)))
-        for step in range(4):
-            value = low + span * step / 3; y = place(value)
+        for value in ticks:
+            y = place(value)
             canvas.create_line(left, y, width - 10, y, fill="#eef2f6"); canvas.create_text(left - 5, y, anchor="e", text=self._short(value), fill="#8a96a3", font=("Segoe UI", 7))
         canvas.create_line(left, place(0), width - 10, place(0), fill="#b8c4d0")
         for i, label in enumerate(labels):
             x0 = left + i * slot + (slot - bar * len(series)) / 2
             for j, (_name, color, vals) in enumerate(series):
                 if vals[i]: canvas.create_rectangle(x0 + j * bar, place(max(0, vals[i])), x0 + (j + 1) * bar - 1, place(min(0, vals[i])), fill=color, outline="")
-            canvas.create_text(left + i * slot + slot / 2, height - 10, text=_shown(label), fill="#5f6b76", font=("Segoe UI", 7))
+            canvas.create_text(left + i * slot + slot / 2, height - 4, anchor="s", text=_shown(label), fill="#5f6b76", font=("Segoe UI", 7))
         if line:
             active = [i for i in range(len(labels)) if any(vals[i] for _n, _c, vals in series)]
             points = [(left + i * slot + slot / 2, place(line[2][i])) for i in active]
@@ -556,11 +555,11 @@ class V22Mixin:
 
     def _hbar_chart(self, canvas, title, rows, color):
         canvas.delete("all"); width = max(canvas.winfo_width(), 300); height = max(canvas.winfo_height(), 160)
-        canvas.create_text(12, 9, anchor="nw", text=_shown(title), fill=NAVY, font=("Segoe UI", 10, "bold"))
+        heading = canvas.create_text(12, 8, anchor="nw", text=_shown(title), fill=NAVY, font=("Segoe UI", 10, "bold")); start = canvas.bbox(heading)[3] + 8
         if not rows: canvas.create_text(width / 2, height / 2, text="No data yet", fill="#8a96a3"); return
-        top = max([1.0] + [abs(v) for _l, v in rows]); line_h = min(28, (height - 40) / len(rows)); label_w = min(190, width * .36)
+        top = max([1.0] + [abs(v) for _l, v in rows]); line_h = min(max(28, start * .8), (height - start - 6) / len(rows)); label_w = min(190, width * .36)
         for i, (label, value) in enumerate(rows):
-            y = 36 + i * line_h; w = (width - label_w - 70) * abs(value) / top
+            y = start + i * line_h; w = (width - label_w - 70) * abs(value) / top
             canvas.create_text(10, y + line_h / 2, anchor="w", text=str(label)[:max(12, int(label_w / 7))], fill=NAVY, font=("Segoe UI", 8))
             canvas.create_rectangle(label_w, y + 4, label_w + w, y + line_h - 4, fill=color if value >= 0 else "#8B1E1E", outline="")
             canvas.create_text(label_w + w + 6, y + line_h / 2, anchor="w", text=self._short(value), fill="#5f6b76", font=("Segoe UI", 8))
@@ -585,12 +584,16 @@ class V22Mixin:
         tk.Button(bar, text="Report", command=lambda: self.bank_report("preview"), bg=NAVY, fg="white", border=0, padx=10, pady=5).pack(side="left", padx=2)
         design.divider(body).pack(fill="x", pady=2)
         bar2 = tk.Frame(body, bg=LIGHT); bar2.pack(fill="x", pady=(4, 0))
-        for text, command in (("Import Statement (Excel / CSV / PDF)", self.import_bank_statement), ("Auto Match", self.bank_auto_match), ("Match Selected", self.bank_match_selected),
+        for text, command in (("Import Statement (Excel / CSV / PDF)", self.import_bank_statement), ("Reconcile Automatically", self.bank_auto_match), ("Match Selected", self.bank_match_selected),
                               ("Partial Match", self.bank_match_partial),
                               ("Unmatch", self.bank_unmatch), ("Delete Statement Line", self.bank_delete_line)):
-            tk.Button(bar2, text=text, command=command, bg=NAVY if text != "Delete Statement Line" else "#8B1E1E", fg="white", border=0, padx=10, pady=5).pack(side="left", padx=2)
+            tk.Button(bar2, text=text, command=command, bg={"Delete Statement Line": "#8B1E1E", "Reconcile Automatically": GOLD}.get(text, NAVY),
+                      fg=NAVY if text == "Reconcile Automatically" else "white", border=0, padx=10, pady=5).pack(side="left", padx=2)
         tk.Label(bar2, text="Book to", bg=LIGHT).pack(side="left", padx=(14, 2)); self.account_search_box(bar2, self.bk["post_account"], 34).pack(side="left")
         tk.Button(bar2, text="Save Line", command=self.bank_post_line, bg=GOLD, fg=NAVY, border=0, padx=12, pady=5, font=("Segoe UI", 9, "bold")).pack(side="left", padx=6)
+        self.bk_same_next = tk.BooleanVar(value=True)  # 2.9.151: the same text is booked by itself next time
+        tk.Checkbutton(bar2, text="Same account next time", variable=self.bk_same_next, bg=LIGHT).pack(side="left")
+        tk.Button(bar2, text="Rules...", command=self.bank_rules_dialog, bg=NAVY, fg="white", border=0, padx=10, pady=5).pack(side="left", padx=4)
         self.bk_info = design.banner(page, "Choose the bank account and press Show. Match each statement line (left) with its book line (right).", "info", wraplength=1100)
         self.bk_info.pack(fill="x", padx=8, pady=(0, 4))
         panes = tk.Frame(page, bg=LIGHT); panes.pack(fill="both", expand=True, padx=8, pady=(0, 8))
@@ -660,13 +663,52 @@ class V22Mixin:
                 note = (f"\nStatement: opening {opening:,.2f} + movements {moved:,.2f} = closing {closing:,.2f} (all lines read)." if abs(gap) < 0.005 else
                         f"\nWARNING: opening {opening:,.2f} + movements {moved:,.2f} differs from the closing {closing:,.2f} by {gap:,.2f}: a line was not read - check the statement.")
         skipped = len(rows) - added
-        messagebox.showinfo("Bank Reconciliation", f"{added} statement line(s) imported" + (f" ({skipped} already imported, skipped)" if skipped else "") + f". Press Auto Match.{note}")
-        self.load_bank_rec()
+        if rows:  # 2.9.151: the period of the statement, then everything that can be matched is matched
+            days = sorted(str(row["date"])[:10] for row in rows)
+            self.bk["from"].set(_dd(days[0])); self.bk["to"].set(_dd(days[-1]))
+        self.bank_auto_match(f"{added} statement line(s) imported" + (f" ({skipped} already imported, skipped)" if skipped else "") + f".{note}\n\n")
 
-    def bank_auto_match(self):
-        try: account, currency, start, end = self._bank_params(); matched = self.client.bank_action("auto-match", {"account": account, "currency": currency, "from": start, "to": end})["matched"]
+    def bank_auto_match(self, before=""):
+        """2.9.151: matches what is sure, books the lines the user taught, then offers to book the charges and interest found."""
+        try:
+            account, currency, start, end = self._bank_params(); where = {"account": account, "currency": currency, "from": start, "to": end}
+            result = self.client.bank_action("auto", where)
         except Exception as exc: return messagebox.showerror("Bank Reconciliation", str(exc))
-        messagebox.showinfo("Bank Reconciliation", f"{matched} line(s) matched automatically (same amount, dates within 5 days)."); self.load_bank_rec()
+        self.load_bank_rec()
+        if result["booked"]: reports_changed(self)
+        found = result["methods"]; left = result["left"]; ready = [line for line in left if line["account"]]
+        text = (f"{before}{result['matched']} line(s) matched: {found['number']} by cheque / document number, {found['amount']} by amount and date, "
+                f"{found['several']} with several book lines.\n{len(result['booked'])} line(s) booked by your rules.\n{len(left)} line(s) left to check.")
+        if ready:
+            shown = "\n".join(f"{_dd(line['date'])}  {line['description'][:38]}  {line['amount']:,.2f}  ->  {line['account']} {line['account_name']}" for line in ready[:8])
+            more = f"\n... and {len(ready) - 8} more" if len(ready) > 8 else ""
+            if messagebox.askyesno("Bank Reconciliation", f"{text}\n\nThese look like bank charges or interest. Book them now?\n\n{shown}{more}"):
+                done = 0
+                for line in ready:
+                    try: self.client.bank_action("post", {"statement_id": line["statement_id"], "account_code": line["account"]}); done += 1
+                    except (RuntimeError, OSError, ValueError, KeyError) as exc: messagebox.showerror("Bank Reconciliation", f"{line['description']}: {exc}"); break
+                self.load_bank_rec(); reports_changed(self)
+                messagebox.showinfo("Bank Reconciliation", f"{done} line(s) booked and matched. {len(left) - done} line(s) left to check (red).")
+        else: messagebox.showinfo("Bank Reconciliation", text + ("" if not left else "\n\nThey are in red: match them by hand, or book them to an account."))
+
+    def bank_rules_dialog(self):
+        """The texts of the bank statement that are booked by themselves."""
+        window = tk.Toplevel(self); window.title("Bank rules"); window.configure(bg=LIGHT); window.transient(self); self.fit_dialog(window, 720, 380)
+        tk.Label(window, text="A bank line with these words is booked to its account by Reconcile Automatically. A rule is made when you book a line with \"Same account next time\" ticked.",
+                 bg=LIGHT, fg="#5f6b76", wraplength=680, justify="left").pack(fill="x", padx=12, pady=8)
+        tree = ttk.Treeview(window, columns=("words", "way", "account"), show="headings", height=9)
+        for key, label, width in (("words", "Text of the bank", 260), ("way", "Money", 80), ("account", "Account", 320)): tree.heading(key, text=label); tree.column(key, width=width, anchor="w")
+        tree.pack(fill="both", expand=True, padx=12)
+        def fill():
+            tree.delete(*tree.get_children())
+            for rule in self.client.bank_rules(): tree.insert("", "end", iid=str(rule["id"]),
+                values=(rule["words"], "In" if rule["direction"] > 0 else "Out", f"{rule['account_code']} - {rule['account_name'] or ''}"))
+        def delete():
+            if tree.selection(): self.client.bank_action("delete-rule", {"rule_id": tree.selection()[0]}); fill()
+        bar = tk.Frame(window, bg=LIGHT); bar.pack(fill="x", padx=12, pady=8)
+        tk.Button(bar, text="Delete Rule", command=delete, bg="#8B1E1E", fg="white", border=0, padx=12, pady=6).pack(side="left")
+        tk.Button(bar, text="Close", command=window.destroy, bg=NAVY, fg="white", border=0, padx=12, pady=6).pack(side="left", padx=6)
+        fill(); return window
 
     def bank_match_selected(self):
         s = self.bk_trees["statement"].selection(); b = self.bk_trees["books"].selection()
@@ -717,6 +759,9 @@ class V22Mixin:
                                        "(Choose No and type another account in 'Book to' for a transfer or a receipt.)"): return
         try: voucher = self.client.bank_action("post", {"statement_id": s[0], "account_code": account})["voucher"]
         except Exception as exc: return messagebox.showerror("Bank Reconciliation", str(exc))
+        if line and self.bk_same_next.get():
+            try: self.client.bank_action("rule", {"description": line.get("description"), "amount": line["amount"], "account_code": account})
+            except (RuntimeError, OSError, ValueError, KeyError): logging.getLogger("saber").info("No bank rule for this line", exc_info=True)  # a line without words
         messagebox.showinfo("Bank Reconciliation", f"Booked as {voucher} and matched."); self.load_bank_rec(); reports_changed(self)
 
     def bank_report(self, mode):

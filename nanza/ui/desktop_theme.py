@@ -62,8 +62,16 @@ def apply_theme(root: tk.Misc) -> ttk.Style:
     root.option_add("*Listbox.selectBackground", SELECTED); root.option_add("*Listbox.selectForeground", NAVY)
     root.option_add("*Text.highlightColor", GOLD); root.option_add("*Text.highlightBackground", BORDER)
 
+    lit = {"widget": None}
     def hover(event, entering):  # buttons light up under the mouse
         widget = event.widget
+        if getattr(widget, "_own_hover", False): return  # the side menu lights its items itself
+        before = lit["widget"]; lit["widget"] = widget if entering else None
+        if entering and before is not None and before is not widget:  # 2.9.151: Windows can drop the "mouse left" event
+            light(before, False)
+        light(widget, entering)
+
+    def light(widget, entering):
         try:
             if getattr(widget, "_saber_kind", "") in ("secondary", "outline"):  # 2.9.115: light buttons get a soft grey-blue
                 if entering:

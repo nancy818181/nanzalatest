@@ -840,6 +840,44 @@ def post_settlement(db, year, quarter, user_id, previous_year_db=None, payable_a
     return {**plan, "voucher": voucher["voucher"]["entry_number"], "closing_voucher": closing_number}
 
 
+def close_quarter(db, year, quarter, user_id, previous_year_db=None, credit_brought_forward=None, user_name="", refund_requested=None):
+    """2.9.151: one step for the VAT of a quarter - the return is saved, then its accounts are closed by the settlement voucher.
+    A quarter already saved and unchanged is only settled (nothing is posted twice)."""
+    result = build_vat_return(db, year, quarter, None, False, previous_year_db)
+    if not result["saved"] or result["changed_since_saved"] or credit_brought_forward is not None or refund_requested is not None:
+        result = save_return(db, year, quarter, user_id, previous_year_db, credit_brought_forward, user_name, refund_requested)
+        if result.get("settlement"): return {"quarter": int(quarter), "return": result, "settlement": result["settlement"]}
+    return {"quarter": int(quarter), "return": result, "settlement": post_settlement(db, year, quarter, user_id, previous_year_db)}
+
+
+def open_quarters(db, year, previous_year_db=None):
+    """The quarters of the year with VAT in the books that are not closed yet: not saved, changed since, or without settlement."""
+    waiting = []
+    for quarter in (1, 2, 3, 4):
+        result = build_vat_return(db, year, quarter, None, False, previous_year_db)
+        if not _quarter_vat_lines(db, result): continue
+        with db.connect() as connection:
+            settled = connection.execute("""SELECT 1 FROM journal_entries e WHERE e.source_type='journal_voucher' AND e.posting_status='posted' AND e.description=?
+                AND NOT EXISTS(SELECT 1 FROM journal_entries r WHERE r.reversal_of=e.id)""", (f"{SETTLEMENT_PREFIX}Q{quarter} {int(year)}",)).fetchone()
+        if not result["saved"] or result["changed_since_saved"] or not settled: waiting.append(quarter)
+    return waiting
+
+
+def close_open_quarters(db, year, user_id, previous_year_db=None, user_name=""):
+    """Before the year is closed: the VAT of every quarter left open (the settlement can add an expense, so it comes before 6 & 7)."""
+    with db.connect() as connection:
+        import vat_ledgers
+        if not vat_ledgers.auto_close(connection): return []
+    closed = []
+    for quarter in open_quarters(db, year, previous_year_db):
+        try: done = close_quarter(db, year, quarter, user_id, previous_year_db, None, user_name)
+        except ValueError as exc:
+            if str(exc).startswith("Nothing to settle"): continue
+            raise ValueError(f"VAT of Q{quarter} {year}: {exc}") from exc
+        closed.append({"quarter": quarter, "voucher": done["settlement"]["voucher"]})
+    return closed
+
+
 def preparation_controls(result):
     """Readiness is separate from arithmetic agreement with VAT ledger accounts."""
     blockers = list(result.get("dependency_errors") or []) + list(result.get("blocking_documents") or [])

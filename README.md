@@ -2,6 +2,14 @@
 
 Python desktop accounting, company-scoped data service, and a Flutter mobile companion.
 
+## Version 2.9.151
+
+Requests of 23 December 2026. **Financial Reports** are arranged in six groups (Overview, Financial Statements, Budget & Projection, Cash Flow, Clients & Suppliers, Analysis); every earlier report is kept. A report made of several tables shows one table at a time with its own columns and fixed titles. New: CFO Summary, Budget Performance (month, year to date and full-year forecast against the budget), Cash Flow Statement by month tied to the ledger balance, 12-Month Forecast with planned payments and three scenarios, Top Clients & Suppliers with HT + VAT = Total in USD and in LBP. The Financial Statements have their own page.
+
+**Closings**: the accounts are chosen once (Closing accounts), then Close VAT of the Quarter saves the return and posts its voucher. Closing a year closes its open VAT quarters, the stock variation, 6 & 7 and makes the opening. An opening that no longer agrees with the year before is found when the year is opened. **Bank reconciliation** matches by itself after the import and learns where to book the lines of the bank. **Help** has a search box that opens the screen.
+
+See `docs/CHANGES_20261223_reports_closings.md`.
+
 ## Version 2.9.150
 
 Owner decisions of 22 December 2026. **Save, Edit, Delete - no Post / Unpost.** Save on the Journal Voucher posts a new voucher or a draft and corrects a posted one in place; it stays posted and the audit log keeps what it was. The administrator deletes a voucher, an invoice or a receipt / payment for good with one question: the document goes with its entries, and the audit log keeps a full copy (this replaces, for the administrator, the rule of 25 October 2026). A closed year, a locked period and a closed VAT quarter refuse both. Matched bank lines, allocated payments, fixed assets, salary payments and taxable advances still protect their documents. A deleted number leaves a gap in the numbering.

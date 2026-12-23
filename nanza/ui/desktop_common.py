@@ -558,14 +558,17 @@ def flow_toolbar(frame, gap=4):
         left0, top0, extra_height, extra_width = inner_offsets()
         width = frame.winfo_width() - extra_width
         if width <= 1: width = max(frame.winfo_reqwidth(), 600)
-        x = y = 0; row = 0
+        x = y = 0; row = 0; line = []
+        def place_line():  # 2.9.151: labels, boxes and buttons of a line share one middle (they hung from its top edge)
+            for widget, place_x, h, top, bottom in line: widget.place(x=place_x, y=top0 + y + top + (row - top - h - bottom) // 2)
+            line.clear()
         for widget, _side, (left, right), (top, bottom) in frame._flow_order:
             if not widget.winfo_exists() or getattr(widget, "_flow_hidden", False): continue
             w, h = widget.winfo_reqwidth(), widget.winfo_reqheight()
-            if x > 0 and x + left + w + right > width: x = 0; y += row + gap; row = 0
-            if mirrored: widget.place(x=left0 + width - x - left - w, y=top0 + y + top)  # 2.9.118: Arabic, from the right
-            else: widget.place(x=left0 + x + left, y=top0 + y + top)
+            if x > 0 and x + left + w + right > width: place_line(); x = 0; y += row + gap; row = 0
+            line.append((widget, left0 + width - x - left - w if mirrored else left0 + x + left, h, top, bottom))  # 2.9.118: Arabic, from the right
             x += left + w + right; row = max(row, top + h + bottom)
+        place_line()
         height = max(1, y + row + extra_height)
         if int(frame.cget("height") or 0) != height: frame.configure(height=height)
 
@@ -996,6 +999,7 @@ def reports_changed(app, invoices=False):
     refresh_when_shown(app, "load_dashboard", "dashboard_tab", "dashboard_cards")
     refresh_when_shown(app, "load_profit_loss", "pnl_tab", "pnl_tree")
     refresh_when_shown(app, "load_financial_reports", "reports_tab", "ledger_tree")
+    if app.__dict__.get("cfo"): refresh_when_shown(app, "refresh_cfo_reports", "reports_tab", "cfo")  # 2.9.151
     if app.__dict__.get("_ageing_loaded"): refresh_when_shown(app, "load_ageing_report", "aging_page", "aging_tree")
     refresh_when_shown(app, "load_inventory", "inventory_tab", "items_tree")
 

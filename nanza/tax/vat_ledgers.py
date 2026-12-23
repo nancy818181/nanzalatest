@@ -58,12 +58,14 @@ def enabled(connection):
 
 
 def auto_close(connection):
-    return enabled(connection) and _get(connection, SETTING_AUTO, "1") == "1"
+    """2.9.151: the choice made in "VAT closing accounts" (or in Settings) counts with or without one VAT account per party."""
+    return _get(connection, SETTING_AUTO, "1" if enabled(connection) else "0") == "1"
 
 
 def settings(db):
     with db.connect() as connection:
-        return {"enabled": enabled(connection), "auto_close": _get(connection, SETTING_AUTO, "1") == "1", "ledgers": ledgers_of(connection)}
+        return {"enabled": enabled(connection), "auto_close": _get(connection, SETTING_AUTO, "1") == "1", "chosen": bool(_get(connection, SETTING_AUTO)),
+                "ledgers": ledgers_of(connection)}
 
 
 def save_settings(db, item):

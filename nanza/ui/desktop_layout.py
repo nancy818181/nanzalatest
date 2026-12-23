@@ -144,8 +144,7 @@ def build_side_menu(app, holder, attributes, pages, names):
                 button.configure(image=button._saber_icons[0], compound="left", padx=16)
             except (ImportError, OSError, ValueError, tk.TclError): log.debug("Menu icon left out", exc_info=True)
             button.pack(fill="x")
-            button.bind("<Enter>", lambda _e=None, b=button: b.config(bg=MENU_HOVER) if b.cget("bg") == MENU_BG else None)
-            button.bind("<Leave>", lambda _e=None, b=button: b.config(bg=MENU_BG) if b.cget("bg") == MENU_HOVER else None)
+            button._side_item = True; hover_menu_button(button)
             if attribute == "sales_tab":
                 def open_quotations(page=page):
                     app.select_main_tab(page)
@@ -159,16 +158,35 @@ def build_side_menu(app, holder, attributes, pages, names):
                     quotation._quote_icon = icons.tk_icon(quotation, "voucher", MENU_MUTED, 17, gap=9)
                     quotation.configure(image=quotation._quote_icon, compound="left", padx=16)
                 except (NameError, OSError, ValueError, tk.TclError): log.debug("Menu icon left out", exc_info=True)
-                quotation.bind("<Enter>", lambda _e=None, b=quotation: b.config(bg=MENU_HOVER))
-                quotation.bind("<Leave>", lambda _e=None, b=quotation: b.config(bg=MENU_BG))
+                hover_menu_button(quotation)
                 quotation.pack(fill="x")
             buttons[str(page)] = button
     return [buttons[str(page)] for page in pages]
 
 
+_HOVERED = {"button": None}
+
+
+def hover_menu_button(button):
+    """The item under the mouse is lighter. 2.9.151: only one at a time - when Windows drops the "mouse left" event (a page that
+    opens under the mouse) the items passed over stayed lighter, and the menu looked striped."""
+    def leave(_event=None):
+        if _HOVERED["button"] is button: _HOVERED["button"] = None
+        try:
+            if button.cget("bg") == MENU_HOVER: button.config(bg=MENU_BG)
+        except tk.TclError: pass  # the menu was rebuilt
+    def enter(_event=None):
+        before = _HOVERED["button"]
+        if before is not None and before is not button: before._hover_leave()
+        _HOVERED["button"] = button
+        if button.cget("bg") == MENU_BG: button.config(bg=MENU_HOVER)
+    button._hover_leave = leave; button._own_hover = True
+    button.bind("<Enter>", enter); button.bind("<Leave>", leave)
+
+
 def colour_menu_button(button, selected):
     """Selected page: gold bar; others: the menu colour (top-grid buttons keep their navy)."""
-    if button.cget("bg") in (MENU_BG, MENU_HOVER) or getattr(button, "_side_selected", False):
+    if getattr(button, "_side_item", False) or button.cget("bg") in (MENU_BG, MENU_HOVER) or getattr(button, "_side_selected", False):
         button._side_selected = selected
         button.config(bg=GOLD if selected else MENU_BG, fg=NAVY if selected else MENU_TEXT, font=("Segoe UI", 10, "bold" if selected else "normal"))
         if getattr(button, "_saber_icons", None): button.config(image=button._saber_icons[1 if selected else 0])  # 2.9.116

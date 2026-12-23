@@ -7,6 +7,7 @@ from datetime import datetime
 from decimal import Decimal
 
 from database import display_date, iso_date, utcnow
+from db_reports import POSTED_ONLY
 
 ZERO = Decimal("0")
 
@@ -22,6 +23,9 @@ def migrate(db):
         SELECT s.id,s.journal_line_id,CAST(ABS(CAST(s.amount AS REAL)) AS TEXT),s.created_at
         FROM bank_statement_lines s WHERE s.journal_line_id IS NOT NULL
         AND EXISTS(SELECT 1 FROM journal_lines l WHERE l.id=s.journal_line_id)""")
+    # 2.9.151: "book this text to that account" - learned when the user books a line and asks for the same next time
+    db.execute("""CREATE TABLE IF NOT EXISTS bank_rules (id INTEGER PRIMARY KEY, words TEXT NOT NULL, direction INTEGER NOT NULL, account_code TEXT NOT NULL,
+        created_by INTEGER, created_at TEXT NOT NULL, UNIQUE(words,direction))""")
 
 
 def _d(value):
@@ -163,10 +167,11 @@ def book_lines(database, account, currency, date_from, date_to):
         matched = {r["journal_line_id"]: Decimal(str(r["matched_amount"] or 0)) for r in db.execute(
             "SELECT journal_line_id,DSUM(amount) matched_amount FROM bank_statement_matches GROUP BY journal_line_id")}
         rows = [dict(r) for r in db.execute("""SELECT l.id,e.entry_number,e.entry_date,COALESCE(l.description,e.description) description,e.description entry_description,
-            e.source_type,COALESCE(e.voucher_type,'') voucher_type,
+            COALESCE(l.reference,'') reference,e.source_type,COALESCE(e.voucher_type,'') voucher_type,
             CAST(l.debit AS REAL) debit,CAST(l.credit AS REAL) credit,COALESCE(NULLIF(l.line_currency,''),e.currency) currency,
             CASE WHEN COALESCE(NULLIF(l.line_currency,''),e.currency)<>e.currency AND l.amount IS NOT NULL THEN CAST(l.amount AS REAL) ELSE NULL END line_amount
-            FROM journal_lines l JOIN journal_entries e ON e.id=l.entry_id JOIN accounts a ON a.id=l.account_id WHERE a.code=?""", (account,))]
+            FROM journal_lines l JOIN journal_entries e ON e.id=l.entry_id JOIN accounts a ON a.id=l.account_id
+            WHERE a.code=? AND """ + POSTED_ONLY, (account,))]  # 2.9.151: a draft is not in the books yet
     result = []
     for row in rows:
         try: day = iso_date(row["entry_date"])
@@ -181,22 +186,134 @@ def book_lines(database, account, currency, date_from, date_to):
     return sorted(result, key=lambda r: (r["iso_date"], r["id"]))
 
 
+CHEQUE_DAYS = 120  # a cheque reaches the bank weeks after it is written
+_GENERIC = {"bank", "payment", "transfer", "from", "with", "invoice", "account", "cheque", "check", "deposit", "receipt", "value", "date", "reference"}
+
+
+def _numbers(text):
+    """The document numbers in a text (cheque, transfer, invoice): four digits or more, without the zeros in front."""
+    return {n.lstrip("0") for n in re.findall(r"\d{4,}", str(text or "")) if len(n.lstrip("0")) >= 4} - {str(y) for y in range(2000, 2100)}
+
+
+def _words(text):
+    return {w for w in re.findall(r"[^\W\d_]{4,}", str(text or "").casefold())} - _GENERIC
+
+
+def _days(a, b): return abs((datetime.strptime(a, "%Y-%m-%d") - datetime.strptime(b, "%Y-%m-%d")).days)
+
+
+def _one_group(books, amount, most=4):
+    """The only group of 2 to `most` book lines that adds up to the amount; None when there is none or more than one."""
+    from itertools import combinations
+    books = sorted(books, key=lambda b: -b["remaining_amount"])[:14]; found = None
+    for size in range(2, min(most, len(books)) + 1):
+        for group in combinations(books, size):
+            if abs(sum(b["remaining_amount"] for b in group) - amount) < Decimal("0.005"):
+                if found: return None  # two answers: the user decides
+                found = group
+    return found
+
+
+def match_plan(database, account, currency, date_from, date_to, days=5):
+    """2.9.151: what can be matched without a doubt, surest first: (1) same number and amount - a cheque may clear late,
+    (2) same amount within `days` days, the closest date and then the same words, (3) one bank movement = several book lines."""
+    from datetime import timedelta
+    early = (datetime.strptime(date_from, "%Y-%m-%d") - timedelta(days=CHEQUE_DAYS)).strftime("%Y-%m-%d")
+    late = (datetime.strptime(date_to, "%Y-%m-%d") + timedelta(days=int(days))).strftime("%Y-%m-%d")
+    statement = [s for s in statement_lines(database, account, date_from, date_to) if not s["is_matched"] and s["currency"] == currency]
+    books = [b for b in book_lines(database, account, currency, early, late)
+             if not b["statement_id"] and b.get("source_type") not in ("opening", "year_close") and b.get("voucher_type") != "04"]
+    used, plan, done = set(), [], set()
+    for b in books:
+        b["numbers"] = _numbers(f"{b['description']} {b['entry_description']} {b['reference']}"); b["words"] = _words(f"{b['description']} {b['entry_description']}")
+    for s in statement: s["numbers"] = _numbers(f"{s['description']} {s['reference']}"); s["words"] = _words(s["description"])
+    def candidates(s, near):
+        amount = _d(s["amount"])
+        return [b for b in books if b["id"] not in used and (b["amount"] > 0) == (amount > 0) and near(b)]
+    def take(s, group, method):
+        used.update(b["id"] for b in group); done.add(s["id"])
+        plan.append({"statement_id": s["id"], "method": method, "allocations": [{"journal_line_id": b["id"], "amount": str(b["remaining_amount"])} for b in group]})
+    def same(s, b): return abs(b["remaining_amount"] - s["remaining_amount"]) < Decimal("0.005")
+    for s in statement:
+        found = [b for b in candidates(s, lambda b: _days(b["iso_date"], s["line_date"]) <= CHEQUE_DAYS) if same(s, b) and s["numbers"] & b["numbers"]]
+        if found: take(s, [min(found, key=lambda b: _days(b["iso_date"], s["line_date"]))], "number")
+    for s in statement:
+        if s["id"] in done: continue
+        found = [b for b in candidates(s, lambda b: _days(b["iso_date"], s["line_date"]) <= int(days)) if same(s, b)]
+        if found: take(s, [min(found, key=lambda b: (_days(b["iso_date"], s["line_date"]), -len(s["words"] & b["words"])))], "amount")
+    for s in statement:
+        if s["id"] in done: continue
+        group = _one_group(candidates(s, lambda b: _days(b["iso_date"], s["line_date"]) <= int(days)), s["remaining_amount"])
+        if group: take(s, list(group), "several")
+    return plan, [s for s in statement if s["id"] not in done]
+
+
 def auto_match(database, account, currency, date_from, date_to, days=5, user_id=None):
-    """One-to-one: same amount, dates within `days` days, the closest date first."""
-    statement = [s for s in statement_lines(database, account, date_from, date_to) if not s["journal_line_id"] and s["currency"] == currency]
-    books = [b for b in book_lines(database, account, currency, date_from, date_to) if not b["statement_id"]]
-    used = set(); matched = 0
+    """Matches everything that can be matched without a doubt; returns how many statement lines."""
+    plan, _left = match_plan(database, account, currency, date_from, date_to, days)
+    for item in plan: match_partial(database, item["statement_id"], item["allocations"], user_id)
+    return len(plan)
+
+
+# ---------------------------------------------------------------- 2.9.151: bank charges, interest ... by rule
+_CHARGES = re.compile(r"(?i)\b(?:commission|comm|charges?|fees?|frais|agios|swift|stamps?|timbres?)\b|\u0639\u0645\u0648\u0644\u0629|\u0631\u0633\u0648\u0645|\u0645\u0635\u0627\u0631\u064a\u0641")
+_INTEREST = re.compile(r"(?i)\b(?:interests?|int[e\u00e9]r[e\u00ea]ts?)\b|\u0641\u0648\u0627\u0626\u062f")
+
+
+def rule_words(description):
+    """The words of a bank text without its numbers and dates: "COMM. SWIFT 004512 12/03" -> "comm swift"."""
+    return " ".join(re.findall(r"[^\W\d_]+", str(description or "").casefold()))[:120]
+
+
+def bank_rules(database):
     with database.connect() as db:
-        for line in statement:
-            day = datetime.strptime(line["line_date"], "%Y-%m-%d")
-            amount = _d(line["remaining_amount"]) * (1 if _d(line["amount"]) >= 0 else -1)
-            candidates = [b for b in books if b["id"] not in used and abs(b["remaining_amount"] - abs(amount)) < Decimal("0.005")
-                          and abs((datetime.strptime(b["iso_date"], "%Y-%m-%d") - day).days) <= days]
-            if not candidates: continue
-            best = min(candidates, key=lambda b: abs((datetime.strptime(b["iso_date"], "%Y-%m-%d") - day).days))
-            used.add(best["id"]); matched += 1
-            match_partial(database, line["id"], [{"journal_line_id": best["id"], "amount": str(abs(amount))}], user_id)
-    return matched
+        return [dict(r) for r in db.execute("""SELECT b.id,b.words,b.direction,b.account_code,a.name_en account_name FROM bank_rules b LEFT JOIN accounts a ON a.code=b.account_code
+            ORDER BY LENGTH(b.words) DESC,b.id""")]
+
+
+def save_rule(database, description, amount, account_code, user_id):
+    words = rule_words(description); code = str(account_code or "").split(" - ", 1)[0].strip()
+    if len(words) < 3: raise ValueError("The text of this bank line has no words to recognise it by next time")
+    with database.connect() as db:
+        if not db.execute("SELECT 1 FROM accounts WHERE code=?", (code,)).fetchone(): raise ValueError(f"Account {code} was not found in the chart of accounts")
+        db.execute("""INSERT INTO bank_rules(words,direction,account_code,created_by,created_at) VALUES(?,?,?,?,?)
+            ON CONFLICT(words,direction) DO UPDATE SET account_code=excluded.account_code""", (words, 1 if _d(amount) > 0 else -1, code, user_id, utcnow()))
+    return True
+
+
+def delete_rule(database, rule_id):
+    with database.connect() as db: db.execute("DELETE FROM bank_rules WHERE id=?", (int(rule_id),))
+    return True
+
+
+def suggestion(line, rules, names, commission="673900000"):
+    """(account, learned) for a bank line that is not in the books: a rule of the user, else bank charges / interest by their words."""
+    words, direction = f" {rule_words(line['description'])} ", 1 if _d(line["amount"]) > 0 else -1
+    for rule in rules:
+        known = rule["words"].split()  # one common word ("transfer") only answers for exactly the same text
+        same = words.strip() == rule["words"] or (len(known) > 1 and set(known) - _GENERIC and f" {rule['words']} " in words)
+        if rule["direction"] == direction and same and rule["account_code"] in names: return rule["account_code"], True
+    text = str(line["description"] or "")
+    if direction < 0 and _CHARGES.search(text): return next((c for c in (commission, "6739") if c in names), None), False
+    if direction > 0 and _INTEREST.search(text): return next((c for c in sorted(names) if re.match(r"^773", c)), None), False
+    return None, False
+
+
+def auto_reconcile(database, account, currency, date_from, date_to, user_id, days=5, book_rules=True):
+    """The whole reconciliation in one step: match, book the lines the user taught, and list what is left with a proposal."""
+    account = str(account or "").split(" - ", 1)[0].strip()
+    plan, left = match_plan(database, account, currency, date_from, date_to, days); methods = {"number": 0, "amount": 0, "several": 0}
+    for item in plan: match_partial(database, item["statement_id"], item["allocations"], user_id); methods[item["method"]] += 1
+    with database.connect() as db: names = {r["code"]: r["name_en"] for r in db.execute("SELECT code,name_en FROM accounts")}
+    rules = bank_rules(database); commission = database.default_accounts().get("bank_commission") or "673900000"; booked, waiting = [], []
+    for line in left:
+        code, learned = suggestion(line, rules, names, commission) if not _d(line["matched_amount"]) else (None, False)
+        if learned and book_rules:
+            try: booked.append({"statement_id": line["id"], "voucher": post_statement_line(database, line["id"], code, user_id), "account": code}); continue
+            except ValueError as exc: line["note"] = str(exc)  # for example a closed period
+        waiting.append({"statement_id": line["id"], "date": line["line_date"], "description": line["description"] or "", "amount": float(_d(line["amount"])),
+                        "account": code, "account_name": names.get(code, "") if code else "", "note": line.get("note", "")})
+    return {"matched": len(plan), "methods": methods, "booked": booked, "left": waiting}
 
 
 def match(database, statement_id, journal_line_id, user_id=None):
@@ -238,11 +355,13 @@ def match_partial(database, statement_id, allocations, user_id=None):
                           (statement_id, line_id)).fetchone():
                 raise ValueError(f"Book line {line_id} is already allocated to this statement line")
             if amount <= 0: raise ValueError("Allocation amounts must be greater than zero")
-            row = db.execute("""SELECT l.id,l.debit,l.credit,COALESCE(NULLIF(l.line_currency,''),e.currency) currency,a.code
+            row = db.execute("""SELECT l.id,l.debit,l.credit,COALESCE(NULLIF(l.line_currency,''),e.currency) currency,a.code,
+                CASE WHEN COALESCE(NULLIF(l.line_currency,''),e.currency)<>e.currency THEN l.amount END line_amount
                 FROM journal_lines l JOIN journal_entries e ON e.id=l.entry_id JOIN accounts a ON a.id=l.account_id WHERE l.id=?""",
                 (line_id,)).fetchone()
             if not row: raise KeyError(f"Book line {line_id} not found")
             book_amount = _d(row["debit"]) - _d(row["credit"])
+            if row["line_amount"] is not None: book_amount = _d(row["line_amount"]) * (1 if book_amount > 0 else -1)  # an account kept in another currency
             if (book_amount > 0) != (statement_amount > 0):
                 raise ValueError("Statement and book movements must have the same direction")
             if row["code"] != statement["account_code"] or row["currency"] != statement["currency"]:

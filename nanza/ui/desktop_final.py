@@ -3,6 +3,7 @@ user expiry and permissions, legal-document alerts, and friendly error handling.
 from __future__ import annotations
 from desktop_common import reports_changed, add_search_bar  # 2.9.78
 
+import logging
 import tkinter as tk
 import traceback
 from datetime import datetime, timedelta
@@ -37,6 +38,101 @@ def _fmt(value):
         if isinstance(value, float) and abs(value) < 0.005: value = 0.0  # never "-0"
         return f"{value:,}" if isinstance(value, int) else f"{value:,.2f}"  # amounts always with two decimals; counts are whole
     return str(value)
+
+
+def in_screen_language(section):
+    """The fixed words of a table in Arabic when the program is (names and figures stay as they are)."""
+    import arabic_ui
+    if not arabic_ui.active(): return section
+    return {**section, "headers": [arabic_ui.translate(h) for h in section["headers"]],
+            "rows": [[arabic_ui.translate(v) if isinstance(v, str) else v for v in row] for row in section["rows"]]}
+
+
+def reading_tag(values):
+    last = str(values[-1]) if values else ""
+    return ("bad",) if last in ("Attention", "Unfavourable") else ("good",) if last in ("Good", "Favourable") else ()
+
+
+def _is_figure(value):
+    if isinstance(value, (int, float)) and not isinstance(value, bool): return True
+    text = str(value).strip().rstrip("%").replace(",", "").lstrip("+-")
+    return bool(text) and text.replace(".", "", 1).isdigit()
+
+
+def fit_report_columns(tree, sections, shown):
+    """2.9.151: every column of a report is as wide as its longest text, the figures are on the right and the title of a
+    section is whole. A long text (a note, a description) stops at 420 pixels."""
+    from tkinter import font as tkfont
+    try:
+        root = tree.winfo_toplevel(); body, bold = (tkfont.Font(root=root, family="Segoe UI", size=9, weight=weight) for weight in ("normal", "bold"))
+        texts, words, figures, counts = {}, set(), set(), {}
+        for section in sections:
+            for index, header in enumerate(section["headers"][:20]):
+                if len(str(header)) > len(texts.get(index, "")): texts[index] = str(header)
+            for row in section["rows"]:
+                for index, value in enumerate(row[:20]):
+                    if value in (None, ""): continue
+                    figure = _is_figure(value); (figures if figure else words).add(index); counts[index] = counts.get(index, 0) + (1 if figure else -4)
+                    text = shown(value)
+                    if len(text) > len(texts.get(index, "")): texts[index] = text
+        right = {index for index in figures if index and counts[index] > 0}  # one word above a column of figures does not move them
+        for index in range(20):
+            if index not in texts: tree.column(f"c{index}", anchor="w"); continue
+            width = max(46, bold.measure(texts[index]) + 20)
+            if index not in right: width = min(420, width)
+            tree.column(f"c{index}", width=width, anchor="e" if index in right else "w")
+        titles = max((bold.measure(str(section["heading"])) for section in sections), default=0) + 24
+        left = 0
+        for index in range(20):  # the title is written over the first text columns
+            if index in right or index not in texts: break
+            left += int(tree.column(f"c{index}", "width"))
+        if titles > left: tree.column("c0", width=int(tree.column("c0", "width")) + min(titles, 640) - min(left, 640))
+        tree._saber_figures = right
+    except (tk.TclError, KeyError, TypeError, ValueError): logging.getLogger("saber").debug("Report columns left as they were", exc_info=True)
+
+
+def show_book(tree, sections, index=None):
+    """2.9.151: a report made of several tables shows them one at a time, each with its own columns and a fixed title row, behind
+    a line of buttons (a list when they are many). Exports keep every table."""
+    from report_export import lbp_columns, format_lbp_amount
+    book = tree._book; strip = book["strip"]; names = [s.get("short") or str(s["heading"]).split(" (")[0].split(", ")[0].split(": ")[0] for s in sections]
+    before = book.get("names", [None])[book["open"]] if book.get("names") else None
+    if index is None: index = names.index(before) if before in names else 0
+    book.update(sections=sections, names=names, open=index if index < len(sections) else 0)
+    for child in strip.winfo_children(): child.destroy()
+    def choose(chosen): tree.search_var.set(""); show_book(tree, book["sections"], chosen)
+    if len(sections) > 7:
+        tk.Label(strip, text="Table", bg=LIGHT, fg=NAVY, font=("Segoe UI", 9, "bold")).pack(side="left")
+        box = ttk.Combobox(strip, values=[f"{i}. {name}" for i, name in enumerate(names, 1)], state="readonly", width=52); box.current(book["open"]); box.pack(side="left", padx=6)
+        box.bind("<<ComboboxSelected>>", lambda _e: choose(box.current()))
+        for text, step in (("\u25c4", -1), ("\u25ba", 1)):
+            arrow = tk.Label(strip, text=text, bg="#EAF0F6", fg=NAVY, padx=9, pady=4, cursor="hand2"); arrow.pack(side="left", padx=1)
+            arrow.bind("<Button-1>", lambda _e, s=step: choose((book["open"] + s) % len(names)))
+    elif len(sections) > 1:
+        for i, name in enumerate(names):
+            chosen = i == book["open"]
+            pill = tk.Label(strip, text=name, padx=12, pady=4, cursor="hand2", font=("Segoe UI", 9, "bold"), bg=NAVY if chosen else "#EAF0F6", fg="white" if chosen else NAVY)
+            pill.pack(side="left", padx=(0, 3)); pill.bind("<Button-1>", lambda _e, c=i: choose(c))
+    tree.delete(*tree.get_children())
+    if not sections: return
+    section = sections[book["open"]]; headers = [str(h) for h in section["headers"]]; count = min(20, len(headers))
+    import arabic_ui
+    arabic = arabic_ui.active(); fit_report_columns(tree, [{**in_screen_language(section), "heading": ""}], _fmt)
+    tree.configure(show="headings", displaycolumns=[f"c{i}" for i in range(count)])
+    for i in range(count): tree.heading(f"c{i}", text=headers[i], anchor=str(tree.column(f"c{i}", "anchor")))
+    wide = sum(int(tree.column(f"c{i}", "width")) for i in range(count)); room = tree.winfo_width() - 4
+    if room > wide and count:  # the names take the space left, the figures stay close together
+        text = 1 if count > 1 and 1 not in getattr(tree, "_saber_figures", ()) else 0
+        tree.column(f"c{text}", width=int(tree.column(f"c{text}", "width")) + (min(room - wide, 260) if count > 2 else room - wide))
+    totals = set(section.get("total_rows") or []); lbp = lbp_columns(section); rows = section["rows"]
+    if count == 1:  # a text (auditor's report, a note): whole, on as many lines as it needs
+        import textwrap
+        letters = max(60, int(room / 6.4)); rows = [[line] for row in rows for line in (textwrap.wrap(str(row[0]), letters) or [""])]
+    for i, row in enumerate(rows):
+        values = [format_lbp_amount(v, fallback=_fmt) if n in lbp else _fmt(v) for n, v in enumerate(row, 1)]
+        tags = (("total",) if i in totals else ()) + reading_tag(values)
+        tree.insert("", "end", values=[arabic_ui.translate(v) if arabic else v for v in values], tags=tags)
+    if arabic: tree.after(350, lambda: tree.xview_moveto(1.0) if tree.winfo_exists() else None)  # the first column is on the right
 
 
 class FinalFeaturesMixin:
@@ -226,7 +322,7 @@ class FinalFeaturesMixin:
         self.pr_tree = self.report_viewer(page)
         self.payroll_report_result = None
 
-    def report_viewer(self, parent, widths=None):
+    def report_viewer(self, parent, widths=None, book=False):
         frame = tk.Frame(parent, bg=LIGHT); frame.pack(fill="both", expand=True, padx=10, pady=8)
         columns = [f"c{i}" for i in range(20)]
         tree = ttk.Treeview(frame, columns=columns, show="", selectmode="browse")
@@ -235,18 +331,24 @@ class FinalFeaturesMixin:
         tree.tag_configure("section", background=NAVY, foreground="white", font=("Segoe UI", 9, "bold"))
         tree.tag_configure("header", background="#dfe6ee", foreground=NAVY, font=("Segoe UI", 8, "bold"))
         tree.tag_configure("total", background="#e8edf2", font=("Segoe UI", 9, "bold"))
+        tree.tag_configure("bad", foreground="#a32020"); tree.tag_configure("good", foreground="#287547")
         yscroll = ttk.Scrollbar(frame, orient="vertical", command=tree.yview); xscroll = ttk.Scrollbar(frame, orient="horizontal", command=tree.xview)
         tree.configure(yscrollcommand=yscroll.set, xscrollcommand=xscroll.set)
         tree.grid(row=0, column=0, sticky="nsew"); yscroll.grid(row=0, column=1, sticky="ns"); xscroll.grid(row=1, column=0, sticky="ew")
         frame.grid_rowconfigure(0, weight=1); frame.grid_columnconfigure(0, weight=1)
         frame.configure(width=700, height=360); frame.grid_propagate(False)  # 2.9.95: scrolls sideways inside; the screen keeps its width
-        add_search_bar(tree)  # 2.9.78: Search in every report too (section titles and totals stay)
+        bar = add_search_bar(tree)  # 2.9.78: Search in every report too (section titles and totals stay)
+        if book:  # 2.9.151: one table at a time (show_book)
+            strip = tk.Frame(parent, bg=LIGHT, height=1); strip.pack(fill="x", padx=10, pady=(4, 0), before=bar or frame)
+            tree._book = {"strip": strip, "sections": [], "open": 0}
         return tree
 
     def show_sections(self, tree, sections, heading_cells=None):
         from report_export import lbp_columns, format_lbp_amount, tidy_sections
         sections = tidy_sections(sections)  # empty / all-zero columns left out on screen too
+        if getattr(tree, "_book", None) is not None: return show_book(tree, sections)
         tree.delete(*tree.get_children())
+        if not heading_cells: fit_report_columns(tree, sections, _fmt)
         longest = {}  # the longest text of every column (all rows, not only the first ones), for the column widths
         def seen(kind, values):
             for index, value in enumerate(values):
@@ -270,7 +372,7 @@ class FinalFeaturesMixin:
                     format_lbp_amount(value, fallback=_fmt) if column in currency_columns else _fmt(value)
                     for column, value in enumerate(row, 1)
                 ]
-                tree.insert("", "end", values=values, tags=("total",) if index in totals else ())
+                tree.insert("", "end", values=values, tags=(("total",) if index in totals else ()) + reading_tag(values))
                 seen("total" if index in totals else "row", values)
             tree.insert("", "end", values=[""])
         tree._report_longest = longest
@@ -527,6 +629,9 @@ class FinalFeaturesMixin:
         tk.Button(actions2, text="Taux Récupérable (PDF)", command=lambda: self.export_vat_recoverable_rate("pdf"), bg=NAVY, fg="white", border=0, padx=12,
                 pady=7, font=("Segoe UI", 9, "bold")).pack(side="left", padx=3)
         self.action_button(actions2, "Taux Récupérable Excel", lambda: self.export_vat_recoverable_rate("xlsx")).pack(side="left", padx=3)
+        # 2.9.151: the return and its closing voucher in one step, with the accounts chosen once
+        tk.Button(actions2, text="Close VAT of the Quarter", command=self.close_vat_quarter, bg=GOLD, fg=NAVY, border=0, padx=14, pady=7, font=("Segoe UI", 9, "bold")).pack(side="left", padx=(12, 3))
+        self.action_button(actions2, "Closing accounts...", self.closing_accounts_dialog).pack(side="left", padx=3)
         tk.Button(actions2, text="VAT Settlement Entry...", command=self.vat_settlement_dialog, bg=NAVY, fg="white", border=0, padx=12, pady=7).pack(side="left", padx=(12, 3))
         tk.Label(actions2, text="Calcul du taux récupérable (Art. 31): revenues taxable / exempt, recoverable and non-recoverable VAT, VAT payable.", bg=LIGHT, fg=MUTED).pack(side="left", padx=8)
         from desktop_common import flow_toolbars

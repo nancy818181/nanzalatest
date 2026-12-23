@@ -66,7 +66,7 @@ class ReportsExtrasMixin:
             self.action_button(bar, label, lambda f=fmt: self.export_management_pack(f)).pack(side="left", padx=2)
         tk.Label(page, text="The month and the year to date against the budget and last year, the balance sheet, cash, ageing, the VAT of the quarter and the key ratios - "
                  "every currency converted into the one chosen.", bg=LIGHT, fg=MUTED, anchor="w").pack(fill="x", padx=12)
-        self.mp_viewer = self.report_viewer(page, [300, 130, 130, 130, 130, 130, 130, 130, 130])
+        self.mp_viewer = self.report_viewer(page, [300, 130, 130, 130, 130, 130, 130, 130, 130], book=True)
 
     def _management_month_end(self):
         month, year = (int(part) for part in self.mp_month.get().strip().split("-"))
