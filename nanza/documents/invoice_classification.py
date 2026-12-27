@@ -83,8 +83,10 @@ _FORM_LABEL = re.compile(r"(?i)\b(?:shipping|shipment|transport|delivery|clearan
 _BUYER_PART = re.compile(r"(?i)(?:\b(?:bill(?:ed)?|sold|deliver(?:ed)?|ship(?:ped)?|invoice[d]?)\s*to\b|\b(?:client|customer)\s*(?:name\b|:)|السادة|الزبون).*?(?=\s{3,}|$)")
 _TERMS = re.compile(r"(?i)\bexclud|\bnot\s+includ|\bincoterms?\b|\biban\b|\bswift\s*(?:code|:|[A-Z]{6})|\bpayment\s+(?:terms?|mode|details|by|upon|method|should|is|in)\b|\bpayable\b"
                     r"|\b(?:on|by|to)\s+(?:the\s+)?(?:customer|buyer|client|sender|beneficiary)|\bborne\b|\bwarranty\b|\bterms\s+(?:and|&)|\bgoods\s+(?:sold|stated|mentioned)|\bfollow\s+us\b")
-_COLUMN = re.compile(r"(?i)\b(?:description|d[ée]signation|details|qty|qt[ée]|quantity|quantit[ée]|unit\s*price|u\.?\s*p(?:rice)?|price|prix|amount|montant|total|items?)\b|البيان|الوصف|الصنف|الكمية|السعر|المبلغ")
-_LINES_END = re.compile(r"(?i)^\W*(?:sub\s*-?\s*total|total|grand|net\s+(?:due|total|amount)|gross\s+value|vat\b|tva\b|discount|page\b|note\b)|\b(?:sub-?total|net\s+total|amount\s+due)\b|المجموع|الاجمالي|الإجمالي|ضريبة")
+_COLUMN = re.compile(r"(?i)\b(?:description|d[ée]signation|details|qty|qt[ée]|quantity|quantit[ée]|unit\s*price|u\.?\s*p(?:rice)?|price|prix|amount"
+                      r"|montant|total|items?)\b|البيان|الوصف|الصنف|الكمية|السعر|المبلغ")
+_LINES_END = re.compile(r"(?i)^\W*(?:sub\s*-?\s*total|total|grand|net\s+(?:due|total|amount)|gross\s+value|vat\b|tva\b|discount|page\b|note\b)"
+                      r"|\b(?:sub-?total|net\s+total|amount\s+due)\b|المجموع|الاجمالي|الإجمالي|ضريبة")
 SUBJECT_WEIGHT = 2
 
 
