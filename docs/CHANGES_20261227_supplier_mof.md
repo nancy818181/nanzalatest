@@ -6,3 +6,10 @@
 - Item rows "code, description, quantity unit, price, discount, total" are read, also when their total includes VAT. They are used only when they make the amount before VAT of the invoice.
 - The document pane: closing it leaves a strip at the edge that brings it back; a new upload is always shown. The document is not drawn twice during the review.
 - Expenses keep no supplier record, so nothing is created there.
+
+## Expenses: which expense the document is
+- The item lines and the name at the top decide. A telephone number, "bank charges on the customer", shipping labels, payment terms and the buyer's name no longer count: before, "Telephone:" at the top of an invoice could make it a telephone expense.
+- When the item lines were read and say nothing, a lone word elsewhere on the page is shown as a question, not filled in.
+- More words in English, French and Arabic (diesel, A4 paper, toner, law firm, auditing, fire insurance, recharge card, calibration, flyers).
+- A "Hotel tax" line is not taken as the VAT of an invoice without VAT. The account opened for an expense shows its name at once.
+- Goods (pallets, bags, bolts) stay without an expense account: the choice is the user's. Every suggestion is to be checked before Save.

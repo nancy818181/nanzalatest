@@ -20,7 +20,7 @@ EXPENSE_ACCOUNT_HINTS = (  # 2.9.87: a starting point for the expense account (L
 # invoice is travel, not insurance). Each category has its 9-digit expense account, opened automatically when missing.
 EXPENSE_CATEGORIES = (
     ("Travel", "6264.2", "626420000", "Travel & Accommodation Expenses",
-     (r"\btravel", r"\btickets?\b", r"\bflights?\b", r"\bair(?:line|ways|\s*ticket)", r"\bhotel", r"accommodation", r"\bvisa\b",
+     (r"\btravel", r"\btickets?\b", r"\bflights?\b", r"\bair(?:line|ways|\s*ticket)", r"\bhotel(?!\s*-?\s*dieu)", r"accommodation", r"\broom\s+(?:charge|rate|night)", r"\bvisa\b",
       r"\b[A-Z0-9]{2}-?\d{3,4}\b(?=.*\b[A-Z]{3}/[A-Z]{3})", r"\b[A-Z]{3}/[A-Z]{3}\b", r"سفر", r"تذكرة", r"فندق")),
     ("Electricity", "6263.4", "626340000", "Electricity Expenses",
      (r"electricit", r"électricit", r"\bEDL\b", r"ed[li]\W{0,2}[gq]ov", r"\bkwh\b", r"\bgenerator\b", r"\bampere", r"\btranches?\b", r"\bbranchement",
@@ -29,26 +29,34 @@ EXPENSE_CATEGORIES = (
      (r"\bcommissions?\b(?!\s+bancaire)", r"\baffiliate", r"\bbrokerage\b", r"\bcourtage", r"عمولة")),
     ("Rent", "6263.1", "626310000", "Rent Expenses", (r"\b(?:office\s+)?rent(?:al)?\b", r"\bloyer", r"إيجار")),
     ("Water", "6263.3", "626330000", "Water Expenses", (r"\bwater\b", r"مياه")),
-    ("Telecom", "6261.5", "626150000", "Telephone, Internet & Postage", (r"telephone", r"mobile\s+line", r"internet", r"telecom", r"courier", r"postage", r"اتصالات", r"هاتف")),
-    ("Maintenance", "6262", "626200000", "Maintenance & Repairs", (r"maintenance", r"\brepair", r"entretien", r"صيانة", r"تصليح", r"[إا]صلاح", r"بواجي", r"بوجي")),
-    ("Insurance", "6268", "626800000", "Insurance Premium", (r"insurance\s+(?:premium|policy)", r"\bpolicy\s+no", r"\bassurance", r"تأمين")),
-    ("Advertising", "6269.3", "626930000", "Advertising & Marketing", (r"advertis", r"publicit", r"marketing", r"[إا]علان", r"دعاي[ةه]", r"تسويق")),
-    ("Stationery", "6269.4", "626940000", "Stationery & Office Supplies", (r"stationery", r"office\s+supplies", r"papeterie", r"قرطاسية")),
-    ("Professional fees", "6265.3", "626530000", "Legal & Consulting Fees", (r"\blegal\b", r"lawyer", r"consult", r"audit\s+fee", r"accounting\s+fee", r"avocat", r"محام", r"استشار")),
+    ("Telecom", "6261.5", "626150000", "Telephone, Internet & Postage", (r"telephone", r"mobile\s+line", r"internet", r"telecom", r"courier", r"postage", r"اتصالات", r"هاتف",
+      r"\brecharge\s+cards?\b", r"\bprepaid\s+(?:line|card)", r"\bpostpaid\b", r"\b(?:DSL|fiber\s+optic)\b", r"تشريج")),
+    ("Maintenance", "6262", "626200000", "Maintenance & Repairs", (r"maintenance", r"\brepair", r"entretien", r"صيانة", r"تصليح", r"[إا]صلاح", r"بواجي", r"بوجي",
+      r"\bcalibration\b", r"\bspare\s+parts?\s+(?:and|&|for)", r"\bgarage\b", r"معايرة", r"قطع\s+غيار")),
+    ("Insurance", "6268", "626800000", "Insurance Premium", (r"insurance\s+(?:premium|policy)",
+        r"\b(?:fire|medical|motor|vehicle|car|health|life|liability|marine|staff|compensation)\s+insurance\b", r"\bpolicy\s+no", r"\bassurance", r"تأمين")),
+    ("Advertising", "6269.3", "626930000", "Advertising & Marketing",
+        (r"advertis", r"publicit", r"marketing", r"\b(?:facebook|instagram|google|meta|tiktok|linkedin)\s+ads?\b", r"\bbillboards?\b", r"\bflyers?\b", r"\bbrochures?\b",
+            r"[إا]علان", r"دعاي[ةه]", r"تسويق")),
+    ("Stationery", "6269.4", "626940000", "Stationery & Office Supplies", (r"stationery", r"office\s+supplies", r"papeterie", r"قرطاسية", r"\bA4\b", r"\btoner\b", r"\b(?:ink\s+)?cartridges?\b",
+      r"\bprinting\s+paper\b", r"\bpens?\b", r"\blibrairie\b", r"مكتبية", r"محبرة")),
+    ("Professional fees", "6265.3", "626530000", "Legal & Consulting Fees",
+        (r"\blegal\b", r"lawyer", r"consult", r"\baudit(?:ing)?\s+(?:fee|service)", r"\baccounting\s+(?:fee|service)", r"avocat", r"محام", r"استشار",
+      r"\blaw\s+(?:firm|office)", r"\bauditors?\b", r"تدقيق\s+حسابات", r"مسك\s+(?:ال)?دفاتر", r"أتعاب")),
     ("Subscriptions", "6266.2", "626620000", "Subscriptions", (r"subscription", r"abonnement", r"\bsoftware\b", r"\bweb\s*hosting\b", r"\bdomain\s+name\b")),
     ("Transport", "6261.1", "626110000", "Transport & Shipping", (r"\btransport(?:ation)?\b", r"freight", r"shipping", r"clearance", r"نقل", r"شحن")),
     ("Bank charges", "6739", "673900000", "Bank Commissions", (r"bank\s+charges?", r"commission\s+bancaire", r"swift\s+(?:fee|charge)", r"عمولة\s+مصرفية")),
     # 2.9.150: the other everyday expenses of a Lebanese company
     ("Vehicle fuel", "6261.2", "626120001", "Vehicle Fuel",
-     (r"\bgasoline\b", r"\bpetrol\b", r"\bunleaded\b", r"\b9[58]\s*(?:oct|ron)", r"\bfuel\b", r"\bcarburants?\b", r"\bgas\s+station\b", r"بنزين", r"محروقات")),
+     (r"\bgasoline\b", r"\bdiesel\b(?!\s+generator)", r"\bpetrol\b", r"\bunleaded\b", r"\b9[58]\s*(?:oct|ron)", r"\bfuel\b", r"\bcarburants?\b", r"\bgas\s+station\b", r"بنزين", r"محروقات")),
     ("Staff transport", "6261.2", "626120000", "Personnel Transportation", (r"\btaxi\b", r"\bparking\b", r"\bvalet\b", r"\buber\b", r"تاكسي", r"موقف\s+سيارات")),
     ("Entertainment", "6264.1", "626410000", "Entertainment Expenses",
-     (r"\brestaurants?\b", r"\bcatering\b", r"\bcaf[eé]\b", r"\b(?:lunch|dinner|breakfast)\b", r"\bbeverages?\b", r"مطعم", r"ضيافة", r"حلويات")),
+     (r"\brestaurants?\b", r"\bcatering\b", r"\bcaf[eé]\b", r"\b(?:lunch|dinner|breakfast)\b", r"\bbeverages?\b", r"\bsweets\b", r"\bp[âa]tisserie\b", r"مطعم", r"ضيافة", r"حلويات")),
     ("Medical", "6269.1", "626910000", "Medical Care", (r"\bhospital\b", r"\bclinic\b", r"\bpharmacy\b", r"\bpharmacie\b", r"\bmedical\s+(?:exam|test|care)", r"مستشفى", r"صيدلية")),
     ("Cleaning", "6263.5", "626350000", "Building Maintenance & Cleaning", (r"\bcleaning\b", r"\bnettoyage\b", r"\bpest\s+control\b", r"\bjanitor", r"تنظيف", r"تنظيفات")),
     ("Building charges", "6263.2", "626320000", "Condominium Charges", (r"\bcondominium\b", r"\bcommon\s+(?:charges|expenses)\b", r"\bsyndic\b", r"لجنة\s+(?:ال)?بناي[ةه]", r"خدمات\s+مشتركة")),
     ("Security", "6269.9", "626990001", "Security & Guarding", (r"\bsecurity\s+(?:guard|service)s?", r"\bguarding\b", r"\bgardiennage\b", r"حراسة")),
-    ("Training", "6266.1", "626610000", "Training Fees", (r"\btraining\b", r"\bseminars?\b", r"\bworkshop\b", r"تدريب", r"دورة\s+تدريبية")),
+    ("Training", "6266.1", "626610000", "Training Fees", (r"\btraining\b", r"\btraining\s+course", r"\bseminars?\b", r"\bworkshop\b", r"تدريب", r"دورة\s+تدريبية")),
     ("Recruitment", "6265.4", "626540000", "Recruitment Fees", (r"\brecruitment\b", r"\brecrutement\b", r"توظيف")),
     ("Municipal taxes", "642", "642000000", "Municipal Taxes & Duties", (r"\bmunicipality\b", r"\bmunicipal\s+(?:tax|fee|dut)", r"\bmunicipalit[eé]\b", r"رسوم?\s+بلدي[ةه]", r"القيمة\s+التأجيرية")),
     ("Registration & notary", "644", "644000000", "Registration & Notary Fees", (r"\bnotary\b", r"\bnotaire\b", r"كاتب\s+(?:ال)?عدل", r"السجل\s+التجاري")),
@@ -61,25 +69,57 @@ EXPENSE_ISSUERS = (
     ("Telecom", (r"\bogero\b", r"أوجيرو", r"\bIDM\b", r"\bterranet\b", r"\bsodetel\b", r"\bcyberia\b", r"\binconet\b", r"\baramex\b", r"\bDHL\b", r"\bfedex\b",
                  r"\bliban\s*post\b", r"\bmobile\s+interim\s+company")),
     ("Vehicle fuel", (r"\bmedco\b", r"\bhypco\b", r"\bwardieh\b", r"\bcoral\s+oil\b", r"\bIPT\b", r"\btotalenergies\b", r"\btotal\s+liban\b", r"\buniterminals\b")),
+    ("Bank charges", (r"\bbank\b[\s\S]{0,300}?\bdebit\s+advice\b",)),
     ("Travel", (r"\bmiddle\s+east\s+airlines\b", r"\bbooking\.com\b", r"\bairbnb\b")),
     ("Subscriptions", (r"\bmicrosoft\s+(?:365|ireland|corporation)", r"\badobe\b", r"\bgoogle\s+(?:workspace|cloud)", r"\bamazon\s+web\s+services\b", r"\bgodaddy\b")),
 )
 
 
+# 2.9.156: what every invoice prints is not its subject: "Telephone: 01 234567" is not a telephone expense, "bank charges on the
+# customer" is not a bank commission, "prices exclude freight, insurance" is neither freight nor insurance.
+_CONTACT = re.compile(r"(?i)(?<!\w)(?:tele?phones?|t[ée]l[ée]phones?|phone|mobile|cell|fax|هاتف|تلفون|خليوي|فاكس)\b\.?(?:\s*[/&,-]\s*(?:fax|mobile|phone|فاكس))*"
+                      r"\s*(?:no\.?|number|n°|رقم)?\s*(?::|(?=[+(]?\s*\d{2,}[\s\d()/.-]{4,}))")
+_FORM_LABEL = re.compile(r"(?i)\b(?:shipping|shipment|transport|delivery|clearance|insurance)\s*(?:to|address|date|method|details|mode|via)?\s*:")
+_BUYER_PART = re.compile(r"(?i)(?:\b(?:bill(?:ed)?|sold|deliver(?:ed)?|ship(?:ped)?|invoice[d]?)\s*to\b|\b(?:client|customer)\s*(?:name\b|:)|السادة|الزبون).*?(?=\s{3,}|$)")
+_TERMS = re.compile(r"(?i)\bexclud|\bnot\s+includ|\bincoterms?\b|\biban\b|\bswift\s*(?:code|:|[A-Z]{6})|\bpayment\s+(?:terms?|mode|details|by|upon|method|should|is|in)\b|\bpayable\b"
+                    r"|\b(?:on|by|to)\s+(?:the\s+)?(?:customer|buyer|client|sender|beneficiary)|\bborne\b|\bwarranty\b|\bterms\s+(?:and|&)|\bgoods\s+(?:sold|stated|mentioned)|\bfollow\s+us\b")
+_COLUMN = re.compile(r"(?i)\b(?:description|d[ée]signation|details|qty|qt[ée]|quantity|quantit[ée]|unit\s*price|u\.?\s*p(?:rice)?|price|prix|amount|montant|total|items?)\b|البيان|الوصف|الصنف|الكمية|السعر|المبلغ")
+_LINES_END = re.compile(r"(?i)^\W*(?:sub\s*-?\s*total|total|grand|net\s+(?:due|total|amount)|gross\s+value|vat\b|tva\b|discount|page\b|note\b)|\b(?:sub-?total|net\s+total|amount\s+due)\b|المجموع|الاجمالي|الإجمالي|ضريبة")
+SUBJECT_WEIGHT = 2
+
+
+def _subject(text):
+    """(the text without contact, buyer and terms lines, the item lines and the name at the top, whether item lines were found)"""
+    lines = []
+    for line in (text or "").splitlines():
+        line = _BUYER_PART.sub(" ", _FORM_LABEL.sub(" ", _CONTACT.sub(" ", line)))
+        if line.strip() and not _TERMS.search(line): lines.append(line)
+    start = next((n for n, line in enumerate(lines) if len({word.casefold() for word in _COLUMN.findall(line)}) >= 2), None)
+    if start is None: return "\n".join(lines), "", False
+    rows = []
+    for line in lines[start + 1:start + 60]:
+        if _LINES_END.search(line): break
+        rows.append(line)
+    return "\n".join(lines), "\n".join(lines[:1] + rows), any(re.search(r"[^\W\d_]{3}", row) for row in rows)
+
+
 def expense_classification(text):
-    """Explain keyword evidence. Scores rank suggestions; they are not accuracy probabilities."""
-    candidates = []
+    """Explain keyword evidence. Scores rank suggestions; they are not accuracy probabilities.
+    2.9.156: a word of the item lines or of the name at the top weighs more than one elsewhere on the page. When the item lines were
+    read and say nothing, a single word elsewhere is not enough: the choice is left to the user."""
+    candidates = []; text, subject, itemised = _subject(text);
     for category in EXPENSE_CATEGORIES:
         evidence = [match.group(0) for pattern in category[4]
                     if (match := re.search(pattern, text or "", re.I))]
         issuer = [match.group(0) for name, patterns in EXPENSE_ISSUERS if name == category[0] for pattern in patterns
                   if (match := re.search(pattern, text or "", re.I))][:1]
-        weight = len(evidence) + ISSUER_WEIGHT * len(issuer); evidence += issuer
+        close = sum(1 for pattern in category[4] if subject and re.search(pattern, subject, re.I))
+        weight = len(evidence) + SUBJECT_WEIGHT * close + ISSUER_WEIGHT * len(issuer); evidence += issuer
         if evidence and not (category[0] == "Travel" and weight < 2):
             candidates.append({"category": category[:4], "score": weight,
-                               "evidence": list(dict.fromkeys(evidence))})
+                               "evidence": list(dict.fromkeys(evidence)), "sure": bool(close or issuer or not itemised)})
     candidates.sort(key=lambda item: item["score"], reverse=True)
-    ambiguous = len(candidates) > 1 and candidates[0]["score"] == candidates[1]["score"]
+    ambiguous = len(candidates) > 1 and candidates[0]["score"] == candidates[1]["score"] or bool(candidates) and not candidates[0]["sure"]
     return {"status": "ambiguous" if ambiguous else "suggested" if candidates else "unknown",
             "category": candidates[0]["category"] if candidates and not ambiguous else None,
             "candidates": candidates, "review_required": True}
@@ -95,8 +135,9 @@ def suggest_expense_account(text):
     if classification["status"] == "ambiguous": return ""
     found = classification["category"]
     if found: return found[1]
+    text = _subject(text)[0]
     for pattern, code in EXPENSE_ACCOUNT_HINTS:
-        if re.search(pattern, text or "", re.I): return code
+        if re.search(pattern, text, re.I): return code
     return ""
 
 

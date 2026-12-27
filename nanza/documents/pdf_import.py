@@ -1241,6 +1241,8 @@ def _parse_invoice_text(path, text):
     if _own_words() and not mentions_own_company("\n".join(top)):
         tax_number = invoice_amounts.supplier_tax_number(text, _looks_own, OWN_TAX_NUMBERS)
         if tax_number: result["party_tax_number"] = tax_number
+    if result.get("vat") and result.get("subtotal") and result.get("total") and result["subtotal"] == result["total"] and result["vat"] > result["total"] * 0.12:
+        result["vat"] = None  # 2.9.156: "Hotel tax 100.00" is a line of an invoice without VAT (amount before VAT = total)
     result["inferred"] = inferred
     result["review_warnings"] = []
     if invoice_amounts.adds_up(result) and result["vat"] and result["vat"] < result["subtotal"] * 0.1095 and result.get("taxable_subtotal") is None:

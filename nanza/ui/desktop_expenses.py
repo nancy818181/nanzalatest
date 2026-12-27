@@ -184,8 +184,10 @@ class ExpensesMixin:
         account = ExpensesMixin.expense_account_from_pdf(self, data)  # 2.9.97: travel -> 626420000, electricity -> 626340000 (opened if missing)
         if account:
             from desktop_common import account_label
-            if not v["account"].get().strip(): v["account"].set(account_label(self, account))
-            if amounts["without_vat"] and not v["no_vat_account"].get().strip(): v["no_vat_account"].set(account_label(self, account))
+            label = account_label(self, account)
+            if " - " not in label and account == data.get("suggested_account_9") and data.get("suggested_account_name"): label = f"{account} - {data['suggested_account_name']}"  # opened just now
+            if not v["account"].get().strip(): v["account"].set(label)
+            if amounts["without_vat"] and not v["no_vat_account"].get().strip(): v["no_vat_account"].set(label)
         f["supplier_hint"] = supplier
         rule_note = ExpensesMixin.apply_expense_rule(self, supplier, data.get("text") or "", [v["description"].get()]) if supplier else ""
         self.expense_amounts_changed("none")

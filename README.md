@@ -4,7 +4,7 @@ Python desktop accounting, company-scoped data service, and a Flutter mobile com
 
 ## Version 2.9.156
 
-The supplier's MOF number is read from the invoice. A supplier that does not exist is created by Save with its MOF number; one that exists is found by that number, even when its name is printed another way. More item rows are read. A closed document comes back with the strip at the edge of the screen.
+The supplier's MOF number is read from the invoice. A supplier that does not exist is created by Save with its MOF number; one that exists is found by that number, even when its name is printed another way. More item rows are read. A closed document comes back with the strip at the edge of the screen. The kind of expense is decided by the item lines, not by words every invoice prints.
 
 See `docs/CHANGES_20261227_supplier_mof.md`.
 

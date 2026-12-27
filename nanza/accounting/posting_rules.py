@@ -246,7 +246,7 @@ def _suggest(db, scope="purchase", name=None, number=None, text="", lines=()):
         code = rule["data"].get("expense_account") or ""
         if scope == "expense" and code:
             import pdf_import
-            current = pdf_import.expense_classification(" ".join([text or "", *lines]))
+            current = pdf_import.expense_classification("\n".join([text or "", *lines]))
             category = current["category"]
             digits = lambda value: re.sub(r"\D", "", str(value))
             differs = category and not digits(code).startswith(digits(category[1]))
@@ -264,7 +264,7 @@ def _suggest(db, scope="purchase", name=None, number=None, text="", lines=()):
             account = {"code": code, "confidence": round(min(0.9, score / max(1, len(classified))), 2), "source": "lines saved before"}
         else:
             import pdf_import
-            classification = pdf_import.expense_classification(" ".join([text or "", *lines, name or ""]))
+            classification = pdf_import.expense_classification("\n".join([text or "", *lines, name or ""]))
             category = classification["category"]
             if category:
                 # 2.9.132: the code that exists in this chart (6263.4 in the Lebanese chart; the 9-digit form was proposed before)
