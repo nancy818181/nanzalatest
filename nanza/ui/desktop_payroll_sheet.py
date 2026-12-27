@@ -105,7 +105,7 @@ class PayrollSheetMixin:
         def changed(iid, key, text):
             row = sheet.rows[iid]
             if row.get("status") == "posted":
-                messagebox.showwarning("Payroll sheet", "This payroll is posted and cannot be changed.", parent=window); return False
+                messagebox.showwarning("Payroll sheet", "This payroll is saved in the accounts: select it in Payroll Entry and press Edit Selected.", parent=window); return False
             row[key] = text.strip()
             if row.get("status") != "new": row["status"] = "changed"
             for k, _ in RESULT_COLUMNS[:-1]: row[k] = ""
@@ -152,7 +152,7 @@ class PayrollSheetMixin:
         def post_all():
             drafts = sum(1 for r in sheet.rows.values() if r.get("status") == "draft")
             if not drafts: return messagebox.showinfo("Payroll sheet", "Save the sheet first; only saved (draft) payrolls are posted.", parent=window)
-            if messagebox.askyesno("Payroll sheet", f"Save {drafts} payroll(s) to the General Journal? Posted payroll cannot be edited.", parent=window): run("post")
+            if messagebox.askyesno("Payroll sheet", f"Save {drafts} payroll(s) to the General Journal?", parent=window): run("post")
 
         def export():
             if not sheet.rows: return

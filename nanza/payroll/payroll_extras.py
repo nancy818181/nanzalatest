@@ -64,7 +64,7 @@ def eos_provision(db, as_of, months_per_year=1):
     total = ZERO
     for e in _employees(db, as_of):
         if not e.get("hire_date"): notes.append(f"{e['full_name']}: starting date missing - not included"); continue
-        if e.get("nssf_no_end_service"): continue
+        if str(e.get("nssf_no_end_service") or "0") == "1": continue  # 2.9.157: saved as the text "0" for "subject": it left the employee out
         years = _years(e["hire_date"], as_of)
         salary = _lbp(db, e["base_salary"], e["currency"], as_of)
         indemnity = (salary * years * Decimal(str(months_per_year))).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
@@ -148,17 +148,20 @@ def leave_balances(db, as_of, default_days=15, with_ids=False):
 # ---------------------------------------------------------------- payslips of a month
 def payslip_sections(db, month_end):
     """One section per employee for the saved payroll of the month (for one PDF with every payslip)."""
+    import payroll_lines
     day = iso_date(month_end); first = day[:8] + "01"
     sections = []
     for r in reversed(db.list_payroll(first, day)):
         rows = [[label, _d(r.get(key))] for key, label in (("salary", "Basic salary"), ("transport", "Transport"), ("overtime", "Overtime"), ("commission", "Commission"),
                 ("retro_salary", "Retroactive salary"), ("schooling", "Schooling allowance"), ("bonus", "Bonus"), ("thirteenth_month", "13th month"),
                 ("director_remuneration", "Director remuneration")) if _d(r.get(key))]
+        rows += [[payroll_lines.ALLOWANCES[code][4], amount] for code, amount in db._record_allowances(r).items() if code in payroll_lines.ALLOWANCES and amount]  # 2.9.157
         rows += [["GROSS SALARY", _d(r["gross_salary"])], ["Less: salary tax", -_d(r["income_tax"])], ["Less: NSSF employee share", -_d(r["employee_nssf"])],
+                 ["Add: NSSF family allowance", _d(r.get("family_allowance"))],  # 2.9.157: it was in the net, not on the payslip
                  ["NET SALARY", _d(r["net_salary"])], ["", ""],
                  ["Employer NSSF - medical / family / end of service (information)", _d(r["employer_medical"]) + _d(r["employer_family"]) + _d(r["employer_end_service"])]]
         sections.append({"heading": f"PAYSLIP {display_date(r['period_date'])[3:]} - {r['full_name']} ({r.get('employee_number') or ''}) - {r['payroll_number']} - {r['status'].upper()}",
-                         "headers": ["Item", f"Amount ({r['currency']})"], "rows": rows, "total_rows": [len(rows) - 6, len(rows) - 3], "page_break": True})
+                         "headers": ["Item", f"Amount ({r['currency']})"], "rows": rows, "total_rows": [len(rows) - 7, len(rows) - 3], "page_break": True})
     if not sections: raise ValueError(f"No payroll saved for {display_date(day)[3:]}")
     return sections
 

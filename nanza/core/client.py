@@ -435,6 +435,8 @@ class ApiClient:
     def calculate_payroll(self,item): return self.request("POST","/api/payroll/calculate",item)
     def save_payroll(self,item): return self.request("POST","/api/payroll",item)["payroll"]
     def post_payroll(self,payroll_id): return self.request("POST",f"/api/payroll/{payroll_id}/post",{})["payroll"]
+    def correct_payroll(self,payroll_id,item): return self.request("POST",f"/api/payroll/{int(payroll_id)}/correct",item)
+    def delete_payroll(self,payroll_id): return self.request("DELETE",f"/api/payroll/{int(payroll_id)}")
     def payroll_settings(self,date=None):
         return self.request("GET","/api/payroll/settings"+(f"?{urlencode({'date':date})}" if date else ""))
     def save_payroll_settings(self,item): return self.request("POST","/api/payroll/settings",item)

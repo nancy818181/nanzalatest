@@ -107,7 +107,7 @@ class PayrollMixin:
         tiles=tk.Frame(form,bg=C); tiles.grid(row=9,column=0,columnspan=6,sticky="ew")
         self.payroll_tiles={}
         for key,caption,kind in (("gross","GROSS","neutral"),("tax","INCOME TAX","warning"),("nssf","EMPLOYEE NSSF","info"),("employer","EMPLOYER NSSF","neutral"),("net","NET SALARY","success")):
-            tile,number=design.stat_tile(tiles,caption,"-",kind,width=16); tile.pack(side="left",padx=(0,10)); self.payroll_tiles[key]=number
+            tile,number=design.stat_tile(tiles,caption,"-",kind,width=20); tile.pack(side="left",padx=(0,10)); self.payroll_tiles[key]=number
         self.payroll_result=tk.StringVar(value="Gross: 0 | Tax: 0 | Employee NSSF: 0 | Net: 0")
         self.payroll_status=design.banner(form,"Choose the employee and the salary month, enter the earnings, then press Calculate.","neutral",wraplength=1060)
         self.payroll_status.grid(row=10,column=0,columnspan=6,sticky="ew",pady=(10,4))
@@ -119,6 +119,8 @@ class PayrollMixin:
             variable.trace_add("write",self.mark_payroll_stale)
         payroll_actions=tk.Frame(run,bg=LIGHT); payroll_actions.pack(fill="x",padx=10)
         self.action_button(payroll_actions,"Save Selected to Accounting",self.post_selected_payroll).pack(side="left",padx=4,pady=3)
+        self.action_button(payroll_actions,"Edit Selected",self.edit_selected_payroll).pack(side="left",padx=4,pady=3)  # 2.9.157
+        self.action_button(payroll_actions,"Delete Selected",self.delete_selected_payroll).pack(side="left",padx=4,pady=3)
         self.action_button(payroll_actions,"Record salary payment",self.salary_payment_dialog).pack(side="left",padx=4,pady=3)
         tk.Button(payroll_actions,text="Monthly Payroll Sheet",command=self.open_payroll_sheet,bg=GOLD,fg=NAVY,border=0,padx=12,pady=6,
                 font=("Segoe UI",9,"bold")).pack(side="left",padx=4,pady=3)
@@ -700,7 +702,14 @@ class PayrollMixin:
 
     def save_payroll(self):
         if self.calculate_payroll() is None: return
-        try: saved=self.client.save_payroll(self.payroll_payload())
+        try:
+            payload=self.payroll_payload(); day=parse_user_date(payload["period_date"]); month=f"{day:%Y-%m}"
+            rows=[row for row in self.client.payroll(f"{month}-01",f"{month[:4]}-12-31") if row["employee_id"]==payload["employee_id"] and row["status"]=="posted"]
+            saved=next((row for row in rows if row["period_date"][:7]==month),None)
+        except Exception as exc: return messagebox.showerror("Payroll",str(exc))
+        if saved: return self._correct_payroll(saved,payload)
+        if rows: return self._correct_payroll({"id":0,"payroll_number":""},{**payload,"post":True})  # only later months are left
+        try: saved=self.client.save_payroll(payload)
         except Exception as exc: return messagebox.showerror("Payroll",str(exc))
         self.load_payroll(); messagebox.showinfo("Payroll",f'Payroll {saved["payroll_number"]} saved as draft')
 
@@ -804,10 +813,57 @@ class PayrollMixin:
                 tk.Button(form,text="Reverse",command=reverse).grid(row=index,column=1,padx=12,pady=3)
         window.grab_set()
 
+    def _selected_payroll(self):
+        selected=self.payroll_tree.selection()
+        if not selected:
+            messagebox.showwarning("Payroll","Select a payroll record first"); return None
+        return next((row for row in self.client.payroll() if str(row["id"])==selected[0]),None)
+
+    def edit_selected_payroll(self):
+        """2.9.157: the saved month goes back into the form; Save Payroll writes the correction."""
+        row=self._selected_payroll()
+        if not row: return
+        name=next((key for key,employee in self.payroll_employee_map.items() if employee["id"]==row["employee_id"]),None)
+        if not name: return messagebox.showwarning("Payroll","This employee is not active: make the employee active first, then edit the payroll")
+        self.payroll_employee.set(name); self.payroll_period.set(formatted_user_date(row["period_date"]))
+        plain=lambda value: f"{float(value or 0):.2f}".rstrip("0").rstrip(".") or "0"
+        for key,variable in self.payroll_vars.items(): variable.set(plain(row.get(key)))
+        self.payroll_transport_days.set(str(row.get("transport_days") or ""))
+        self.payroll_retro_from.set(safe_display_date(row.get("retro_from")) if row.get("retro_from") else "")
+        self.payroll_retro_to.set(safe_display_date(row.get("retro_to")) if row.get("retro_to") else "")
+        self.payroll_extra_allowances=json.loads(row.get("allowances") or "{}"); self.payroll_allowance_accounts=json.loads(row.get("allowance_accounts") or "{}")
+        self._family_manual="entered manually" in str(row.get("compliance_notes") or ""); self.payroll_family_override.set(plain(row.get("family_allowance")))
+        if self.calculate_payroll() is not None and getattr(self,"payroll_status",None) is not None:
+            self.payroll_status.set(f'{row["payroll_number"]} opened: correct it, then press Save Payroll',"info")
+
+    @staticmethod
+    def _payroll_changes(result):
+        lines=[f'{r["period"][5:7]}/{r["period"][:4]}: net {r["net_before"]:,.2f} -> {r["net"]:,.2f} {r["currency"]}'
+               +(f' (paid {r["paid"]:,.2f})' if r["paid"] and abs(r["paid"]-r["net"])>=.01 else "")
+               for r in result["months"] if abs(r["net"]-r["net_before"])>=.01 or r["tax"]!=r["tax_before"]]
+        return "\n".join(lines) or "The other months did not change"
+
+    def _correct_payroll(self,saved,payload):
+        if not saved["id"]: question="Later months of this employee are already saved in the accounts. Save this month too? The later months of the year are calculated again."
+        else: question=f'{saved["payroll_number"]} is already saved in the accounts. Save the correction? The later months of the year are calculated again.'
+        if not messagebox.askyesno("Payroll",question): return
+        try: result=self.client.correct_payroll(saved["id"],payload)
+        except (RuntimeError,ValueError,OSError) as exc: return messagebox.showerror("Payroll",str(exc))
+        self.load_payroll(); reports_changed(self); messagebox.showinfo("Payroll","Correction saved.\n"+self._payroll_changes(result))
+
+    def delete_selected_payroll(self):
+        row=self._selected_payroll()
+        if not row: return
+        month=f'{row["period_date"][5:7]}/{row["period_date"][:4]}'
+        if not messagebox.askyesno("Payroll",f'Delete payroll {row["payroll_number"]} - {row["full_name"]} - {month} and its journal entry? The later months of the year are calculated again.'): return
+        try: result=self.client.delete_payroll(row["id"])
+        except (RuntimeError,ValueError,OSError) as exc: return messagebox.showerror("Payroll",str(exc))
+        self.load_payroll(); reports_changed(self); messagebox.showinfo("Payroll","Payroll deleted.\n"+self._payroll_changes(result))
+
     def post_selected_payroll(self):
         selected=self.payroll_tree.selection()
         if not selected: return messagebox.showwarning("Payroll","Select a payroll record first")
-        if not messagebox.askyesno("Save Payroll","Save this payroll to the General Journal? Posted payroll cannot be edited."): return
+        if not messagebox.askyesno("Save Payroll","Save this payroll to the General Journal?"): return
         try: saved=self.client.post_payroll(int(selected[0]))
         except Exception as exc: return messagebox.showerror("Payroll",str(exc))
         self.load_payroll(); reports_changed(self); messagebox.showinfo("Payroll",f'Payroll {saved["payroll_number"]} posted successfully')

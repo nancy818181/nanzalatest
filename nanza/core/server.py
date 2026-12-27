@@ -5,6 +5,7 @@ from pathlib import Path as _Path
 if str(_Path(__file__).resolve().parents[2]) not in _sys.path: _sys.path.insert(0, str(_Path(__file__).resolve().parents[2]))
 import nanza_paths  # noqa: E402,F401  2.9.117: run directly (python nanza/core/server.py) the other folders are found too
 import argparse
+import re
 import os
 import secrets
 import socket
@@ -1569,6 +1570,11 @@ class ApiHandler(BaseHTTPRequestHandler):
             except KeyError: return self._json(404,{"error":"Payroll record not found"})
             except Exception as exc: return self._json(400,{"error":str(exc)})
             return self._json(200,{"payroll":result})
+        if path.startswith("/api/payroll/") and path.endswith("/correct"):  # 2.9.157: Edit of a saved month, with the later months
+            if user["role"]!="admin": return self._json(403,{"error":"Administrator permission required"})
+            try: return self._json(200,self.db.correct_payroll(int(path.split("/")[-2]) or None,body,user["id"]))  # 0 = a month entered late
+            except KeyError: return self._json(404,{"error":"Payroll record not found"})
+            except (ValueError,TypeError,ArithmeticError,sqlite3.Error) as exc: return self._json(400,{"error":str(exc)})
         if path == "/api/payroll/nssf-filed":
             try: return self._json(201,{"item":self.db.save_nssf_filed_wages(body,user["id"])})
             except Exception as exc: return self._json(400,{"error":str(exc)})
@@ -1905,6 +1911,9 @@ class ApiHandler(BaseHTTPRequestHandler):
             if path.startswith("/api/fixed-assets/"): result=fixed_assets.delete_asset(self.db,int(path.rsplit("/",1)[-1]),user["id"])
             elif path.startswith("/api/vat-return/adjustments/"): result=vat_return.delete_adjustment(self.db,int(path.rsplit("/",1)[-1]),user["id"])
             elif path.startswith("/api/payroll/leave/"): result=payroll_extras.delete_leave(self.db,int(path.rsplit("/",1)[-1]),user["id"])  # 2.9.82
+            elif re.fullmatch(r"/api/payroll/\d+",path):  # 2.9.157
+                if user["role"]!="admin": return self._json(403,{"error":"Administrator permission required"})
+                result=self.db.correct_payroll(int(path.rsplit("/",1)[-1]),None,user["id"])
             elif path.startswith("/api/inventory/documents/"): result=inventory.delete_document(self.db,int(path.rsplit("/",1)[-1]),user["id"])
             elif path.startswith("/api/production/recipes/"):
                 import production; from urllib.parse import unquote
