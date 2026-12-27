@@ -356,7 +356,8 @@ def handwriting_review_image(path, page=0):
             return ImageOps.exif_transpose(source).convert("RGB")
     if Path(path).suffix.lower()==".pdf":
         import pypdfium2
-        with pypdfium2.PdfDocument(str(path)) as document:
+        from pdf_lock import PDFIUM
+        with PDFIUM, pypdfium2.PdfDocument(str(path)) as document:
             if not 0<=page<len(document): raise ValueError("Choose an existing PDF page")
             rendered=document[page]
             try:
@@ -499,7 +500,8 @@ def review_handwriting(app, path, data, force=False):
     tk.Button(controls, text="Fit image", command=fit).pack(side="left", padx=3)
     if Path(path).suffix.lower()==".pdf":
         import pypdfium2
-        with pypdfium2.PdfDocument(str(path)) as document: page_count=len(document)
+        from pdf_lock import PDFIUM
+        with PDFIUM, pypdfium2.PdfDocument(str(path)) as document: page_count=len(document)
         page_var=tk.StringVar(value=str((data.get("pages") or [1])[0]))
         tk.Label(controls,text="Page",bg=LIGHT).pack(side="left")
         page_box=ttk.Combobox(controls,textvariable=page_var,values=[str(n) for n in range(1,page_count+1)],width=4,state="readonly")

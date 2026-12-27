@@ -282,11 +282,13 @@ def _pictures(path):
     from PIL import Image, ImageOps
     if Path(path).suffix.lower() == ".pdf":
         import pypdfium2 as pdfium
-        document = pdfium.PdfDocument(str(path))
-        try:
-            page = document[0]; width, height = page.get_size()
-            bitmap = page.render(scale=min(3.0, 2400 / max(width, height, 1))); image = bitmap.to_pil().convert("RGB"); bitmap.close(); page.close()
-        finally: document.close()
+        from pdf_lock import PDFIUM
+        with PDFIUM:
+            document = pdfium.PdfDocument(str(path))
+            try:
+                page = document[0]; width, height = page.get_size()
+                bitmap = page.render(scale=min(3.0, 2400 / max(width, height, 1))); image = bitmap.to_pil().convert("RGB").copy(); bitmap.close(); page.close()
+            finally: document.close()
     else:
         with Image.open(path) as original: image = ImageOps.exif_transpose(original).convert("RGB")
     image.thumbnail((2600, 2600))

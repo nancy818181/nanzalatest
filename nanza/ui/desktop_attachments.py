@@ -32,9 +32,14 @@ def page_images(file_name, content, scale=1.5):
         image = Image.open(io.BytesIO(content)); image.load(); return [image.convert("RGB")]
     if suffix == ".pdf" or content[:5] == b"%PDF-":
         import pypdfium2
-        document = pypdfium2.PdfDocument(content)
-        try: return [document[index].render(scale=scale).to_pil() for index in range(len(document))]
-        finally: document.close()
+        from pdf_lock import PDFIUM
+        with PDFIUM:
+            document = pypdfium2.PdfDocument(content); pictures = []
+            try:
+                for index in range(len(document)):
+                    page = document[index]; bitmap = page.render(scale=scale); pictures.append(bitmap.to_pil().copy()); bitmap.close(); page.close()
+                return pictures
+            finally: document.close()
     raise ValueError("This kind of file cannot be shown here - use 'Open in PDF reader' or Download.")
 
 

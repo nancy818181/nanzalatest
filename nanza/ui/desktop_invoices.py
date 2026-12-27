@@ -1,5 +1,6 @@
 """Invoices and sales invoice screens. (moved out of desktop.py in 2.9.41, unchanged)."""
 from __future__ import annotations
+import logging
 from pathlib import Path
 
 from desktop_common import (  # 2.9.102: the names this module uses (no more 'import *')
@@ -264,10 +265,17 @@ class InvoicesMixin(SalesInvoiceMixin):
             return messagebox.showerror("Invoices","The selected invoice could not be found")
         window=tk.Toplevel(self); window.title(f'Edit Invoice {row["invoice_number"]}')
         window.configure(bg=LIGHT); window.transient(self); window.grab_set(); window.resizable(True,True)
-        self.fit_dialog(window,1120,710,650,420)
+        papers=[]
+        if row.get("attachment_count") or from_purchase:  # 2.9.155: its document beside it, in this window
+            try: papers=self.client.attachments(row["id"])
+            except (RuntimeError,OSError,ValueError,KeyError) as exc: logging.getLogger("saber.attachments").warning("Documents not read: %s",exc)
+        self.fit_dialog(window,1640 if papers else 1120,710,650,420)
         footer=tk.Frame(window,bg=LIGHT); footer.pack(side="bottom",fill="x")
         scroll,content=self.scrollable_page(window,fit_width=True);scroll.pack(fill="both",expand=True)
         content.grid_columnconfigure(0,weight=1)
+        if papers:
+            from desktop_document_pane import documents_in_window
+            documents_in_window(self,window,scroll,row["invoice_number"],papers,lambda item:self.client.download_attachment(item["id"])["content"])
         variables={
             "invoice_number":tk.StringVar(value=row["invoice_number"]),
             "invoice_date":tk.StringVar(value=row["invoice_date"]),

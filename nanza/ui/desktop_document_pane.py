@@ -11,6 +11,7 @@ from pathlib import Path
 from tkinter import messagebox, ttk
 
 import desktop_layout
+from pdf_lock import PDFIUM
 from desktop_attachments import IMAGE_TYPES, LIGHT, NAVY, open_externally, save_copy
 
 log = logging.getLogger("saber.attachments")
@@ -33,7 +34,7 @@ class Pages:
         self.pdf = self.image = None
         if content[:5] == b"%PDF-" or Path(str(file_name)).suffix.lower() == ".pdf":
             import pypdfium2
-            self.pdf = pypdfium2.PdfDocument(content); self.count = len(self.pdf)
+            with PDFIUM: self.pdf = pypdfium2.PdfDocument(content); self.count = len(self.pdf)
         elif Path(str(file_name)).suffix.lower() in IMAGE_TYPES:
             from PIL import Image, ImageOps
             image = Image.open(io.BytesIO(content)); image.load(); self.image = ImageOps.exif_transpose(image).convert("RGB"); self.count = 1
@@ -41,16 +42,20 @@ class Pages:
 
     def picture(self, index, width):
         if self.pdf is None: return self.image.resize((width, max(1, round(self.image.height * width / self.image.width))))
-        page = self.pdf[index]
-        return page.render(scale=width / max(1, page.get_width())).to_pil()
+        with PDFIUM:  # the reader may be drawing the same file in its own thread
+            page = self.pdf[index]; bitmap = page.render(scale=width / max(1, page.get_width())); picture = bitmap.to_pil().copy(); bitmap.close(); page.close()
+        return picture
 
     def close(self):
-        if self.pdf is not None: self.pdf.close(); self.pdf = None
+        if self.pdf is not None:
+            with PDFIUM: self.pdf.close()
+            self.pdf = None
 
 
 class DocumentPane:
-    def __init__(self, app):
-        self.app = app; self.notebook = app.main_notebook; self.host = self.notebook.master
+    def __init__(self, app, beside=None):
+        """beside: the packed widget the pane stands next to; None = the screens of the main window."""
+        self.app = app; self.notebook = app.main_notebook if beside is None else beside; self.host = self.notebook.master
         self.owners = []  # [widget of the screen, title, documents, index]: the last one given comes first
         self.pages = None; self.shown = None; self.page = 0; self.zoom = 1.0; self.photo = None; self.wanted = True; self._later = None
         self.frame = tk.Frame(self.host, bg=LIGHT); self.frame.pack_propagate(False)
@@ -83,7 +88,7 @@ class DocumentPane:
         self.canvas.bind("<MouseWheel>", lambda e: (self.canvas.yview_scroll(-1 if e.delta > 0 else 1, "units"), "break")[1])
         self.canvas.bind("<Button-4>", lambda _e: self.canvas.yview_scroll(-1, "units")); self.canvas.bind("<Button-5>", lambda _e: self.canvas.yview_scroll(1, "units"))
         self.canvas.bind("<Destroy>", lambda _e: self.pages and self.pages.close())
-        app.bind_all("<<NotebookTabChanged>>", lambda _e: self.refresh_later(), add="+")
+        if beside is None: app.bind_all("<<NotebookTabChanged>>", lambda _e: self.refresh_later(), add="+")
 
     # ---- what each screen gives
     def give(self, owner, title, documents, wanted=None):
@@ -92,16 +97,17 @@ class DocumentPane:
         self.owners = [item for item in self.owners if item[0] is not owner]
         if documents: self.owners.insert(0, [owner, title, list(documents), 0])
         self.shown = None; self.refresh()
+        if documents: self.refresh_later()  # its screen may be opening just now
 
     def refresh_later(self):
-        try: self.frame.after_idle(self.refresh)
+        try: self.frame.after(60, self.refresh)
         except tk.TclError: pass
 
     def _front(self):
         for item in self.owners:
             try:
-                page = _page_of(item[0])
-                if page is not None and page.winfo_exists() and page.winfo_viewable(): return item
+                page = _page_of(item[0]) or item[0]
+                if page.winfo_exists() and page.winfo_viewable(): return item
             except tk.TclError: continue
         return None
 
@@ -192,6 +198,12 @@ def show_beside(app, owner, title, items, download, wanted=None):
     """The documents saved with an entry. `download(item)` returns the bytes of one."""
     pane = pane_of(app)
     if pane is not None: pane.give(owner, title, [(item["file_name"], lambda record=item: download(record)) for item in items], wanted)
+
+
+def documents_in_window(app, window, beside, title, items, download):
+    """The same pane inside an edit window (a window in front of the screen would cover the other one)."""
+    window._document_pane = DocumentPane(app, beside); window.update_idletasks()
+    window._document_pane.give(beside, title, [(item["file_name"], lambda record=item: download(record)) for item in items])
 
 
 def show_file_beside(app, owner, title, path):

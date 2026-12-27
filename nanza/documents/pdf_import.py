@@ -138,6 +138,7 @@ def _ocr_pdf_pages(path, page_numbers=None, progress=None, cancel=None):
     2.9.85: progress(done, total) after each page; cancel (an Event) stops before the next page (the rest stay empty)."""
     import pypdfium2 as pdfium
     import pytesseract
+    from pdf_lock import PDFIUM
 
     import nanza_paths  # 2.9.117
     bundle_root = nanza_paths.ROOT
@@ -193,7 +194,7 @@ def _ocr_pdf_pages(path, page_numbers=None, progress=None, cancel=None):
     from concurrent.futures import ThreadPoolExecutor
     workers = max(1, min(4, (os.cpu_count() or 2) - 1))
     os.environ.setdefault("OMP_THREAD_LIMIT", "1")  # one core per engine: OpenMP spinning on all cores made OCR many times slower
-    document = pdfium.PdfDocument(str(path))
+    with PDFIUM: document = pdfium.PdfDocument(str(path))
     selected = list(range(len(document)) if page_numbers is None else page_numbers)
     texts = [""] * len(selected); pending = {}; done = 0
     try:
@@ -203,18 +204,19 @@ def _ocr_pdf_pages(path, page_numbers=None, progress=None, cancel=None):
                 while len(pending) >= workers * 2:  # keep only a few page images in memory
                     first = min(pending); texts[first] = pending.pop(first).result(); done += 1
                     if progress: progress(done, len(selected))
-                page = document[int(page_number)]
-                try:
-                    bitmap = page.render(scale=3.0); image = bitmap.to_pil(); bitmap.close()  # 2.9.97: 3x reads small table digits better
-                finally:
-                    page.close()
+                with PDFIUM:  # never while the screen draws a page (2.9.155)
+                    page = document[int(page_number)]
+                    try:
+                        bitmap = page.render(scale=3.0); image = bitmap.to_pil().copy(); bitmap.close()  # 2.9.97: 3x reads small table digits better
+                    finally:
+                        page.close()
                 pending[index] = pool.submit(lambda img: (read_image(img), img.close())[0], image)
             if progress and not done: progress(0, len(selected))
             for index in sorted(pending):
                 texts[index] = pending[index].result(); done += 1
                 if progress: progress(done, len(selected))
     finally:
-        document.close()
+        with PDFIUM: document.close()
     return texts
 
 
@@ -1233,6 +1235,8 @@ def _parse_invoice_text(path, text):
             inferred.append("EDL bill: VAT 11% of the base, 100,000 stamp, total rounded up to the thousand - check against the bill")
     result["inferred"] = inferred
     result["review_warnings"] = []
+    if invoice_amounts.adds_up(result) and result["vat"] and result["vat"] < result["subtotal"] * 0.1095 and result.get("taxable_subtotal") is None:
+        result["review_warnings"].append(f"The VAT is 11% of about {result['vat'] / 0.11:,.2f} only: enter the lines without VAT in Exempt")
     if inferred: result["review_warnings"].append("Some amounts were calculated/inferred, not read directly: check against the original")
     for key,label in (("invoice_number","invoice number"),("invoice_date","invoice date"),("currency","currency"),("total","total")):
         if result.get(key) in (None,""): result["review_warnings"].append(f"Could not reliably read {label}")

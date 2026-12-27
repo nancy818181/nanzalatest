@@ -87,6 +87,26 @@ class DocumentPaneTest(unittest.TestCase):
         self.assertEqual({i["kind"] for i in app.client.entry_documents(entry)}, {"invoice"})
         with self.assertRaises(RuntimeError): app.client.upload_voucher_attachment(entry, "x.pdf", "application/pdf", b"%PDF-1")
         app.new_purchase(); self.assertFalse(self.shown(app))
+        # later: from the General Journal the entry opens with its document, from Uploaded Data its window shows it too
+        self.page(app, "journal_tab"); app.load_journal(); line = app.journal_tree.get_children()[0]; app.journal_tree.selection_set(line); app.edit_journal_selection()
+        self.assertTrue(self.shown(app)); self.assertEqual(app.purchase_form["vars"]["number"].get(), "PANE-1")
+        self.page(app, "invoices_tab"); app.load_invoices(); app.update(); app.invoice_tree.selection_set(str(number)); app.edit_selected_invoice(); self.settle(app)
+        window = next(w for w in app.winfo_children() if hasattr(w, "_document_pane")); self.assertTrue(window._document_pane.frame.winfo_ismapped()); window.destroy()
+
+    def test_drawn_while_the_reader_draws(self):
+        """PDFium in two threads closed the program: drawing for the screen and for the reader wait for each other."""
+        import threading
+        from desktop_document_pane import Pages
+        from pdf_import import _ocr_pdf_pages
+        with mock.patch("pdf_import._tesseract_text", return_value="Invoice 1"), mock.patch("pytesseract.get_languages", return_value=["eng"]):
+            big = Path(self.folder.name) / "big.pdf"; big.write_bytes(pdf(12)); failed = []
+            def read():
+                try: [_ocr_pdf_pages(big) for _ in range(3)]
+                except Exception as exc: failed.append(exc)
+            reader = threading.Thread(target=read); reader.start()
+            while reader.is_alive():
+                pages = Pages("big.pdf", big.read_bytes()); [pages.picture(i, 500) for i in range(pages.count)]; pages.close()
+            reader.join(); self.assertEqual(failed, [])
 
 
 if __name__ == "__main__": unittest.main()

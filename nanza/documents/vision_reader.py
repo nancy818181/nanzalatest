@@ -285,6 +285,8 @@ def _prepare_image(path, target):
     with ExitStack() as stack:
         if Path(path).suffix.lower() == ".pdf":
             import pypdfium2 as pdfium
+            from pdf_lock import PDFIUM
+            stack.enter_context(PDFIUM)
             document = stack.enter_context(pdfium.PdfDocument(path))
             if len(document) != 1: raise VisionReaderError("Read one handwritten invoice page at a time")
             page = document[0]; stack.callback(page.close)
