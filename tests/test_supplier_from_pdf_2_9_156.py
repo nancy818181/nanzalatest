@@ -74,7 +74,8 @@ class SupplierTest(unittest.TestCase):
                 "vat": 110.0, "total": 1110.0, "items": [{"description": "Pallet", "quantity": 200, "unit_price": 5.0, "total": 1000.0, "unit": "pc"}], **changes}
         app.new_purchase(); app._apply_purchase_pdf(str(self.path), data)
 
-    def suppliers(self, app, word="LINE"): return {p["name"]: p.get("mof_number") for p in app.client.parties() if p["kind"] == "supplier" and word in p["name"].upper() and "NORTH" in p["name"].upper()}
+    def suppliers(self, app, word="LINE"):
+        return {p["name"]: p.get("mof_number") for p in app.client.parties() if p["kind"] == "supplier" and word in p["name"].upper() and "NORTH" in p["name"].upper()}
 
     def test_supplier_is_created_once_with_its_number(self):
         app = self.open(); form = app.purchase_form

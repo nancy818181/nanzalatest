@@ -31,7 +31,8 @@ class ExpenseSubject(unittest.TestCase):
     def test_what_every_invoice_prints_is_not_an_expense(self):
         terms = "Prices exclude freight, insurance and clearance.\nShipping:\nBank charges on the customer.\nFollow us on Facebook"
         self.assertEqual(self.category(invoice("Bolt Trading", "Steel bolts M8", foot=terms)), ("", ""))
-        self.assertEqual(self.category("شركة النور\nهاتف: 01/234567\nالبيان   الكمية   السعر   المبلغ\nأكياس نايلون   1   100.00   100.00\nالمجموع 100.00 USD"), ("", ""))
+        self.assertEqual(self.category("شركة النور\nهاتف: 01/234567\nالبيان   الكمية   السعر   المبلغ\n"
+                                       "أكياس نايلون   1   100.00   100.00\nالمجموع 100.00 USD"), ("", ""))
 
     def test_a_lone_word_away_from_the_items_leaves_the_choice(self):
         found = pdf_import.expense_classification(invoice("Bolt Trading", "Steel bolts M8", foot="LAND FREIGHT"))
@@ -41,7 +42,8 @@ class ExpenseSubject(unittest.TestCase):
         self.assertEqual(self.category(invoice("Line SAL", "Telephone bill November"))[0], "Telecom")
 
     def test_hotel_tax_line_is_not_the_vat(self):
-        found = pdf_import._parse_invoice_text(Path("x.pdf"), "Sea Hotel\nDescription   Qty   Price   Total\nRoom charge   1   100.00   100.00\nHotel tax   1   100.00   100.00\nSubtotal 200.00 USD\nTotal 200.00 USD")
+        found = pdf_import._parse_invoice_text(Path("x.pdf"), "Sea Hotel\nDescription   Qty   Price   Total\n"
+                                                "Room charge   1   100.00   100.00\nHotel tax   1   100.00   100.00\nSubtotal 200.00 USD\nTotal 200.00 USD")
         self.assertEqual((found["vat"], found["total"], found["expense_category"]), (None, 200.0, "Travel"))
 
 
