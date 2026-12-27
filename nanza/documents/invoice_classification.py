@@ -48,7 +48,8 @@ EXPENSE_CATEGORIES = (
     ("Bank charges", "6739", "673900000", "Bank Commissions", (r"bank\s+charges?", r"commission\s+bancaire", r"swift\s+(?:fee|charge)", r"عمولة\s+مصرفية")),
     # 2.9.150: the other everyday expenses of a Lebanese company
     ("Vehicle fuel", "6261.2", "626120001", "Vehicle Fuel",
-     (r"\bgasoline\b", r"\bdiesel\b(?!\s+generator)", r"\bpetrol\b", r"\bunleaded\b", r"\b9[58]\s*(?:oct|ron)", r"\bfuel\b", r"\bcarburants?\b", r"\bgas\s+station\b", r"بنزين", r"محروقات")),
+     (r"\bgasoline\b", r"\bdiesel\b(?!\s+generator)",
+      r"\bpetrol\b", r"\bunleaded\b", r"\b9[58]\s*(?:oct|ron)", r"\bfuel\b", r"\bcarburants?\b", r"\bgas\s+station\b", r"بنزين", r"محروقات")),
     ("Staff transport", "6261.2", "626120000", "Personnel Transportation", (r"\btaxi\b", r"\bparking\b", r"\bvalet\b", r"\buber\b", r"تاكسي", r"موقف\s+سيارات")),
     ("Entertainment", "6264.1", "626410000", "Entertainment Expenses",
      (r"\brestaurants?\b", r"\bcatering\b", r"\bcaf[eé]\b", r"\b(?:lunch|dinner|breakfast)\b", r"\bbeverages?\b", r"\bsweets\b", r"\bp[âa]tisserie\b", r"مطعم", r"ضيافة", r"حلويات")),
