@@ -207,7 +207,7 @@ def _ocr_pdf_pages(path, page_numbers=None, progress=None, cancel=None):
                 with PDFIUM:  # never while the screen draws a page (2.9.155)
                     page = document[int(page_number)]
                     try:
-                        bitmap = page.render(scale=3.0); image = bitmap.to_pil().copy(); bitmap.close()  # 2.9.97: 3x reads small table digits better
+                        bitmap = page.render(scale=3.0); image = bitmap.to_pil(); bitmap.close()  # 2.9.97: 3x reads small table digits better
                     finally:
                         page.close()
                 pending[index] = pool.submit(lambda img: (read_image(img), img.close())[0], image)
