@@ -327,6 +327,7 @@ class PurchasesMixin:
         f["status_label"] = tk.Label(heading, text="DRAFT", bg=LIGHT, fg=NAVY, font=("Segoe UI",9,"bold"))
         f["status_label"].pack(side="right",padx=(8,0))
         self.action_button(heading, "Upload PDF", self.choose_purchase_pdf).pack(side="left", padx=3)
+        self.action_button(heading, "View PDF", lambda: self.purchase_attachments()).pack(side="left", padx=3)  # 2.9.156: before and after Save
         f["edit_accounts_button"] = self.action_button(heading, "Accounts", self.edit_purchase_accounts)
         f["edit_accounts_button"].pack(side="left",padx=3)
         for button in heading.winfo_children():
@@ -1475,8 +1476,12 @@ class PurchasesMixin:
         tk.Button(buttons, text="Keep the purchase", command=window.destroy, bg=NAVY, fg="white", border=0, padx=18, pady=7).pack(side="left", padx=4)
 
     def purchase_attachments(self):
+        f = self.purchase_form
+        if f.get("pdf") and Path(f["pdf"]).is_file():  # chosen, not saved yet
+            from desktop_document_pane import show_file_beside
+            return show_file_beside(self, f.get("find_box"), "To save", f["pdf"])
         row = self.selected_purchase()
-        if not row: return messagebox.showwarning("Purchases", "Select a purchase first")
+        if not row: return messagebox.showwarning("Purchases", "Open a saved purchase with Find purchase, or use Upload PDF")
         self.invoice_rows = {**getattr(self, "invoice_rows", {}), str(row["id"]): row}
         self.invoice_tree.selection_set(()) if hasattr(self, "invoice_tree") else None
         self.show_attachments_for(row["id"], row["invoice_number"])
@@ -1484,7 +1489,7 @@ class PurchasesMixin:
     def show_attachments_for(self, invoice_id, number):
         try: items = self.client.attachments(invoice_id)
         except Exception as exc: return messagebox.showerror("Attachments", str(exc))
-        if not items: return messagebox.showinfo("Attachments", f"No documents attached to {number}", parent=self)
+        if not items: return messagebox.showinfo("Attachments", f"No documents attached to {number}.\nTo add one: open it with Find purchase, then Upload PDF.", parent=self)
         from desktop_document_pane import show_beside  # 2.9.155: beside the entry
         show_beside(self, self.purchase_form.get("find_box"), number, items, lambda record: self.client.download_attachment(record["id"])["content"], wanted=True)
 

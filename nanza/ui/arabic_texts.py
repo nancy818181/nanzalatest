@@ -3213,6 +3213,8 @@ AR = {
         'تحديث',
     'Upload Counts (Excel)':
         'تحميل الجرد (Excel)',
+    'View PDF':
+        'عرض PDF',
     'Upload PDF':
         'تحميل PDF',
     'Uploaded':

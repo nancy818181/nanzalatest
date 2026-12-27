@@ -5,6 +5,7 @@
 - An existing supplier without a number receives the one read. A number already kept is never changed: a difference is shown to be checked.
 - Item rows "code, description, quantity unit, price, discount, total" are read, also when their total includes VAT. They are used only when they make the amount before VAT of the invoice.
 - The document pane: closing it leaves a strip at the edge that brings it back; a new upload is always shown. The document is not drawn twice during the review.
+- Purchases: View PDF beside Upload PDF shows the document of the open purchase, before Save and after it.
 - Expenses keep no supplier record, so nothing is created there.
 
 ## Expenses: which expense the document is

@@ -97,11 +97,17 @@ class SupplierTest(unittest.TestCase):
         app.purchase_form["vars"]["supplier"].set(label); app.save_purchase(); self.assertFalse(self.suppliers(app, "STAR")["NORTHERN STAR"])
 
     def test_closed_document_comes_back(self):
-        app = self.open(); self.upload(app); settle = lambda: [(app.update(), time.sleep(0.02)) for _ in range(12)]; settle()
+        app = self.open(); self.upload(app, party_name="VIEWPOINT SARL", party_tax_number="3333333-601")
+        settle = lambda: [(app.update(), time.sleep(0.02)) for _ in range(12)]; settle()
         pane = app._document_pane; self.assertTrue(pane.frame.winfo_ismapped()); pane.close(); settle()
         self.assertFalse(pane.frame.winfo_ismapped()); self.assertTrue(pane.strip.winfo_ismapped())
         pane.strip.invoke(); settle(); self.assertTrue(pane.frame.winfo_ismapped()); self.assertFalse(pane.strip.winfo_ismapped())
-        pane.close(); self.upload(app); settle(); self.assertTrue(pane.frame.winfo_ismapped())  # a new upload is always shown
+        pane.close(); self.upload(app, party_name="VIEWPOINT SARL", party_tax_number="3333333-601"); settle(); self.assertTrue(pane.frame.winfo_ismapped())  # a new upload is always shown
+        # View PDF: before Save, and when the saved purchase is found again later
+        pane.close(); app.purchase_attachments(); settle(); self.assertTrue(pane.frame.winfo_ismapped()); pane.close()
+        app.purchase_form["vars"]["number"].set("VIEW-1"); app.save_purchase(); settle(); self.assertFalse(pane.frame.winfo_ismapped() or pane.strip.winfo_ismapped())
+        form = app.purchase_form; form["find"].set(next(label for label in form["find_map"] if "VIEW-1" in label)); app.purchase_found(); settle()
+        self.assertTrue(pane.strip.winfo_ismapped()); app.purchase_attachments(); settle(); self.assertTrue(pane.frame.winfo_ismapped())
         app.new_purchase(); settle(); self.assertFalse(pane.frame.winfo_ismapped() or pane.strip.winfo_ismapped())
 
 

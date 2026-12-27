@@ -451,6 +451,9 @@ class ExpensesMixin:
 
     def expense_attachments_window(self):
         f = self.expense_form; selected = f["tree"].selection()
+        if f.get("pdf") and not f["id"] and Path(f["pdf"]).is_file():  # 2.9.156: chosen, not saved yet
+            from desktop_document_pane import show_file_beside
+            return show_file_beside(self, f.get("find_box"), "To save", f["pdf"])
         target = f["id"] or (f["rows"][selected[0]]["id"] if selected else None)
         if not target: return messagebox.showwarning("Expenses", "Select an expense first")
         try: items = self.client.expense_attachments(target)
