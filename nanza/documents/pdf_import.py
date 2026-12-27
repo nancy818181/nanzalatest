@@ -104,10 +104,12 @@ def pdf_text(path, layout=False):
 def _page_text(page, layout=False):
     """2.9.85: layout=True keeps the columns of a table on one line in reading order (plain extraction glues the cells
     of many invoices together: '1193 CHANNA DRIED2.781,529.00 5500.00 %')."""
+    # pypdf 7 no longer starts a new line between an Arabic label and the figure printed on its line: "date10/06/2026"
+    apart = lambda text: re.sub(r"(?<=[\u0620-\u064a\ufb50-\ufdff\ufe70-\ufefc])(?=[0-9])", " ", text or "")
     try:
-        return (page.extract_text(extraction_mode="layout") if layout else page.extract_text()) or ""
+        return page.extract_text(extraction_mode="layout") or "" if layout else apart(page.extract_text())
     except Exception:
-        return (page.extract_text() or "") if layout else ""
+        return apart(page.extract_text()) if layout else ""
 
 
 def _text_score(path, text):
