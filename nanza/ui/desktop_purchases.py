@@ -1248,8 +1248,8 @@ class PurchasesMixin:
             messagebox.showinfo("Purchases", f"Uploaded invoice {invoice['invoice_number']} saved automatically: journal entry INV-{invoice_id} posted"
                                 + (", items received in stock" if len(lines) > 1 or lines[0].get("item_code") else "") + (" and PDF attached." if f["pdf"] else "."))
         else:
-            known = {p["name"] for p in f.get("supplier_map", {}).values()}; name = invoice["party_name"]; number = invoice.get("party_mof")
-            made = "" if name in known else f"\nNew supplier created: {name}" + (f" - MOF {number}" if number else "")  # 2.9.156
+            known = {p["name"] for p in f.get("supplier_map", {}).values()}; name = invoice.get("party_name"); number = invoice.get("party_mof")
+            made = "" if not name or name in known else f"\nNew supplier created: {name}" + (f" - MOF {number}" if number else "")  # 2.9.156
             messagebox.showinfo("Purchases", "Purchase invoice saved" + (" with its PDF" if f["pdf"] else "") + made)
         self.new_purchase(); self.load_purchases(); PurchasesMixin._refresh_loaded_invoice_reports(self)
 
