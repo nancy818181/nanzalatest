@@ -78,7 +78,7 @@ def fit_report_columns(tree, sections, shown):
         right = {index for index in figures if index and counts[index] > 0}  # one word above a column of figures does not move them
         for index in range(20):
             if index not in texts: tree.column(f"c{index}", anchor="w"); continue
-            width = max(46, bold.measure(texts[index]) + 20)
+            width = max(46, bold.measure(texts[index]) + 16)
             if index not in right: width = min(420, width)
             tree.column(f"c{index}", width=width, anchor="e" if index in right else "w")
         titles = max((bold.measure(str(section["heading"])) for section in sections), default=0) + 24
@@ -91,15 +91,35 @@ def fit_report_columns(tree, sections, shown):
     except (tk.TclError, KeyError, TypeError, ValueError): logging.getLogger("saber").debug("Report columns left as they were", exc_info=True)
 
 
+def _percent(text):
+    try: return float(str(text).rstrip("%"))
+    except ValueError: return 0.0
+
+
+def shown_rows(section):
+    """2.9.152: the lines as the screen shows them: a zero amount is a dash, LBP without decimals where asked, and the share
+    with a small bar beside it (the longest bar is the largest line), to compare the lines at a glance."""
+    from report_export import lbp_columns, format_lbp_amount
+    lbp = lbp_columns(section); totals = set(section.get("total_rows") or []); share = section.get("share_column"); rows = []
+    top = max([_percent(row[share]) for i, row in enumerate(section["rows"]) if i not in totals], default=0) if share is not None else 0
+    for i, row in enumerate(section["rows"]):
+        values = [format_lbp_amount(v, fallback=_fmt) if n in lbp else _fmt(v) for n, v in enumerate(row, 1)]
+        if section.get("whole_lbp"): values = [v[:-3] if n in lbp and v.endswith(".00") else v for n, v in enumerate(values, 1)]
+        values = ["-" if n and v in ("0.00", "0") and not isinstance(row[n], str) else v for n, v in enumerate(values)]
+        if top > 0 and i not in totals and values[share]: values[share] += "  " + "\u2588" * max(1, round(max(0, _percent(values[share])) / top * 8))
+        rows.append(values)
+    return rows
+
+
 def show_book(tree, sections, index=None):
     """2.9.151: a report made of several tables shows them one at a time, each with its own columns and a fixed title row, behind
     a line of buttons (a list when they are many). Exports keep every table."""
-    from report_export import lbp_columns, format_lbp_amount
     book = tree._book; strip = book["strip"]; names = [s.get("short") or str(s["heading"]).split(" (")[0].split(", ")[0].split(": ")[0] for s in sections]
     before = book.get("names", [None])[book["open"]] if book.get("names") else None
     if index is None: index = names.index(before) if before in names else 0
     book.update(sections=sections, names=names, open=index if index < len(sections) else 0)
     for child in strip.winfo_children(): child.destroy()
+    strip.configure(height=1)  # without buttons it kept the height of the report before
     def choose(chosen): tree.search_var.set(""); show_book(tree, book["sections"], chosen)
     if len(sections) > 7:
         tk.Label(strip, text="Table", bg=LIGHT, fg=NAVY, font=("Segoe UI", 9, "bold")).pack(side="left")
@@ -117,19 +137,31 @@ def show_book(tree, sections, index=None):
     if not sections: return
     section = sections[book["open"]]; headers = [str(h) for h in section["headers"]]; count = min(20, len(headers))
     import arabic_ui
-    arabic = arabic_ui.active(); fit_report_columns(tree, [{**in_screen_language(section), "heading": ""}], _fmt)
+    arabic = arabic_ui.active(); lines = shown_rows(section)
+    # the widths: amounts as they are shown (a dash stays a figure for the alignment)
+    measured = [[row[n] if text == "-" else text for n, text in enumerate(line)] for line, row in zip(lines, section["rows"])]
+    fit_report_columns(tree, [{**in_screen_language({**section, "rows": measured}), "heading": ""}], _fmt)
     tree.configure(show="headings", displaycolumns=[f"c{i}" for i in range(count)])
     for i in range(count): tree.heading(f"c{i}", text=headers[i], anchor=str(tree.column(f"c{i}", "anchor")))
-    wide = sum(int(tree.column(f"c{i}", "width")) for i in range(count)); room = tree.winfo_width() - 4
-    if room > wide and count:  # the names take the space left, the figures stay close together
-        text = 1 if count > 1 and 1 not in getattr(tree, "_saber_figures", ()) else 0
-        tree.column(f"c{text}", width=int(tree.column(f"c{text}", "width")) + (min(room - wide, 260) if count > 2 else room - wide))
-    totals = set(section.get("total_rows") or []); lbp = lbp_columns(section); rows = section["rows"]
+    text = 1 if count > 1 and 1 not in getattr(tree, "_saber_figures", ()) else 0; room = tree.winfo_width() - 4
+    own = {f"c{i}": int(tree.column(f"c{i}", "width")) for i in range(count)}; wide = sum(own.values()); measured = False
+    def spread(_shown=None, _head=None, body=None):  # the names take the space left, the figures stay close together; again whenever the window changes
+        nonlocal wide, measured
+        if body is not None and not measured and count > 1:  # nothing is cut: every cell with the font the table really has
+            measured = True
+            for i in range(count):
+                longest = sorted({str(arabic_ui.translate(line[i]) if arabic else line[i]) for line in lines if i < len(line)}, key=len)[-3:]
+                own[f"c{i}"] = max(own[f"c{i}"], min(420, max([body.measure(value) for value in longest] or [0]) + 12))
+            wide = sum(own.values())
+        spare = max(0, tree.winfo_width() - 4 - wide)
+        return {**own, f"c{text}": own[f"c{text}"] + (min(spare, 260) if count > 2 else spare)}
+    tree._saber_own_fit = spread
+    for column, width in spread().items(): tree.column(column, width=width)
+    totals = set(section.get("total_rows") or []); rows = lines
     if count == 1:  # a text (auditor's report, a note): whole, on as many lines as it needs
         import textwrap
         letters = max(60, int(room / 6.4)); rows = [[line] for row in rows for line in (textwrap.wrap(str(row[0]), letters) or [""])]
-    for i, row in enumerate(rows):
-        values = [format_lbp_amount(v, fallback=_fmt) if n in lbp else _fmt(v) for n, v in enumerate(row, 1)]
+    for i, values in enumerate(rows):
         tags = (("total",) if i in totals else ()) + reading_tag(values)
         tree.insert("", "end", values=[arabic_ui.translate(v) if arabic else v for v in values], tags=tags)
     if arabic: tree.after(350, lambda: tree.xview_moveto(1.0) if tree.winfo_exists() else None)  # the first column is on the right

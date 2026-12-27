@@ -430,7 +430,7 @@ def top_parties(db, options, prior_db=None, home_db=None):
     if start > end: raise ValueError("Date From cannot be after Date To")
     try: limit = max(1, min(500, int(options.get("top") or 10)))
     except ValueError: raise ValueError("Top must be a number")
-    show = str(options.get("show") or "both"); usd, lbp = _Converter(db, "USD"), _Converter(db, "LBP"); sections = []; result = {}
+    notes = []; show = str(options.get("show") or "both"); usd, lbp = _Converter(db, "USD"), _Converter(db, "LBP"); sections = []; result = {}
     def d(value): return Decimal(str(value or 0))
     for side, kind, who, heading in (("clients", "sale", "Client", "Top clients - sales"), ("suppliers", "purchase", "Supplier", "Top suppliers - purchases")):
         if show not in ("both", side): continue
@@ -446,20 +446,27 @@ def top_parties(db, options, prior_db=None, home_db=None):
         ranked.sort(key=lambda r: (-(r[3][0] + r[3][1]), r[0].casefold())); grand = sum((r[3][0] + r[3][1] for r in ranked), ZERO)
         def line(rank, name, tax, count, v):
             total = v[0] + v[1]
-            return [rank, name, tax, count, v[0], v[1], total, v[2], v[3], v[2] + v[3], f"{total / grand * 100:.1f}%" if grand else ""]
+            return [rank, name, f"{total / grand * 100:.1f}%" if grand else "", v[0], v[1], total, v[2], v[3], v[2] + v[3], count, tax]
         rows = [line(i, *item) for i, item in enumerate(ranked[:limit], 1)]
         def add(label, group): return line("", label, "", sum(g[2] for g in group), [sum((g[3][i] for g in group), ZERO) for i in range(4)])
         if ranked[limit:]: rows.append(add(f"Others ({len(ranked) - limit})", ranked[limit:]))
         rows.append(add("TOTAL", ranked))
         sections.append({"short": "Clients" if side == "clients" else "Suppliers", "heading": f"{heading}, {display_date(start)} to {display_date(end)}",
-                         "headers": ["Rank", who, "VAT No.", "Documents", "HT USD", "VAT USD", "Total USD", "HT LBP", "VAT LBP", "Total LBP", "Share"],
+                         "headers": ["Rank", who, "Share", "HT USD", "VAT USD", "Total USD", "HT LBP", "VAT LBP", "Total LBP", "Documents", "VAT No."],
+                         "share_column": 2, "whole_lbp": True,
                          "rows": rows, "total_rows": [len(rows) - 1], "chart": {"title": heading, "series": ["Total USD"], "categories": [str(r[0])[:18] for r in ranked[:min(limit, 10)]],
                                                                                  "values": [[float(r[3][0] + r[3][1]) for r in ranked[:min(limit, 10)]]]}})
+        people = "Clients" if side == "clients" else "Suppliers"
+        if grand > 0:  # the report in one sentence, above the table
+            part = lambda count: f"{sum((r[3][0] + r[3][1] for r in ranked[:count]), ZERO) / grand * 100:.1f}%"
+            notes.append(f"{people}: {len(ranked)}   |   Total with VAT: {grand:,.2f} USD   |   Largest: {ranked[0][0]} ({part(1)})" + (f"   |   First 3 together: {part(3)}" if len(ranked) > 3 else ""))
+        else: notes.append(f"{people}: nothing in this period")
         result[side] = {"rows": [[r[0], float(r[3][0] + r[3][1])] for r in ranked], "total": float(grand)}
     meta = [f"Company: {_company(db)}   Period: {display_date(start)} to {display_date(end)}",
+            *notes,
             "HT + VAT = Total. Every posted invoice and every sale or purchase entered as a journal voucher, in USD and in LBP; credit notes deducted. "
             "Expenses entered without a supplier are not included."]
-    return {"title": "Top Clients and Suppliers", "meta": meta, "sections": sections, "sides": result}
+    return {"title": "Top Clients and Suppliers", "meta": meta, "screen_notes": [*notes, meta[-1]], "sections": sections, "sides": result}
 
 
 # ---------------------------------------------------------------- one page for the management

@@ -7,3 +7,4 @@
 - Beside the charts: the difference between the profit card (entries of one currency, whatever their date) and the chart (every entry of the year), by cause, with the number of entries.
 - Not changed: the ageing reports (the dashboard chart shows vouchers as one bar, "No invoice") and Sales Analysis by item still read invoices only, because a voucher has no due date or items.
 - Layout: the figures of the dashboard always stay inside the window and refit when it is resized; the buttons of a padded bar are centred again (the padding was added twice).
+- Clearer reports on screen (no report removed, no figure changed): Top Clients & Suppliers opens with one line for the clients and one for the suppliers (how many, total, the largest, the first three); the share is beside the name with a small bar; LBP without decimals; documents and VAT number are the last columns. In every table report a zero amount is a dash.

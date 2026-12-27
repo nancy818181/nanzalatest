@@ -47,7 +47,7 @@ class VoucherSalesTest(unittest.TestCase):
     def test_top_clients_in_both_reports_agree(self):
         self.sale(self.client, 1000); self.sale(self.other, 500); self.jv(f"12-04-{Y}", [("531", "D", 50), ("713", "C", 50)])
         rows = cfo_reports.build(self.db, "top_parties", {**PERIOD, "show": "clients"})["sections"][0]["rows"]
-        self.assertEqual([(r[1], r[4], r[5], r[6]) for r in rows], [("Hotel A", Decimal("1000.00"), Decimal("110.00"), Decimal("1110.00")),
+        self.assertEqual([(r[1], r[3], r[4], r[5]) for r in rows], [("Hotel A", Decimal("1000.00"), Decimal("110.00"), Decimal("1110.00")),
             ("Hotel B", Decimal("500.00"), Decimal("55.00"), Decimal("555.00")), ("Journal vouchers without a client", Decimal("50.00"), Decimal("0.00"), Decimal("50.00")),
             ("TOTAL", Decimal("1550.00"), Decimal("165.00"), Decimal("1715.00"))])
         old = business_reports.build(self.db, "top_clients", {**PERIOD, "basis": "USD"})["sections"][0]["rows"][-1]; self.assertEqual(float(old[5]), 1715.0)

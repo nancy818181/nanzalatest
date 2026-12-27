@@ -195,7 +195,10 @@ class CfoReportsMixin:
             result = state["result"] = answer["result"]
             if state["viewer"] is None: self._show_summary(result)
             else: self.show_sections(state["viewer"], result["sections"])
-            state["info"].config(text="   |   ".join(shown_text(line) for line in result["meta"][:3]), fg=MUTED)
+            notes = result.get("screen_notes")
+            if notes: text = "\n".join("   |   ".join(shown_text(part) for part in line.split("   |   ")) for line in notes)
+            else: text = "   |   ".join(shown_text(line) for line in result["meta"][:3])
+            state["info"].config(text=text, fg="#33475B" if notes else MUTED)
         if wait: fetch(); apply(); return state["result"]
         state["info"].config(text="Calculating...", fg=MUTED)
         thread = threading.Thread(target=fetch, name=f"cfo-{key}", daemon=True); thread.start()

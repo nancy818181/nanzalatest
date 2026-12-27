@@ -81,12 +81,12 @@ class CfoReportsTest(Books):
         result = self.report("top_parties", date_from=f"01-01-{Y}", date_to=f"31-12-{Y}", top=1); clients, suppliers = result["sections"]
         for section in (clients, suppliers):
             for row in section["rows"]:
-                self.assertEqual(row[4] + row[5], row[6]); self.assertEqual(row[7] + row[8], row[9])
-        self.assertEqual([r[1] for r in clients["rows"]][-2:], ["Others (1)", "TOTAL"]); self.assertEqual(self.row(clients, "TOTAL")[4], sum(r[4] for r in clients["rows"][:-1]))
+                self.assertEqual(row[3] + row[4], row[5]); self.assertEqual(row[6] + row[7], row[8])
+        self.assertEqual([r[1] for r in clients["rows"]][-2:], ["Others (1)", "TOTAL"]); self.assertEqual(self.row(clients, "TOTAL")[3], sum(r[3] for r in clients["rows"][:-1]))
         import business_reports
         same = business_reports.build(self.db, "top_clients", {"date_from": f"01-01-{Y}", "date_to": f"31-12-{Y}", "basis": "USD"})["sections"][0]["rows"][-1]
-        self.assertEqual(list(self.row(clients, "TOTAL")[4:7]), list(same[3:6]))
-        self.assertEqual(self.row(suppliers, "Supplier")[4:7], [Decimal("50.00"), Decimal("5.50"), Decimal("55.50")])
+        self.assertEqual(list(self.row(clients, "TOTAL")[3:6]), list(same[3:6]))
+        self.assertEqual(self.row(suppliers, "Supplier")[3:6], [Decimal("50.00"), Decimal("5.50"), Decimal("55.50")])
 
     def test_summary_says_what_is_wrong(self):
         self.jv(f"10-01-{Y}", "531", "713", 100); self.jv(f"12-01-{Y}", "6311", "531", 900); result = self.report("summary", month=1)

@@ -3967,6 +3967,9 @@ PATTERNS += (
 )
 AR.update({"Charts in": "الرسوم بعملة", "From date": "من تاريخ", "To date": "إلى تاريخ", "Account from": "من حساب", "Account to": "إلى حساب", "More filters": "عوامل تصفية أخرى",
            "Not due": "غير مستحق"})
+PATTERNS += ((r"Clients: (\d+)", "العملاء: {1}"), (r"Suppliers: (\d+)", "الموردون: {1}"), (r"Total with VAT: (.+)", "المجموع مع الضريبة: {1}"),
+             (r"Largest: (.+) \(([\d.]+%)\)", "الأكبر: {1} ({2})"), (r"First 3 together: (.+)", "أول 3 معاً: {1}"))
+AR.update({"Clients: nothing in this period": "العملاء: لا شيء في هذه الفترة", "Suppliers: nothing in this period": "الموردون: لا شيء في هذه الفترة"})
 PATTERNS += ((r"Top 5 clients \(TTC, (\w+)\)", "أكبر 5 زبائن (مع الضريبة، {1})"), (r"Cash and bank balances \((\w+)\)", "أرصدة الصندوق والمصارف ({1})"),
              (r"(Income|Expenses|Profit|Outstanding) (-?[\d,.]+[KMB]?)", "{1} {2}"))
 AR.update({"Item (F2)": "الصنف (F2)"})

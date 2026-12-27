@@ -305,7 +305,8 @@ class V22Mixin:
         for text, fmt in (("Print Preview", "preview"), ("Print", "print"), ("Excel", "xlsx"), ("PDF", "pdf")):
             tk.Button(bar3, text=text, command=lambda f=fmt: self.export_business_report(f), bg=NAVY, fg="white", border=0, padx=12, pady=5).pack(side="left", padx=2)
         tk.Label(bar3, text="Ageing shows invoice due dates, days overdue, and expected amounts due by the selected date.", bg=LIGHT, fg="#5f6b76").pack(side="left", padx=10)
-        self.br_info = tk.Label(page, text="Choose a report and press Show.", bg=LIGHT, fg="#5f6b76", anchor="w"); self.br_info.pack(fill="x", padx=10)
+        self.br_info = tk.Label(page, text="Choose a report and press Show.", bg=LIGHT, fg="#5f6b76", anchor="w", justify="left"); self.br_info.pack(fill="x", padx=10)
+        self.br_info.bind("<Configure>", lambda event: event.widget.configure(wraplength=max(200, event.width - 8)))
         self.br_viewer = self.report_viewer(page, [170, 150, 110, 110, 110, 110, 110, 110, 110, 110, 110, 90], book=True)
         self.br_viewer.bind("<Double-1>", self.view_business_report_row)
 

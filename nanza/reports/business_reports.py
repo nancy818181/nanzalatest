@@ -303,7 +303,8 @@ def top_parties(db, options):
     rows.append(["", "TOTAL", "", _money(grand_ht), _money(grand_vat), _money(grand), "100%", "", sum(v["count"] for _k, v in ranked), ""])
     who = "Client" if side == "clients" else "Supplier"
     sections = [{"heading": f"Top {limit} {who.lower()}s - {'sales' if side == 'clients' else 'purchases and expenses'} {display_date(start)} to {display_date(end)}",
-                 "headers": ["Rank", who, "VAT Number", f"HT ({basis})", "VAT", "TTC", "Share", "Cumulative", "Documents", "Last Document"], "rows": rows, "total_rows": [len(rows) - 1]}]
+                 "headers": ["Rank", who, "VAT Number", f"HT ({basis})", "VAT", "TTC", "Share", "Cumulative", "Documents", "Last Document"], "share_column": 6,
+                     "rows": rows, "total_rows": [len(rows) - 1]}]
     company = db.settings()
     meta = [f"Company: {company.get('company_name') or '-'}   Amounts in {basis}   HT + VAT = TTC   Credit notes deducted", f"Period: {display_date(start)} to {display_date(end)}"]
     return {"title": f"Top {who}s", "meta": meta, "sections": sections}
