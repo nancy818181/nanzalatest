@@ -34,7 +34,7 @@ EXPENSE_CATEGORIES = (
     ("Maintenance", "6262", "626200000", "Maintenance & Repairs", (r"maintenance", r"\brepair", r"entretien", r"صيانة", r"تصليح", r"[إا]صلاح", r"بواجي", r"بوجي",
       r"\bcalibration\b", r"\bspare\s+parts?\s+(?:and|&|for)", r"\bgarage\b", r"معايرة", r"قطع\s+غيار")),
     ("Insurance", "6268", "626800000", "Insurance Premium", (r"insurance\s+(?:premium|policy)",
-        r"\b(?:fire|medical|motor|vehicle|car|health|life|liability|marine|staff|compensation)\s+insurance\b", r"\bpolicy\s+no", r"\bassurance", r"تأمين")),
+        r"\b(?:fire|motor|vehicle|car|life|liability|marine|compensation)\s+insurance\b", r"\bpolicy\s+no", r"\bassurance", r"تأمين")),
     ("Advertising", "6269.3", "626930000", "Advertising & Marketing",
         (r"advertis", r"publicit", r"marketing", r"\b(?:facebook|instagram|google|meta|tiktok|linkedin)\s+ads?\b", r"\bbillboards?\b", r"\bflyers?\b", r"\bbrochures?\b",
             r"[إا]علان", r"دعاي[ةه]", r"تسويق")),
@@ -60,6 +60,22 @@ EXPENSE_CATEGORIES = (
     ("Training", "6266.1", "626610000", "Training Fees", (r"\btraining\b", r"\btraining\s+course", r"\bseminars?\b", r"\bworkshop\b", r"تدريب", r"دورة\s+تدريبية")),
     ("Recruitment", "6265.4", "626540000", "Recruitment Fees", (r"\brecruitment\b", r"\brecrutement\b", r"توظيف")),
     ("Municipal taxes", "642", "642000000", "Municipal Taxes & Duties", (r"\bmunicipality\b", r"\bmunicipal\s+(?:tax|fee|dut)", r"\bmunicipalit[eé]\b", r"رسوم?\s+بلدي[ةه]", r"القيمة\s+التأجيرية")),
+    # 2.9.156: accounts of the Lebanese chart that had no words
+    ("Staff insurance", "6319.4", "631940000", "Personnel Medical & Other Insurance",
+     (r"\b(?:medical|health|hospitali[sz]ation|staff|group\s+(?:medical|life))\s+insurance\b", r"\binsurance\s+(?:for\s+|of\s+)?(?:the\s+)?(?:staff|employees|personnel)\b",
+      r"\bassurance\s+(?:maladie|m[ée]dicale|sant[ée])", r"تأمين\s+(?:صحي|طبي|استشفائي)", r"تأمين\s+(?:ال)?(?:موظفين|مستخدمين|أجراء)")),
+    ("Staff meals", "6264.3", "626430000", "Personnel Meals Expenses",
+     (r"\b(?:staff|employees?|personnel|workers?)\s+(?:meals?|lunch|food|catering)\b", r"\bmeals?\s+for\s+(?:the\s+)?(?:staff|employees|workers)", r"\brepas\s+du\s+personnel\b",
+      r"وجبات?\s+(?:ال)?(?:موظفين|عمال|مستخدمين)", r"[إا]طعام")),
+    ("Temporary staff", "6265.1", "626510000", "Interim Staff & Manpower Fees",
+     (r"\b(?:temporary|interim)\s+(?:staff|workers?|labou?r)", r"\bmanpower\s+(?:supply|service|fee)", r"\bdaily\s+workers?\b", r"عمال\s+مؤقت", r"مستخدمين\s+مؤقت")),
+    ("Subcontractors", "6212", "621200000", "Purchase of Services from Sub-Contractors", (r"\bsub-?\s*contract(?:or|ing|s)?\b", r"\bsous-?\s*traitance\b", r"ملتزم(?:ين)?\s+ثانوي")),
+    ("Leasing & royalties", "6250", "625000000", "Leasing, Patent Fees & Royalties", (r"\broyalt(?:y|ies)\b", r"\bfranchise\s+fees?\b", r"\bleasing\b", r"\bpatent\s+fees?\b", r"\bredevances?\b")),
+    ("Bank interest", "6736", "673600000", "Interest Due to Banks",
+        (r"\b(?:debit|overdraft|loan)\s+interest\b", r"\binterest\s+(?:on\s+(?:loan|overdraft)|charged|debit)", r"\bint[ée]r[êe]ts\s+(?:d[ée]biteurs|bancaires)", r"فوائد\s+(?:مدينة|مصرفية)")),
+    ("Fines", "6851.3", "685130000", "Fiscal & Penal Fines", (r"\b(?:traffic|parking)\s+(?:fine|ticket|violation)s?\b", r"\bfines?\s+(?:and|&)\s+penalt",
+        r"\blate\s+(?:filing|payment)\s+penalt", r"غرام(?:ة|ات)", r"محضر\s+ضبط")),
+    ("Donations", "6851.1", "685110000", "Gifts & Donations", (r"\bdonations?\b", r"\bcharity\b", r"\bdons?\s+(?:à|aux|pour)\b", r"تبرع(?:ات)?", r"هبة")),
     ("Registration & notary", "644", "644000000", "Registration & Notary Fees", (r"\bnotary\b", r"\bnotaire\b", r"كاتب\s+(?:ال)?عدل", r"السجل\s+التجاري")),
 )
 # 2.9.150: well-known issuers. The name of the company that made the document says more than one word in its lines.
@@ -89,6 +105,7 @@ _COLUMN = re.compile(r"(?i)\b(?:description|d[ée]signation|details|qty|qt[ée]|
 _LINES_END = re.compile(r"(?i)^\W*(?:sub\s*-?\s*total|total|grand|net\s+(?:due|total|amount)|gross\s+value|vat\b|tva\b|discount|page\b|note\b)"
                       r"|\b(?:sub-?total|net\s+total|amount\s+due)\b|المجموع|الاجمالي|الإجمالي|ضريبة")
 SUBJECT_WEIGHT = 2
+SPECIFIC = {"Insurance": "Staff insurance", "Bank charges": "Bank interest", "Entertainment": "Staff meals"}
 
 
 def _subject(text):
@@ -121,6 +138,9 @@ def expense_classification(text):
         if evidence and not (category[0] == "Travel" and weight < 2):
             candidates.append({"category": category[:4], "score": weight,
                                "evidence": list(dict.fromkeys(evidence)), "sure": bool(close or issuer or not itemised)})
+    found = {item["category"][0] for item in candidates}  # 2.9.156: "medical insurance for the staff" is not "insurance" as well
+    candidates = [item for item in candidates if not (SPECIFIC.get(item["category"][0]) in found
+                                                      and not any(re.search(r"(?i)charge|commission|fee|premium", word) for word in item["evidence"]))]
     candidates.sort(key=lambda item: item["score"], reverse=True)
     ambiguous = len(candidates) > 1 and candidates[0]["score"] == candidates[1]["score"] or bool(candidates) and not candidates[0]["sure"]
     return {"status": "ambiguous" if ambiguous else "suggested" if candidates else "unknown",

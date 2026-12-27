@@ -13,4 +13,7 @@
 - When the item lines were read and say nothing, a lone word elsewhere on the page is shown as a question, not filled in.
 - More words in English, French and Arabic (diesel, A4 paper, toner, law firm, auditing, fire insurance, recharge card, calibration, flyers).
 - A "Hotel tax" line is not taken as the VAT of an invoice without VAT. The account opened for an expense shows its name at once.
+- Every category was compared with its account of the Lebanese chart. New ones: medical insurance of the staff 6319.4 (it went to 6268), staff meals 6264.3, temporary staff 6265.1,
+  subcontractors 6212, leasing and royalties 6250, bank interest 6736, fines 6851.3, donations 6851.1.
+- The chart has no account for vehicle fuel: it is proposed under 6261.2 (626120001), to be changed for delivery trucks.
 - Goods (pallets, bags, bolts) stay without an expense account: the choice is the user's. Every suggestion is to be checked before Save.

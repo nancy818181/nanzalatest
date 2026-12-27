@@ -28,6 +28,19 @@ class ExpenseSubject(unittest.TestCase):
                 ("Card Shop", "Recharge card", "626150000"), ("Metro Lab", "Calibration of weights", "626200000"), ("Sea Lines", "Sea freight 40 ft", "626110000")):
             self.assertEqual(self.category(invoice(name, line))[1], account, line)
 
+    def test_every_category_is_an_account_of_the_lebanese_chart(self):
+        import lebanese_accounts
+        from invoice_classification import EXPENSE_CATEGORIES
+        chart = {row[0]: row for row in lebanese_accounts.LEBANESE_ACCOUNTS}
+        for name, parent, nine, _label, _words in EXPENSE_CATEGORIES:
+            self.assertIn(parent, chart, name); self.assertEqual(chart[parent][4], "expense", name)
+            self.assertTrue(len(nine) == 9 and nine.startswith(parent.replace(".", "")), name)
+
+    def test_staff_costs_fines_and_interest_have_their_own_account(self):
+        for name, line, account in (("Cedar Insurance SAL", "Group medical insurance", "631940000"), ("Food Corner", "Staff meals November", "626430000"), ("Work SARL", "Manpower supply", "626510000"),
+                                    ("City Police", "Traffic violation", "685130000"), ("Red Hands", "Donation 2026", "685110000"), ("Cedar Insurance SAL", "Motor insurance", "626800000")):
+            self.assertEqual(self.category(invoice(name, line))[1], account, line)
+
     def test_what_every_invoice_prints_is_not_an_expense(self):
         terms = "Prices exclude freight, insurance and clearance.\nShipping:\nBank charges on the customer.\nFollow us on Facebook"
         self.assertEqual(self.category(invoice("Bolt Trading", "Steel bolts M8", foot=terms)), ("", ""))
