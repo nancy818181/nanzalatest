@@ -343,6 +343,9 @@ class JournalStore(VoucherAttachmentsStore):
             if not code or min(debit,credit)<0 or (debit>0 and credit>0) or (debit==0 and credit==0): raise ValueError(f"Line {index}: choose an account and enter either Debit or Credit")
             normalized.append((code,str(line.get("description") or "").strip(),debit,credit,extra,line)); total_debit+=debit; total_credit+=credit
         if total_debit!=total_credit: raise ValueError(f"Journal Voucher is unbalanced. Debit {total_debit}; Credit {total_credit}; Remaining {abs(total_debit-total_credit)}")
+        import vat_return  # 2.9.157: a voucher with VAT enters the quarterly return as an invoice does: a saved quarter refuses it
+        if voucher_type!="07" and not reversal_of and not description.startswith(vat_return.SETTLEMENT_PREFIX) and any(vat_return.vat_account_role(row[0]) for row in normalized):
+            self._assert_vat_open(date)
         if voucher_type=="07":
             from chart_extra import EXCHANGE_GAIN_ACCOUNT, EXCHANGE_LOSS_ACCOUNT
             # A DOE voucher revalues one or more class 4/5 accounts (Automatic DOE posts one voucher per

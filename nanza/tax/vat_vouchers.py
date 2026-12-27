@@ -10,6 +10,8 @@ from decimal import Decimal, ROUND_HALF_UP
 
 ZERO = Decimal("0")
 TREATMENTS = ("exempt", "zero_rated", "out_of_scope")
+# 2.9.157: electricity, telephone / internet, water, gasoline: no VAT deduction from 10-02-2026 (Law 40, Art. 30), by voucher too
+UTILITY_ACCOUNTS = ("62633", "62634", "62615", "626120001")
 
 
 def _digits(code): return "".join(ch for ch in str(code or "") if ch.isdigit())
@@ -38,7 +40,7 @@ def documents(db, vat_currency, std_rate, settlement_prefix, role_of):
             entries.setdefault(row["entry_id"], []).append(row)
     default = treatment(db); result = []
     for entry_id, lines in entries.items():
-        output = given = sales = other_income = cost = assets = purchases = ZERO; customers = []; suppliers = []
+        output = given = sales = other_income = cost = assets = purchases = utilities = ZERO; customers = []; suppliers = []
         for row in lines:
             digits = _digits(row["code"]); role = role_of(row["code"]); value = Decimal(str(row["signed"].get(vat_currency) or 0))
             if role == "output": output -= value
@@ -47,7 +49,9 @@ def documents(db, vat_currency, std_rate, settlement_prefix, role_of):
             elif digits.startswith("7") and not digits.startswith("77"): other_income -= value
             elif digits.startswith(("60", "3")) and not digits.startswith("605"): purchases += value
             elif digits.startswith("2"): assets += value
-            elif digits.startswith("6") and not digits.startswith(("605", "68", "69")): cost += value
+            elif digits.startswith("6") and not digits.startswith(("605", "68", "69")):
+                cost += value
+                if digits.startswith(UTILITY_ACCOUNTS): utilities += value
             party = parties.get(row["code"])
             if party: (customers if party["kind"] != "supplier" else suppliers).append(party)
         output, given = exact(output), exact(given); first = lines[0]
@@ -72,5 +76,5 @@ def documents(db, vat_currency, std_rate, settlement_prefix, role_of):
         if given and any(exact(value) for value in amounts.values()):
             category = max(amounts, key=lambda key: abs(amounts[key]))
             total = sum(amounts.values(), ZERO); part = taxed(total, given)
-            add(category, part, total - part, given, "standard", suppliers)
+            add(category, part, total - part, given, "standard", suppliers, "utilities" if category == "expenses" and utilities and exact(utilities - cost) == 0 else "mixed")
     return result
