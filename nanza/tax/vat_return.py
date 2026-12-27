@@ -275,7 +275,7 @@ def _restricted_share(db, doc):
         # 2.9.119: a missing USD rate stops the return with its reason (before, the whole VAT of the car was deducted)
         base_usd = db._converted_amount(doc["base"] + doc["exempt"], doc["currency"], "USD", doc["date"])
         if base_usd <= PASSENGER_CAR_CAP_USD or base_usd <= 0: return ZERO
-        return ((base_usd - PASSENGER_CAR_CAP_USD) / base_usd).quantize(Decimal("0.000001"))
+        return (base_usd - PASSENGER_CAR_CAP_USD) / base_usd  # 2.9.157: exact (six decimals moved the VAT of a dear car by some hundred LBP)
     return ZERO
 
 
@@ -753,7 +753,9 @@ def ledger_check(db, result):
     notes = [f"Vouchers and other entries on the VAT accounts (not invoices / expenses): {other:,.2f} {vc} net debit." if other else "",
              "Manual adjustments, the partial deduction (Art. 31) and the credit brought forward are on the return only: they are not differences."]
     if pending: notes.append(f"Of the deductible VAT, {rnd(pending):,.2f} {vc} is not deducted (Law 40/2026, Art. 30): the settlement voucher moves it to the cost.")
-    agreed = all(abs(Decimal(str(row[3]))) < tolerance for row in compare) and not differences
+    # 2.9.157: each document is rounded to whole LBP on the return: over many documents the totals may differ by 1 LBP each, which is no error
+    whole = tolerance * max(1, len(result["documents"]))
+    agreed = all(abs(Decimal(str(row[3]))) < whole for row in compare) and not differences
     return {"sections": sections, "agreed": agreed, "notes": [n for n in notes if n], "ledger_output": ledger_output, "ledger_input": ledger_input,
             "return_output": return_output, "return_input": return_input, "documents_to_check": len(differences)}
 

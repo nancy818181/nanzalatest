@@ -73,6 +73,9 @@ def _load_records(db, start, end, include_drafts):
         if key not in cache: cache[key] = db._converted_amount(Decimal("1"), row["currency"], "LBP", row["period_date"])
         rate = cache[key]; row["lbp_rate"] = rate
         lbp = {field: _lbp(Decimal(str(row.get(field) or 0)) * rate) for field in MONEY_FIELDS}
+        if row["currency"] != "LBP":  # 2.9.157: the NSSF amount is a round LBP amount: the cents of the payslip currency are not carried back into it
+            round_lbp = (lbp["family_allowance"] / 1000).quantize(Decimal("1"), rounding=ROUND_HALF_UP) * 1000
+            if abs(round_lbp - lbp["family_allowance"]) <= rate * Decimal("0.005"): lbp["family_allowance"] = round_lbp
         stored_tax_lbp = Decimal(str(row.get("income_tax_lbp") or 0))
         lbp["income_tax"] = _lbp(stored_tax_lbp if stored_tax_lbp or row["currency"] == "LBP" else Decimal(str(row.get("income_tax") or 0)) * rate)
         lbp["family_deductions"] = max(ZERO, lbp["gross_salary"] - lbp["taxable_salary"])
@@ -301,7 +304,7 @@ def build_nssf_statement(db, period_type="monthly", year=None, index=1, include_
     for row in records:
         settings = db.payroll_settings_for(_month_end(row["period_date"])); lbp = row["lbp"]
         rate = lambda name: Decimal(str(settings.get(name) or 0))
-        allowance = _lbp(Decimal(str(row.get("family_allowance") or 0)) * row["lbp_rate"])
+        allowance = lbp["family_allowance"]
         subject = lbp["nssf_base"]
         if Decimal(str(row.get("retro_salary") or 0)):
             # retroactive pay uses the ceilings of its own months: take the bases from the saved contributions

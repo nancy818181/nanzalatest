@@ -44,6 +44,15 @@ class VatYearTest(unittest.TestCase):
         self.db.mark_invoice_deleted(number, 1, reason="test", role="admin"); result, check = self.check(2)
         self.assertEqual((result["totals_lbp"]["total_input"], check["agreed"], check["documents_to_check"]), (984500, True, 0))
 
+    def test_a_supplier_credit_note_without_deduction_gives_its_vat_back_to_the_cost(self):
+        self.invoice("P1", "purchases", "02-04-2026", 1000, vat_use="exempt"); self.invoice("C1", "purchases", "03-04-2026", 400, vat_use="exempt", doc_subtype="credit_note")
+        expense = self.db.add_expense({"expense_date": "04-04-2026", "description": "rent", "currency": "USD", "with_vat_subtotal": "100", "vat": "11", "expense_account": "6263.1",
+                                       "payment_account": "531", "vat_use": "exempt"}, 1)
+        result, check = self.check(2); self.assertEqual((result["totals_lbp"]["total_input"], check["ledger_input"], check["agreed"]), (0, 0, True))
+        self.db.set_vat_classification("expense", expense, use="mixed", user_id=1); result, check = self.check(2)
+        self.assertEqual((result["totals_lbp"]["total_input"], check["ledger_input"], check["agreed"]), (984500, 984500, True))
+        self.db.set_vat_classification("expense", expense, use="exempt", user_id=1); self.assertEqual(self.check(2)[1]["ledger_input"], 0)
+
     def test_a_voucher_with_vat_is_refused_in_a_saved_quarter(self):
         self.invoice("S1", "sales", "31-03-2026", 1000); vat_return.save_return(self.db, 2026, 1, 1)
         with self.assertRaisesRegex(ValueError, "VAT return is saved"): self.voucher("31-03-2026", ("626150000", "D", 100), ("44216", "D", 11), ("531", "C", 111))

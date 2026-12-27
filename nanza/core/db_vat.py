@@ -44,7 +44,9 @@ class VatStore:
                 entry=db.execute("""INSERT INTO journal_entries(entry_number,entry_date,description,source_type,source_id,currency,branch_id,created_by,created_at)
                     VALUES(?,?,?,?,?,?,?,?,?)""",(f"VATND-{source[:3].upper()}-{document_id}",date,f"Non-deductible VAT {number}","vat_reclass",document_id,
                             currency,branch_id,user_id,utcnow())).lastrowid
-                for code,debit,credit in ((cost_account,vat,Decimal("0")),(vat_account,Decimal("0"),vat)):
+                # 2.9.157: a purchase credit note credits its VAT: its entry goes the other way (it took the VAT off twice)
+                cost,given=(Decimal("0"),vat) if str(row["vat_side"] or "D").upper().startswith("C") else (vat,Decimal("0"))
+                for code,debit,credit in ((cost_account,cost,given),(vat_account,given,cost)):
                     db.execute("INSERT INTO journal_lines(entry_id,account_id,party_id,description,debit,credit) VALUES(?,?,?,?,?,?)",
                         (entry,self._account_id(db,code),party_id,"Non-deductible VAT reclassification",str(debit),str(credit)))
             db.execute("INSERT INTO audit_log(user_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?)",
@@ -131,6 +133,8 @@ class VatStore:
             else: db.execute("UPDATE expenses SET vat_use=? WHERE id=?", (new_use, document_id))
             db.execute("INSERT INTO audit_log(user_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?)",
                 (user_id, "vat_classification", source, document_id, json.dumps({"vat_treatment": new_treatment, "vat_use": new_use}), utcnow()))
+        # 2.9.157: used for exempt sales only = not deducted: its VAT goes to the cost, as when the document is entered so
+        if kind != "sale" and (new_use == "exempt") != (current["vat_use"] == "exempt"): self.set_vat_recoverable(source, document_id, new_use != "exempt", user_id)
         self.sync_utilities_vat_cost(source, document_id, user_id)  # Audit F-07
         return {"source": source, "id": document_id, "vat_treatment": new_treatment, "vat_use": new_use}
 

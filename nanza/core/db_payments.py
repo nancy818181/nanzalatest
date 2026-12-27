@@ -265,7 +265,7 @@ class PaymentsStore:
                 db.execute("UPDATE journal_lines SET department_id=?,project_id=? WHERE entry_id=?",(department_id,project_id,entry.lastrowid))
             db.execute("INSERT INTO audit_log(user_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?)",
                 (user_id,"create","expense",expense_id,json.dumps({"total":str(total),"currency":currency}),utcnow()))
-        if str(item.get("vat_recoverable",True)).strip().lower() in ("0","false","no"):
+        if str(item.get("vat_recoverable",True)).strip().lower() in ("0","false","no") or self._vat_classification(item,"purchase")[1]=="exempt":  # 2.9.157
             self.set_vat_recoverable("expense",expense_id,False,user_id)
         else:
             self.sync_utilities_vat_cost("expense", expense_id, user_id)  # Audit F-07

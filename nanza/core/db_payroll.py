@@ -526,7 +526,7 @@ class PayrollStore:
                          f"{regular_tax+one_off_tax:,.2f} LBP this month before rounding (retro tax separate)")
         rounding=setting("tax_rounding")
         def rounded(value):
-            value=max(D("0"),value)
+            value=max(D("0"),value).quantize(D("0.01"))  # 2.9.157: 45,900,000.0000...1 left by a division is 45,900,000, not 45,910,000
             if rounding>0 and value>0: return ((value/rounding).to_integral_value(rounding="ROUND_CEILING"))*rounding
             return value.quantize(D("0.01"))
         income_tax_lbp=rounded(regular_tax+one_off_tax+retro_tax)

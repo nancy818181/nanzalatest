@@ -112,6 +112,17 @@ class FullYearTest(PayrollYear):
         person = self.employee(base_salary=100000000, marital_status="married", children=6)
         self.assertEqual([self.month(person, m, y)["family_allowance"] for y, m in ((2026, 4), (2026, 12), (2027, 1))], ["4500000.0", "7875000.0", "11000000.0"])
 
+    def test_a_salary_in_usd_declares_round_lbp_amounts(self):
+        self.db.save_exchange_rate({"rate_date": "01-01-2026", "from_currency": "USD", "to_currency": "LBP", "rate": "89500"}, 1)
+        self.month(self.employee(base_salary="2000.55", currency="USD", marital_status="married", children=1), 6)
+        got = payroll_reports.build_payroll_report(self.db, "NSSF", "monthly", 2026, 6)["summary"]
+        self.assertEqual([got[k] for k in ("allowance", "employee", "employer_sick", "family")], [3255000, 3600000, 9600000, 1680000])
+
+    def test_a_tax_already_round_is_not_rounded_again(self):
+        # 487,000,000 a month, both work, 4 children (deduction 540,000,000): 545,400,000 on 5,304,000,000 a year = 45,450,000 a month exactly, every month
+        person = self.employee(base_salary=487000000, marital_status="married", children=4, spouse_works=1)
+        self.assertEqual({self.month(person, m)["income_tax_lbp"] for m in range(1, 13)}, {"45450000.0"})
+
     def test_payslip_adds_up_and_end_of_service_keeps_everyone(self):
         person = self.employee(base_salary=100000000, marital_status="married", children=1, nssf_no_end_service=0)
         self.db.post_payroll(self.db.save_payroll({"employee_id": person["id"], "period_date": "31-01-2026", "allowances": {"cost_of_living": "5000000"}}, 1)["id"], 1)
