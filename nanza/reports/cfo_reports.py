@@ -459,7 +459,9 @@ def top_parties(db, options, prior_db=None, home_db=None):
         people = "Clients" if side == "clients" else "Suppliers"
         if grand > 0:  # the report in one sentence, above the table
             part = lambda count: f"{sum((r[3][0] + r[3][1] for r in ranked[:count]), ZERO) / grand * 100:.1f}%"
-            notes.append(f"{people}: {len(ranked)}   |   Total with VAT: {grand:,.2f} USD   |   Largest: {ranked[0][0]} ({part(1)})" + (f"   |   First 3 together: {part(3)}" if len(ranked) > 3 else ""))
+            facts = [f"{people}: {len(ranked)}", f"Total with VAT: {grand:,.2f} USD", f"Largest: {ranked[0][0]} ({part(1)})"]
+            if len(ranked) > 3: facts.append(f"First 3 together: {part(3)}")
+            notes.append("   |   ".join(facts))
         else: notes.append(f"{people}: nothing in this period")
         result[side] = {"rows": [[r[0], float(r[3][0] + r[3][1])] for r in ranked], "total": float(grand)}
     meta = [f"Company: {_company(db)}   Period: {display_date(start)} to {display_date(end)}",
