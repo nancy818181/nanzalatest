@@ -55,7 +55,7 @@ class Pages:
 class DocumentPane:
     def __init__(self, app, beside=None):
         """beside: the packed widget the pane stands next to; None = the screens of the main window."""
-        self.app = app; self.notebook = app.main_notebook if beside is None else beside; self.host = self.notebook.master
+        self.in_window = beside is not None; self.app = app; self.notebook = app.main_notebook if beside is None else beside; self.host = self.notebook.master
         self.owners = []  # [widget of the screen, title, documents, index]: the last one given comes first
         self.pages = None; self.shown = None; self.page = 0; self.zoom = 1.0; self.photo = None; self.wanted = True; self._later = None
         self.frame = tk.Frame(self.host, bg=LIGHT); self.frame.pack_propagate(False)
@@ -100,10 +100,12 @@ class DocumentPane:
         if documents: self.refresh_later()  # its screen may be opening just now
 
     def refresh_later(self):
-        try: self.frame.after(60, self.refresh)
+        try:
+            for wait in (60, 500): self.frame.after(wait, self.refresh)  # again a little later: a slow computer draws the screen after the first one
         except tk.TclError: pass
 
     def _front(self):
+        if self.in_window: return self.owners[0] if self.owners else None  # one entry, one window: shown even before the window is drawn
         for item in self.owners:
             try:
                 page = _page_of(item[0]) or item[0]

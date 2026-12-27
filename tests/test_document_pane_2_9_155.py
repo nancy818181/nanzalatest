@@ -90,7 +90,9 @@ class DocumentPaneTest(unittest.TestCase):
         # later: from the General Journal the entry opens with its document, from Uploaded Data its window shows it too
         self.page(app, "journal_tab"); app.load_journal(); line = app.journal_tree.get_children()[0]; app.journal_tree.selection_set(line); app.edit_journal_selection()
         self.assertTrue(self.shown(app)); self.assertEqual(app.purchase_form["vars"]["number"].get(), "PANE-1")
-        self.page(app, "invoices_tab"); app.load_invoices(); app.update(); app.invoice_tree.selection_set(str(number)); app.edit_selected_invoice(); self.settle(app)
+        self.page(app, "invoices_tab"); app.load_invoices(); app.update(); app.invoice_tree.selection_set(str(number)); app.edit_selected_invoice()
+        # a slow computer: the pane is placed before the window is drawn
+        self.assertTrue(next(w for w in app.winfo_children() if hasattr(w, "_document_pane"))._document_pane.frame.winfo_manager()); self.settle(app)
         window = next(w for w in app.winfo_children() if hasattr(w, "_document_pane")); self.assertTrue(window._document_pane.frame.winfo_ismapped()); window.destroy()
 
     def test_drawn_while_the_reader_draws(self):
