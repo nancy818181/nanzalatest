@@ -40,6 +40,50 @@ def _put(result, trio):
     result["subtotal"], result["vat"], result["total"] = trio; result["acquisition_cost"] = trio[0]
 
 
+_UNIT_ROW = re.compile(r"(?i)^\s*(?:(?P<code>\d{6,14})\s+)?(?P<name>\S.*?)\s+(?:(?P<qty>\d[\d,]*(?:\.\d+)?)\s*)?(?P<unit>pcs?|pieces?|box|ctn|kgs?|unit|set|roll|ltr|bag|pal)\.?\s+"
+                       r"(?P<price>\d[\d,]*\.\d+)\s+(?P<discount>\d+(?:\.\d+)?)\s+(?P<total>\d[\d,]*\.\d+)\s*$")
+
+
+def unit_rows(text, subtotal):
+    """2.9.156: rows "code, description, quantity unit, price, discount %, total", the total with or without VAT. A quantity that the
+    PDF does not give is worked out from the total. Nothing is returned unless the rows make the amount before VAT of the invoice."""
+    printed_rows = [found for found in map(_UNIT_ROW.match, (text or "").splitlines()) if found and re.search(r"[^\W\d_]{2}", found["name"])]
+    for rate in (1, 1.11):  # the total of a row without VAT, or with it
+        rows = []
+        for found in printed_rows:
+            price, discount, total = (float(found[key].replace(",", "")) for key in ("price", "discount", "total"))
+            net = price * (1 - discount / 100)
+            if net <= 0: break
+            worked = total / net / rate; quantity = float(found["qty"].replace(",", "")) if found["qty"] else float(round(worked))
+            if quantity <= 0 or abs(worked - quantity) > max(0.005 * quantity if found["qty"] else 0, 0.005): break
+            rows.append({"description": " ".join(found["name"].split())[:160], "quantity": quantity, "unit_price": round(net, 6), "total": round(quantity * net, 2), "unit": found["unit"].lower()})
+        if rows and len(rows) == len(printed_rows) and subtotal and close(sum(row["total"] for row in rows), subtotal, 0.05): return rows
+    return []
+
+
+_VAT_NUMBER = re.compile(r"(?<![\d.,])(\d{4,8})\s*[-/\u00b7.]\s*(601)(?!\d)")
+_MOF_NUMBER = re.compile(r"(?i)\bM\.?O\.?F\b\.?\s*(?:No|N°|Reg\w*|#)?\.?\s*[:#]?\s*(\d{4,8})(?![\d.,])")
+_BUYER_LINE = re.compile(r"(?i)\b(?:acct|account no|client|customer|sold|bill(?:ed)?|deliver|ship)\b|الزبون|السادة")
+
+
+def tax_digits(value):
+    """3885171 of "3885171-601": the same taxpayer, with or without the VAT suffix."""
+    found = re.search(r"\d{4,8}", str(value or "")); return found[0].lstrip("0") if found else ""
+
+
+def supplier_tax_number(text, mentions_buyer, own=()):
+    """The MOF / VAT number of the supplier ("2822412-601"), never the one of the open company. Without the company's own number, only
+    a number printed above the buyer's block is sure. Two different numbers left: none is chosen."""
+    own = {tax_digits(value) for value in own} - {""}; found = {}; buyer_seen = False
+    for line in (text or "").splitlines():
+        buyer_seen = buyer_seen or bool(_BUYER_LINE.search(line)) or mentions_buyer(line)
+        if buyer_seen and not own: break
+        for match in _VAT_NUMBER.finditer(line): found[tax_digits(match[1])] = f"{match[1]}-{match[2]}"
+        for match in _MOF_NUMBER.finditer(line): found.setdefault(tax_digits(match[1]), match[1])
+    left = [number for digits, number in found.items() if digits not in own]
+    return left[0] if len(left) == 1 else ""
+
+
 def foreign_column(result, amounts):
     """The amounts read are the LBP column of a USD / EUR invoice: the same three divided by one rate are printed too."""
     subtotal, vat, total = (result.get(key) for key in ("subtotal", "vat", "total"))

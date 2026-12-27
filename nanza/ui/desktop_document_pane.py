@@ -65,6 +65,8 @@ class DocumentPane:
         tk.Label(grip, text="\u22EE", bg="#c5ced8", fg=NAVY, font=("Segoe UI", 12, "bold"), cursor="sb_h_double_arrow").place(relx=0.5, rely=0.5, anchor="center")
         for part in (grip, *grip.winfo_children()):
             part.bind("<B1-Motion>", self._drag); part.bind("<ButtonRelease-1>", lambda _e: self._keep())
+        # 2.9.156: closed is not lost - a narrow strip at the edge brings the document back
+        self.strip = tk.Button(self.host, text="\U0001F4CE\n\nP\nD\nF", command=self.reopen, bg=NAVY, fg="white", border=0, width=3, font=("Segoe UI", 10, "bold"), cursor="hand2")
         self.head = head = tk.Frame(self.frame, bg=NAVY); head.pack(fill="x")
         self.title = tk.Label(head, text="", bg=NAVY, fg="white", anchor="w", font=("Segoe UI", 9, "bold"))
         tk.Button(head, text="✕", command=self.close, bg=NAVY, fg="white", border=0, padx=10, cursor="hand2").pack(side="right")
@@ -120,7 +122,10 @@ class DocumentPane:
         item = self._front()
         if item is None or not self.wanted:
             if self.frame.winfo_manager(): self.frame.pack_forget()
+            if item is None: self.strip.pack_forget()
+            elif not self.strip.winfo_manager(): self.strip.pack(side=self.side, fill="y", padx=(0, 8) if self.side == "right" else (8, 0), pady=(6, 8), before=self.notebook)
             return
+        self.strip.pack_forget()
         if not self.frame.winfo_manager():
             room = self.host.winfo_width(); wide = self.width or int(room * (0.42 if room >= 1400 else 0.36))
             self.frame.configure(width=max(300, min(wide, int(room * 0.7)))); self._place()
@@ -154,6 +159,8 @@ class DocumentPane:
         if self.shown and index >= 0: self.shown[3] = index; item = self.shown; self.shown = None; self.refresh() if item else None
 
     def close(self): self.wanted = False; self.refresh()
+
+    def reopen(self): self.wanted = True; self.refresh()
 
     # ---- drawing
     def draw_later(self):
@@ -211,7 +218,7 @@ def documents_in_window(app, window, beside, title, items, download):
 def show_file_beside(app, owner, title, path):
     """A document just chosen on this computer, before Save."""
     pane = pane_of(app)
-    if pane is not None: pane.give(owner, title, [(Path(path).name, Path(path).read_bytes)])
+    if pane is not None: pane.give(owner, title, [(Path(path).name, Path(path).read_bytes)], wanted=True)  # just chosen: shown even if the last one was closed
 
 
 def nothing_beside(app, owner):

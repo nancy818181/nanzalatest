@@ -82,6 +82,9 @@ class InvoicesStore(InvoiceReturnsStore, InvoiceAttachmentsStore, InvoiceNumbers
             else:
                 db.execute("INSERT OR IGNORE INTO parties(kind,name,currency) VALUES(?,?,?)", (party_kind, item.get("party_name") or "Unspecified", item.get("currency", "USD")))
                 party = db.execute("SELECT * FROM parties WHERE kind=? AND name=?", (party_kind, item.get("party_name") or "Unspecified")).fetchone()
+            number = str(item.get("party_mof") or "").strip()[:40]  # 2.9.156: read on the invoice; a number already kept is never changed
+            if number and not str(party["mof_number"] or "").strip() and not str(party["tax_number"] or "").strip():
+                db.execute("UPDATE parties SET mof_number=? WHERE id=?", (number, party["id"]))
             self._assert_unique_invoice_number(db, item, kind, party["id"])  # 2.9.134 (D3)
             # 2.9.132 (H-03, owner rule): amounts with 2 decimals, the third rounded half up, before any posting or check
             from decimal import ROUND_HALF_UP as half_up

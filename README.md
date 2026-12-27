@@ -2,6 +2,12 @@
 
 Python desktop accounting, company-scoped data service, and a Flutter mobile companion.
 
+## Version 2.9.156
+
+The supplier's MOF number is read from the invoice. A supplier that does not exist is created by Save with its MOF number; one that exists is found by that number, even when its name is printed another way. More item rows are read. A closed document comes back with the strip at the edge of the screen.
+
+See `docs/CHANGES_20261227_supplier_mof.md`.
+
 ## Version 2.9.155
 
 The PDF or photo of an entry is shown beside it (purchases, expenses, sales invoices, journal vouchers, General Journal), before Save too. Documents can be attached to a Journal Voucher, and a paper clip marks the entries that have one. Supplier invoices are read better: the LBP column is no longer taken for the USD amounts, the VAT registration number for the VAT, or the buyer for the supplier.

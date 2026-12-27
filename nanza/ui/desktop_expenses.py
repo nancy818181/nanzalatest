@@ -147,8 +147,6 @@ class ExpensesMixin:
         f = self.expense_form
         if path.lower().endswith((".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp")) and not f["id"]:
             prepare_pdf_reading(self)
-            from desktop_document_pane import show_file_beside
-            show_file_beside(self, f.get("find_box"), "Preview", path)  # 2.9.155: seen while it is read
             return run_with_progress(self, "Expense invoice", lambda _progress, _cancel: read_invoice_pdf(path, cancel=_cancel),
                                      lambda data: ExpensesMixin.fill_expense_from_reading(self, path, data))
         else:

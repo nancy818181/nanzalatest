@@ -3,6 +3,7 @@ from __future__ import annotations
 from desktop_common import reports_changed, ask_permanent_delete, bulk_action, search_arrows  # 2.9.78
 from desktop_tax_flag import tax_tick, save_tax_flag, load_tax_flag, place as place_tick  # 2.9.113
 import logging
+import re
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from desktop_stage3_common import (  # 2.9.102: the names this module uses (no more 'import *')
@@ -820,7 +821,7 @@ class PurchasesMixin:
         f["select_discount"]("percent"); f["discount_mode"]="percent"; f["discount_percent"].set("0"); f["discount_amount"].set("0")
         if "doc" in f: f["doc"].set("Invoice")
         if "paid_by" in f: f["paid_amount"].set(""); f["paid_account"].set(""); f["paid_by"].set(PAID_BY[0])
-        f["pdf_label"].config(text="No PDF", fg=MUTED); f["selected_id"] = None
+        f["pdf_label"].config(text="No PDF", fg=MUTED); f["selected_id"] = None; f["pdf_mof"] = None
         from desktop_document_pane import nothing_beside
         nothing_beside(self, f.get("find_box"))
         if "status_label" in f: f["status_label"].config(text="DRAFT")
@@ -850,8 +851,6 @@ class PurchasesMixin:
             return
         if path.lower().endswith((".pdf", ".png", ".jpg", ".jpeg")):  # 2.9.85: read off the screen; 2.9.118: photos are read too
             prepare_pdf_reading(self)
-            from desktop_document_pane import show_file_beside
-            show_file_beside(self, f.get("find_box"), "Preview", path)  # 2.9.155: seen while it is read
             return run_with_progress(self, "Purchase PDF", lambda _progress, _cancel: read_invoice_pdf(path, cancel=_cancel),
                                      lambda data: PurchasesMixin._apply_purchase_pdf(self, path, data))
         PurchasesMixin._apply_purchase_pdf(self, path, None)
@@ -889,7 +888,9 @@ class PurchasesMixin:
                 if data.get("taxable_subtotal") is not None and "exempt" in v and not v["taxable"].get():  # 2.9.85: rows with and without VAT
                     v["taxable"].set(f'{data["taxable_subtotal"]:.2f}'); v["exempt"].set(f'{data["exempt_subtotal"]:.2f}')
                 elif subtotal is not None and not v["taxable"].get(): v["taxable"].set(f'{subtotal:.2f}')
-                if data.get("party_name") and not v["supplier"].get(): v["supplier"].set(data["party_name"])
+                chosen = bool(v["supplier"].get())
+                if data.get("party_name") and not chosen: v["supplier"].set(data["party_name"])
+                supplier_note = PurchasesMixin.supplier_from_pdf(self, data, chosen)
                 item_note = self.add_purchase_pdf_items(data)
                 self.purchase_amounts_changed("none")
                 import posting_rules  # 2.9.120: how this supplier's invoices were posted before
@@ -897,6 +898,7 @@ class PurchasesMixin:
                 rule_note = PurchasesMixin.apply_purchase_rule(self, v["supplier"].get(), (party or {}).get("mof_number") or posting_rules.numbers_in(data.get("text") or ""),
                                                      data.get("text") or "", [i.get("description") for i in data.get("items") or []])
                 if rule_note: item_note = f"{item_note}; {rule_note}"
+                if supplier_note: item_note = f"{supplier_note}; {item_note}"
             suggestion=f["pdf_suggested_type"]
             label_text=(f"{Path(path).name}: {data.get('notes', '')}" +
                         (f"; Suggested Type: {suggestion} (review before Save)" if suggestion else
@@ -912,6 +914,24 @@ class PurchasesMixin:
         else:
             item_note = self.add_purchase_pdf_items({"items": [], "subtotal": None})
             f["pdf_label"].config(text=f"{Path(path).name}: {item_note}; attachment saves with purchase on Save", fg=NAVY)
+
+    def supplier_from_pdf(self, data, chosen):
+        """2.9.156: the supplier of the PDF among the suppliers of the company, by MOF number then by name. A new one is created by Save
+        with its MOF number, so a cancelled reading leaves nothing behind. Returns what is said to the user."""
+        from invoice_amounts import tax_digits
+        f = self.purchase_form; v = f["vars"]; number = str(data.get("party_tax_number") or "").strip(); known = f.get("supplier_map", {})
+        f["pdf_mof"] = (v["supplier"].get(), number)
+        party = known.get(v["supplier"].get())
+        if not chosen and party is None:
+            same = [label for label, p in known.items() if number and tax_digits(number) in (tax_digits(p.get("mof_number")), tax_digits(p.get("tax_number")))]
+            name = " ".join(re.findall(r"\w+", v["supplier"].get().casefold()))
+            same = same or [label for label, p in known.items() if name and " ".join(re.findall(r"\w+", str(p.get("name") or "").casefold())) == name]
+            if len(same) == 1: party = known[same[0]]; v["supplier"].set(same[0]); f["pdf_mof"] = (same[0], number)
+        shown = f" (MOF {number})" if number else " (MOF number not read)"
+        if party is None: return f"NEW supplier {v['supplier'].get()}{shown}: created by Save" if v["supplier"].get() else ""
+        kept = party.get("mof_number") or party.get("tax_number")
+        if number and kept and tax_digits(kept) != tax_digits(number): return f"CHECK: MOF {number} on the PDF, {kept} on the supplier {party['name']}"
+        return f"Supplier {party['name']}" + (f": MOF {number} added by Save" if number and not kept else "")
 
     def add_purchase_pdf_items(self, data):
         """Create inventory records at upload time; only reviewed lines enter the invoice on Save."""
@@ -983,7 +1003,9 @@ class PurchasesMixin:
                 if f["items_sheet"].ordered() and not messagebox.askyesno("AI PDF preview", "Replace the current purchase item lines with the suggested lines?"):
                     return
                 f["items_sheet"].clear()
+            supplier_note = PurchasesMixin.supplier_from_pdf(self, data, False)
             item_note = self.add_purchase_pdf_items(data)
+            if supplier_note: item_note = f"{supplier_note}; {item_note}"
             self.purchase_amounts_changed("none")
             import posting_rules  # 2.9.120: post it like this supplier's earlier invoices
             text = data.get("text") or ""
@@ -1060,6 +1082,8 @@ class PurchasesMixin:
                    "invoice_discount_percent": f["discount_percent"].get() if f.get("discount_mode", "percent") == "percent" else "0",
                    "invoice_discount_amount": str(discount), "gross_before_discount": str(taxable+exempt)}
         if party and party.get("account_number"): invoice["supplier_account"] = party["account_number"]
+        read_name, read_mof = f.get("pdf_mof") or ("", "")
+        if read_mof and f.get("pdf") and (party is None or v["supplier"].get() == read_name): invoice["party_mof"] = read_mof  # 2.9.156: not on another supplier chosen after
         if v["type"].get() == "Assets": invoice["expense_no_vat_account"] = asset_account
         doc = f["doc"].get() if "doc" in f else "Invoice"
         if doc in ("Return", "Credit Note"):  # the supplier owes us: Dr supplier / Cr purchases and VAT
@@ -1224,7 +1248,9 @@ class PurchasesMixin:
             messagebox.showinfo("Purchases", f"Uploaded invoice {invoice['invoice_number']} saved automatically: journal entry INV-{invoice_id} posted"
                                 + (", items received in stock" if len(lines) > 1 or lines[0].get("item_code") else "") + (" and PDF attached." if f["pdf"] else "."))
         else:
-            messagebox.showinfo("Purchases", "Purchase invoice saved" + (" with its PDF" if f["pdf"] else ""))
+            known = {p["name"] for p in f.get("supplier_map", {}).values()}; name = invoice["party_name"]; number = invoice.get("party_mof")
+            made = "" if name in known else f"\nNew supplier created: {name}" + (f" - MOF {number}" if number else "")  # 2.9.156
+            messagebox.showinfo("Purchases", "Purchase invoice saved" + (" with its PDF" if f["pdf"] else "") + made)
         self.new_purchase(); self.load_purchases(); PurchasesMixin._refresh_loaded_invoice_reports(self)
 
     def _refresh_loaded_invoice_reports(self):

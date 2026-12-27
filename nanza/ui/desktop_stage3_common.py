@@ -225,9 +225,12 @@ def prepare_pdf_reading(app):
     import pdf_import
     try:
         names = [(getattr(app, "current_company", None) or {}).get("name")]
-        try: names.append((app.client.settings() or {}).get("company_name"))
+        numbers = []
+        try:
+            settings = app.client.settings() or {}
+            names.append(settings.get("company_name")); numbers = [settings.get("company_mof")]
         except Exception: logging.getLogger("saber").debug("ignored error", exc_info=True)  # 2.9.105
-        pdf_import.set_own_company(*names)
+        pdf_import.set_own_company(*names, tax_numbers=numbers)
     except Exception: logging.getLogger("saber").debug("ignored error", exc_info=True)  # 2.9.105
     try: pdf_import.set_known_parties([p.get("name") for p in app.client.parties()])
     except Exception: logging.getLogger("saber").debug("ignored error", exc_info=True)  # 2.9.105

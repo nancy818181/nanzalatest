@@ -43,6 +43,7 @@ CURRENCY_CODE = re.compile(r"\b(USD|EUR|AED|LBP)\b", re.I)
 # 2.9.85: the names of the company whose books are open (the buyer on a purchase invoice). Set by the program;
 # a line naming it is never taken as the supplier, and a page addressed to someone else is a supporting document.
 OWN_COMPANY_NAMES = []
+OWN_TAX_NUMBERS = []
 
 
 KNOWN_PARTIES = []  # 2.9.85: suppliers / customers already in the books - a name printed on the page is taken first
@@ -67,7 +68,8 @@ def _known_party_in(text):
     return best[1] if best else ""
 
 
-def set_own_company(*names):
+def set_own_company(*names, tax_numbers=()):
+    OWN_TAX_NUMBERS[:] = [str(number).strip() for number in tax_numbers if str(number or "").strip()]  # 2.9.156
     OWN_COMPANY_NAMES[:] = [n for n in (str(x or "").strip() for x in names) if len(n) >= 3]
 
 
@@ -1233,6 +1235,12 @@ def _parse_invoice_text(path, text):
         if edl:
             result.update(edl); result["currency"] = result.get("currency") or "LBP"
             inferred.append("EDL bill: VAT 11% of the base, 100,000 stamp, total rounded up to the thousand - check against the bill")
+    if not result["items"] and not bill:  # 2.9.156
+        result["items"] = invoice_amounts.unit_rows(text, result.get("subtotal"))
+        if len(result["items"]) == 1 and not result.get("asset_name"): result["asset_name"] = result["items"][0]["description"]
+    if _own_words() and not mentions_own_company("\n".join(top)):
+        tax_number = invoice_amounts.supplier_tax_number(text, _looks_own, OWN_TAX_NUMBERS)
+        if tax_number: result["party_tax_number"] = tax_number
     result["inferred"] = inferred
     result["review_warnings"] = []
     if invoice_amounts.adds_up(result) and result["vat"] and result["vat"] < result["subtotal"] * 0.1095 and result.get("taxable_subtotal") is None:
@@ -1374,7 +1382,7 @@ def _merge_invoice_suggestions(primary, fallback):
     import invoice_amounts
     if invoice_amounts.adds_up(fallback) and not invoice_amounts.adds_up(primary):  # 2.9.155: three figures that add up, never a mix of two readings
         for key in ("subtotal", "vat", "total", "acquisition_cost", "currency"): result[key] = fallback.get(key) or result.get(key)
-    for key in ("invoice_number", "invoice_date", "party_name", "currency", "subtotal", "vat",
+    for key in ("invoice_number", "invoice_date", "party_name", "party_tax_number", "currency", "subtotal", "vat",
                 "total", "items", "suggested_type", "suggested_account", "asset_name", "acquisition_cost",
                 "taxable_subtotal", "exempt_subtotal", "expense_category", "suggested_account_9", "suggested_account_name", "supplier_hint"):  # 2.9.97
         value = result.get(key)
