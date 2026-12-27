@@ -67,7 +67,7 @@ class SupplierTest(unittest.TestCase):
         for target, value in (("desktop_layout._settings_file", Path(folder.name) / "layout.json"), ("desktop_purchases.notify_new_items", [])):
             patch = mock.patch(target, return_value=value); patch.start(); self.addCleanup(patch.stop)
         patch = mock.patch("desktop_purchases.resolve_item", side_effect=lambda _app, name, unit, *_a: {"sku": "", "name": name, "unit": unit}); patch.start(); self.addCleanup(patch.stop)
-        patch = mock.patch("desktop_stage3_common.review_handwriting", side_effect=lambda _app, _path, data, force=False: data); patch.start(); self.addCleanup(patch.stop)
+        patch = mock.patch("desktop_stage3_common.review_handwriting", side_effect=lambda _app, _path, data, force=False,direct=False: data); patch.start(); self.addCleanup(patch.stop)
 
     def upload(self, app, **changes):
         data = {"invoice_number": "00417", "invoice_date": "14-11-2024", "party_name": "NORTHLINE S.A.R.L", "party_tax_number": "1234567-601", "currency": "USD", "subtotal": 1000.0,

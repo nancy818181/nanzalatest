@@ -47,6 +47,19 @@
    "values": {}
   },
   {
+   "id": "vat-art30",
+   "date": "2026-02-10",
+   "status": "in_force",
+   "area": "VAT",
+   "title": "Law 40 (Budget 2026), Art. 30 - VAT not recovered on utilities",
+   "title_ar": "القانون 40 (موازنة 2026)، المادة 30 - ضريبة غير قابلة للحسم",
+   "text": "The VAT on water, electricity, telephone, internet and gasoline is not deducted. Passenger cars: deducted on a price up to USD 30,000 only. The program chooses Utilities for these bills. The decree with the details was not found: check it with the tax adviser.",
+   "text_ar": "لا تُحسم الضريبة على المياه والكهرباء والهاتف والإنترنت والبنزين. السيارات السياحية: تُحسم حتى سعر 30,000 دولار فقط. يختار البرنامج Utilities لهذه الفواتير. لم نجد المرسوم التطبيقي: راجع المستشار الضريبي.",
+   "source": "ALDIC, March 2026",
+   "url": "https://www.aldic.net/wp-content/uploads/2026/03/Summary-of-the-Law-40-Budget-2026-Tax-amendments.pdf",
+   "values": {}
+  },
+  {
    "id": "vat-12",
    "date": "",
    "status": "announced",

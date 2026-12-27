@@ -61,6 +61,33 @@ def unit_rows(text, subtotal):
     return []
 
 
+_SCANNED_ROW = re.compile(r"^\s*[|\[]*\s*(?P<name>\S.*?[^\W\d_]{3}.*?)[\s|]+(?:(?P<qty>\d{1,6}(?:\.\d+)?)[\s|]+)?(?P<price>\d[\d,]*(?:\.\d+)?)[\s|]+(?P<total>\d[\d,]*(?:\.\d+)?)[\s|]*$")
+_ROWS_START = re.compile(r"(?i)\bdescription\b|\bqty\b|\bquantity\b|\bunit\s*price\b|\bd[ée]signation\b")
+_ROWS_END = re.compile(r"(?i)\bsub-?\s*total\b|^\W*total\b|\bvat\b|\btva\b|\bdiscount\b")
+
+
+def scanned_rows(text, subtotal):
+    """2.9.157: item rows of a scan where OCR lost or changed the quantity ("Monthly fee 31 12.00 36.00" for 3): it is worked out from
+    total / price. Used only when every quantity is whole and all the rows together make the amount before VAT."""
+    if not subtotal: return []
+    lines = (text or "").splitlines(); rows = []
+    start = next((n for n, line in enumerate(lines) if len(_ROWS_START.findall(line)) >= 2), None)
+    for line in lines[0 if start is None else start + 1:(start or 0) + 80]:
+        if _ROWS_END.search(line): break
+        found = _SCANNED_ROW.match(line)
+        if not found: continue
+        total = float(found["total"].replace(",", "")); prices = [found["price"].replace(",", "")]
+        if re.search(r"\.\d\d[1Il]$", prices[0]): prices.append(prices[0][:-1])  # the rule of the table read as a last 1
+        whole = [round(total / float(price)) for price in prices if float(price) > 0 and round(total / float(price)) >= 1
+                 and abs(total / float(price) - round(total / float(price))) <= 0.0015 * round(total / float(price))]
+        if not whole:
+            if start is None: continue  # no heading was read: this line may be an address or a telephone number
+            return []
+        quantity = whole[-1]
+        rows.append({"description": " ".join(found["name"].split())[:160], "quantity": float(quantity), "unit_price": round(total / quantity, 6), "total": round(total, 2), "unit": "unit"})
+    return rows if rows and close(sum(row["total"] for row in rows), subtotal, 0.05) else []
+
+
 _VAT_NUMBER = re.compile(r"(?<![\d.,])(\d{4,8})\s*[-/\u00b7.]\s*(601)(?!\d)")
 _MOF_NUMBER = re.compile(r"(?i)\bM\.?O\.?F\b\.?\s*(?:No|N°|Reg\w*|#)?\.?\s*[:#]?\s*(\d{4,8})(?![\d.,])")
 _BUYER_LINE = re.compile(r"(?i)\b(?:acct|account no|client|customer|sold|bill(?:ed)?|deliver|ship)\b|الزبون|السادة")

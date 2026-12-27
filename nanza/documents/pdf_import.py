@@ -90,7 +90,8 @@ def mentions_own_company(text):
 
 def _looks_own(text):
     """2.9.155: the open company with one letter more or less ("ECOLOG" printed for the company "ECOLOGE")."""
-    low = (text or "").casefold()
+    low = (text or "").casefold(); joined = re.sub(r"[^a-z]", "", low)  # 2.9.157: OCR joins the words ("ECOLOGELEBANONSARL")
+    if any(len(re.sub(r"[^a-z]", "", name.casefold())) >= 10 and re.sub(r"[^a-z]", "", name.casefold())[:12] in joined for name in OWN_COMPANY_NAMES): return True
     return mentions_own_company(text) or any(re.search(rf"(?<![a-z]){re.escape(w[:-1])}\w{{0,2}}(?!\w)", low) for w in _own_words() if len(w) >= 7)
 
 
@@ -173,11 +174,14 @@ def _ocr_pdf_pages(path, page_numbers=None, progress=None, cancel=None):
         if _is_photo(image):  # 2.9.97: a phone photo of a bill (dark background, often sideways)
             return _read_photo(pytesseract, image, language)
         image = _remove_table_lines(image)  # 2.9.97: the table borders hid most item rows from the OCR (1 row of 21 read)
+        # 2.9.157: a one-page scan leaves the other engines idle: the second look and the header lines start with the first reading
+        ahead = extra.submit(_tesseract_text, pytesseract, image, lang="eng", config=english_config) if extra else None
+        header = extra.submit(_ocr_header_lines, pytesseract, image, english_config) if extra else None
         text = _fix_ocr_text(_tesseract_text(pytesseract, image, lang=language, config=config))
         if _word_count(text) < 25:  # 2.9.97: almost nothing read - the page may be turned
             turned = _upright(pytesseract, image)
             if turned is not None:
-                image = turned; text = _fix_ocr_text(_tesseract_text(pytesseract, image, lang=language, config=config))
+                image = turned; ahead = header = None; text = _fix_ocr_text(_tesseract_text(pytesseract, image, lang=language, config=config))
         # PSM 6 with both languages can mistake a clear English invoice heading for another word. If key invoice
         # fields are missing, retry with English layout analysis and keep the better extraction.
         parsed = _parse_invoice_text(path, text)
@@ -185,10 +189,10 @@ def _ocr_pdf_pages(path, page_numbers=None, progress=None, cancel=None):
         amounts_conflict = all(value is not None for value in (subtotal, vat, total)) and abs(subtotal + vat - total) > max(0.05, abs(total) * 0.005)
         core_fields_missing = any(parsed.get(key) in (None, "") for key in ("invoice_number", "invoice_date", "total"))
         if "eng" in languages and (core_fields_missing or amounts_conflict):
-            alternate = _fix_ocr_text(_tesseract_text(pytesseract, image, lang="eng", config=english_config))
+            alternate = _fix_ocr_text(ahead.result() if ahead else _tesseract_text(pytesseract, image, lang="eng", config=english_config))
             if _ocr_invoice_score(path, alternate) > _ocr_invoice_score(path, text): text = alternate
         if "eng" in languages and not _labelled_invoice_date(text):
-            text = text + "\n" + _ocr_header_lines(pytesseract, image, english_config)
+            text = text + "\n" + (header.result() if header else _ocr_header_lines(pytesseract, image, english_config))
         return text
 
     # 2.9.89: the pages are drawn one by one (PDFium is not thread-safe) but read by several OCR engines at once
@@ -199,6 +203,7 @@ def _ocr_pdf_pages(path, page_numbers=None, progress=None, cancel=None):
     with PDFIUM: document = pdfium.PdfDocument(str(path))
     selected = list(range(len(document)) if page_numbers is None else page_numbers)
     texts = [""] * len(selected); pending = {}; done = 0
+    extra = ThreadPoolExecutor(max_workers=2) if len(selected) == 1 and workers >= 3 and "eng" in languages else None
     try:
         with ThreadPoolExecutor(max_workers=workers) as pool:
             for index, page_number in enumerate(selected):
@@ -212,12 +217,13 @@ def _ocr_pdf_pages(path, page_numbers=None, progress=None, cancel=None):
                         bitmap = page.render(scale=3.0); image = bitmap.to_pil(); bitmap.close()  # 2.9.97: 3x reads small table digits better
                     finally:
                         page.close()
-                pending[index] = pool.submit(lambda img: (read_image(img), img.close())[0], image)
+                pending[index] = pool.submit(lambda img: (read_image(img), None if extra else img.close())[0], image)
             if progress and not done: progress(0, len(selected))
             for index in sorted(pending):
                 texts[index] = pending[index].result(); done += 1
                 if progress: progress(done, len(selected))
     finally:
+        if extra: extra.shutdown(wait=True, cancel_futures=True)  # still reading the page image: never closed under them
         with PDFIUM: document.close()
     return texts
 
@@ -404,6 +410,16 @@ def _logical_arabic(line, turn=False):
     return re.sub(r"[0-9A-Za-z.,:/%$€#\-]+", lambda m: m.group(0)[::-1], reversed_line)
 
 
+_WORDS_TURNED = re.compile(r"الفاتورة\s+رقم|العام\s+المجموع|المضافة\s+القيمة|المشترك\s+اسم|التسجيل\s+رقم")
+_WORDS_RIGHT = re.compile(r"رقم\s+(?:ال)?فاتورة|المجموع\s+العام|القيمة\s+المضافة|اسم\s+المشترك|رقم\s+التسجيل")
+
+
+def _arabic_word_order(text):
+    """2.9.157: a PDF made by a browser gives right words in the drawn order ("الفاتورة رقم"): the words of each run are turned."""
+    if not _WORDS_TURNED.search(text) or _WORDS_RIGHT.search(text): return text
+    return re.sub(r"[\u0600-\u06FF]{2,}(?: {1,2}[\u0600-\u06FF]{2,})+", lambda m: " ".join(reversed(m[0].split())), text)
+
+
 def normalize_invoice_text(text):
     """Before reading: Arabic presentation forms -> normal letters, visual Arabic -> reading order,
     European decimals (200,00 / 1.234,56) -> 200.00 / 1,234.56."""
@@ -421,7 +437,7 @@ def normalize_invoice_text(text):
         if joined and amount_only.match(line) and re.search(r"[A-Za-z\u0600-\u06FF]{3}", joined[-1]) and not re.search(r"\d", joined[-1]):
             joined[-1] = f"{joined[-1].rstrip(' :')} : {line.strip()}"
         else: joined.append(line)
-    text = "\n".join(joined)
+    text = _arabic_word_order("\n".join(joined))
     text = re.sub(r"(?<![\d.,])(\d{1,3}(?:\.\d{3})+),(\d{2})(?![\d,])", lambda m: m.group(1).replace(".", ",") + "." + m.group(2), text)
     text = re.sub(r"(?<![\d.,])(\d+),(\d{2})(?![\d,])", r"\1.\2", text)
     return text
@@ -725,6 +741,7 @@ def _invoice_currency(text):
             return currency
 
     if re.search(r"(?i)\bU\.?\s*S\.?\s*Dollars?\b|\bAmerican\s+Dollars?\b|دولار\s+[أا]مير?كي", text): return "USD"  # 2.9.155: the amount in words
+    if re.search(r"(?<![\u0600-\u06FF])ل\s?\.\s?ل(?![\u0600-\u06FF])|\.\s?ل\s?\.\s?ل(?![\u0600-\u06FF])", text) and not re.search(r"(?i)\bUSD\b|\$|دولار", text): return "LBP"  # 2.9.157
     upper = text.upper()
     for code, marks in (
         ("LBP", ("LBP", "L.L", "ل.ل", "LL ")),
@@ -1230,17 +1247,27 @@ def _parse_invoice_text(path, text):
     is_edl = bool(re.search(r"(?i)\bedl\b|ed[li]\W{0,2}[gq]ov|électricité\s+du\s+liban|كهرباء\s+لبنان|\btranches?\b.*\bbranchement|\bbranchement\b.*\btranches?\b", text, re.S))
     if is_edl and not (result.get("supplier_hint") or "").strip():
         result["supplier_hint"] = "Electricité du Liban (EDL)"
+    if is_edl and not (top and mentions_own_company(top[0])): result["party_name"] = "Electricité du Liban (EDL)"  # 2.9.157: never the subscriber
+    elif re.search(r"(?i)\bogero\b|أوجيرو", "\n".join(top)): result["party_name"] = "OGERO"
     if is_edl and not bill and (result.get("total") is None or result.get("subtotal") is None):
         edl = _edl_from_base(text)  # 2.9.118: a photo where only the base amount could be read
         if edl:
             result.update(edl); result["currency"] = result.get("currency") or "LBP"
             inferred.append("EDL bill: VAT 11% of the base, 100,000 stamp, total rounded up to the thousand - check against the bill")
+    partial = result["items"] and result.get("subtotal") and abs(sum(i["total"] for i in result["items"]) - result["subtotal"]) > 0.05  # 2.9.157: only some rows read
+    if partial and not bill: result["items"] = invoice_amounts.scanned_rows(text, result.get("subtotal")) or result["items"]
     if not result["items"] and not bill:  # 2.9.156
-        result["items"] = invoice_amounts.unit_rows(text, result.get("subtotal"))
+        result["items"] = invoice_amounts.unit_rows(text, result.get("subtotal")) or invoice_amounts.scanned_rows(text, result.get("subtotal"))
         if len(result["items"]) == 1 and not result.get("asset_name"): result["asset_name"] = result["items"][0]["description"]
     if _own_words() and not mentions_own_company("\n".join(top)):
         tax_number = invoice_amounts.supplier_tax_number(text, _looks_own, OWN_TAX_NUMBERS)
         if tax_number: result["party_tax_number"] = tax_number
+    if result.get("vat") and result.get("total") and result.get("subtotal") is None:  # 2.9.157: base + VAT + stamp and rounding without VAT
+        rest = [(a, round(result["total"] - result["vat"] - a, 2)) for a in invoice_amounts.printed(text) if abs(a * 0.11 - result["vat"]) <= max(0.02, 1.0 if a > 100000 else 0)]
+        rest = [(a, more) for a, more in rest if 0 <= more <= max(result["total"] * 0.06, 101000 if result["currency"] == "LBP" else 0)]
+        if len(rest) == 1:
+            (base, more), = rest; result["subtotal"] = round(base + more, 2)
+            if more: result["taxable_subtotal"], result["exempt_subtotal"] = base, more
     if result.get("vat") and result.get("subtotal") and result.get("total") and result["subtotal"] == result["total"] and result["vat"] > result["total"] * 0.12:
         result["vat"] = None  # 2.9.156: "Hotel tax 100.00" is a line of an invoice without VAT (amount before VAT = total)
     result["inferred"] = inferred

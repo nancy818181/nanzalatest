@@ -133,6 +133,7 @@ class ExpensesMixin:
     def new_expense(self):
         f = self.expense_form; v = f["vars"]; f["id"] = None; f["pdf"] = None; f["vat_typed"] = False; f["pdf_vat_review"] = False; f["pdf_suggested_type"] = ""
         f["supplier_hint"] = ""  # 2.9.120: the supplier read on the PDF (the posting rule is learned for it)
+        f["use"].set("Mixed (partial deduction)"); f["utilities_answer"] = None  # 2.9.157: the VAT use of the expense before is not this one's
         f["carried_accounts"] = {key: v[key].get() for key in ("account", "no_vat_account")}  # kept for typing; a PDF brings its own
         f["org"].set("Yes")
         for key in ("description", "with_vat", "without_vat", "vat", "reference"): v[key].set("")
@@ -158,11 +159,11 @@ class ExpensesMixin:
     def fill_expense_from_reading(self, path, data):
         """The reading of the PDF (local, or 2.9.120 Azure) in the new expense."""
         from desktop_stage3_common import review_handwriting
-        data = review_handwriting(self, path, data, force=True)
+        data = review_handwriting(self, path, data, force=True, direct=True)  # 2.9.157: no window when the reading is sure
         if data is None: return
         f = self.expense_form; v = f["vars"]; f["pdf"] = path
         from desktop_document_pane import show_file_beside
-        show_file_beside(self, f.get("find_box"), "To save", path)
+        show_file_beside(self, f.get("find_box"), data.get("read_note") or "To save", path)
         f["pdf_suggested_type"] = data.get("suggested_type") or ""
         f["pdf_vat_review"] = True
         f["vat_typed"] = True
@@ -192,6 +193,8 @@ class ExpensesMixin:
         rule_note = ExpensesMixin.apply_expense_rule(self, supplier, data.get("text") or "", [v["description"].get()]) if supplier else ""
         self.expense_amounts_changed("none")
         rule_note = rule_note or ExpensesMixin.expense_recognition_note(data)
+        from desktop_stage3_common import utilities_use
+        rule_note = "; ".join(note for note in (utilities_use(f, data), rule_note) if note)
         suggestion=f["pdf_suggested_type"]
         f["pdf_label"].config(text=f"{Path(path).name}: {data.get('notes', '')}" +
                               (f"; Suggested Type: {suggestion} (review before Save)" if suggestion else
@@ -312,6 +315,8 @@ class ExpensesMixin:
 
     def save_expense(self):
         f = self.expense_form
+        from desktop_stage3_common import ask_utilities_use
+        if isinstance(self, tk.Misc) and not ask_utilities_use(self, f, f["vars"]["account"].get(), _num(f["vars"]["vat"].get()), f["vars"]["date"].get()): return  # 2.9.157
         try: payload = self.expense_payload()
         except ValueError as exc: return messagebox.showwarning("Expenses", str(exc))
         suggestion=f.get("pdf_suggested_type")

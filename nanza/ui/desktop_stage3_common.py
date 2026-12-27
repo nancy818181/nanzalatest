@@ -375,8 +375,63 @@ def handwriting_review_image(path, page=0):
         with Image.open(preview) as source: return source.copy()
 
 
-def review_handwriting(app, path, data, force=False):
+UTILITIES_USE = next(label for label, use in PURCHASE_USES.items() if use == "utilities")
+UTILITY_ACCOUNTS = {"62633": "water", "62634": "electricity", "62615": "telephone / internet", "626120001": "vehicle fuel"}
+
+
+def utilities_use(form, data):
+    """2.9.157: a bill of electricity, water, telephone, internet or gasoline: its VAT is not recovered (Budget Law 2026, Art. 30). Returns the note."""
+    from database_common import iso_date
+    from invoice_classification import vat_not_recovered
+    if not data or not data.get("vat"): return ""
+    try: day = iso_date(data.get("invoice_date") or "")
+    except ValueError: return ""
+    if not vat_not_recovered(data.get("text") or "", data.get("expense_category"), day):
+        if data.get("expense_category"): form["utilities_answer"] = "reader"  # a courier, diesel...: read as such, not asked again
+        return ""
+    form["use"].set(UTILITIES_USE); return "VAT NOT recovered: utilities (Budget Law 2026, Art. 30)"
+
+
+def ask_utilities_use(app, form, account, vat, day):
+    """Before Save, an entry typed by hand on a utilities account whose VAT would be recovered. Returns False when Save is cancelled."""
+    from database_common import iso_date
+    from vat_return import BUDGET_2026_FROM
+    code = "".join(ch for ch in str(account or "").split(" - ", 1)[0] if ch.isdigit())
+    name = next((word for start, word in UTILITY_ACCOUNTS.items() if code.startswith(start)), None)
+    try: late = iso_date(day) >= BUDGET_2026_FROM
+    except ValueError: late = False
+    if not name or not late or not vat or PURCHASE_USES.get(form["use"].get()) not in ("mixed", "taxable") or form.get("utilities_answer") in (code, "reader"): return True
+    answer = messagebox.askyesnocancel("VAT not recovered", f"This is on the {name} account.\nFrom 10-02-2026 the VAT on electricity, water, telephone, internet and gasoline is not "
+                                       "recovered (Budget Law 2026, Art. 30).\n\nYes: VAT not recovered (Utilities)\nNo: keep it as it is (courier, diesel...)", parent=app)
+    if answer is None: return False
+    if answer: form["use"].set(UTILITIES_USE)
+    else: form["utilities_answer"] = code
+    return True
+
+
+def direct_reading(app, path, data):
+    """2.9.157: the reading of a PDF with its own text (no OCR), every field found, HT + VAT = total, a new invoice, nothing to warn about:
+    it goes to the entry form without the review window. The document stays beside the entry and nothing is posted before Save.
+    None: the window is needed."""
+    if not isinstance(app, tk.Misc) or Path(path).suffix.lower() != ".pdf" or data.get("ocr_used") or data.get("reader") or data.get("inferred"): return None
+    if any(data.get(key) in (None, "") for key in ("invoice_number", "invoice_date", "currency", "party_name", "subtotal", "vat", "total")): return None
+    if abs(data["subtotal"] + data["vat"] - data["total"]) > 0.02 or not 0 < data["total"]: return None
+    from desktop_invoice_intake import annotate
+    result = reviewed_invoice_checks(app, annotate(app, dict(data)))
+    if result.get("document_type") not in ("invoice", "receipt") or result.get("duplicate_candidates"): return None
+    notes = [note for note in result["review_warnings"] if not note.startswith("Human review required")]
+    unclear_date = [note for note in notes if note.startswith("Ambiguous numeric date")]
+    if len(notes) > len(unclear_date): return None
+    result.pop("_review_accounts", None); result["document_type"] = "invoice"
+    result["read_note"] = f"CHECK THE DATE {result['invoice_date']} (day-month), then Save" if unclear_date else "Read from the PDF: check, then Save"
+    return result
+
+
+def review_handwriting(app, path, data, force=False, direct=False):
     """Review extracted values beside the source before they can fill an entry form."""
+    if data and direct:
+        sure = direct_reading(app, path, data)
+        if sure is not None: return sure
     if not data: return data
     from pdf_import import IMAGE_SUFFIXES
     photo_review = Path(path).suffix.lower() in IMAGE_SUFFIXES and (data.get("review_required") or data.get("ocr_used"))

@@ -148,6 +148,21 @@ def expense_classification(text):
             "candidates": candidates, "review_required": True}
 
 
+def vat_not_recovered(text, category, day=""):
+    """2.9.157: consumption of electricity, water, telephone, internet and gasoline: no VAT recovery from 10-02-2026 (Budget Law 2026, Art. 30).
+    Couriers and post, bottled water and diesel are not on that list: they are left to the user. `day`: YYYY-MM-DD."""
+    from vat_return import BUDGET_2026_FROM
+    if not category or str(day or "") < BUDGET_2026_FROM: return False
+    text = text or ""
+    if category == "Electricity": return True
+    if category == "Water": return not re.search(r"(?i)\bmineral\b|\bspring\b|\bgallons?\b|\bbottles?\b|عبو(?:ة|ات)|غالون", text)
+    if category == "Telecom":
+        shipping = re.search(r"(?i)\bcourier\b|\bshipment\b|\bparcel\b|\bregistered\s+mail\b|\bpostage\b|\baramex\b|\bDHL\b|\bfedex\b|\bliban\s*post\b", text)
+        return not shipping
+    return category == "Vehicle fuel" and bool(re.search(r"(?i)\bgasoline\b|\bpetrol\b|\bunleaded\b|\bessence\b|\b9[58]\s*(?:oct|ron)|بنزين",
+        text)) and not re.search(r"(?i)\bdiesel\b|\bmazout\b|مازوت", text)
+
+
 def expense_category(text):
     """Return a single supported category; ties require a choice by the user."""
     return expense_classification(text)["category"]

@@ -698,7 +698,7 @@ class OcrPageTests(unittest.TestCase):
             with patch("desktop_stage3.filedialog.askopenfilename",return_value=str(path)), \
                  patch("desktop_purchases.read_invoice_pdf",return_value=data), \
                  patch("desktop_expenses.read_invoice_pdf",return_value=data), \
-                 patch("desktop_stage3_common.review_handwriting",side_effect=lambda _app,_path,value,force=False:{**value,"intake_reviewed":True}), \
+                 patch("desktop_stage3_common.review_handwriting",side_effect=lambda _app,_path,value,force=False,direct=False:{**value,"intake_reviewed":True}), \
                  patch("desktop_stage3.simpledialog.askstring",return_value=None):
                 Stage3Mixin.choose_purchase_pdf(purchase)
                 Stage3Mixin.choose_expense_pdf(expense)
@@ -741,7 +741,7 @@ class OcrPageTests(unittest.TestCase):
                 "subtotal": 20, "vat": 0, "notes": "Read from PDF - please check"}
             with patch("desktop_stage3.filedialog.askopenfilename", return_value=str(path)), \
                  patch("desktop_purchases.read_invoice_pdf", return_value=data), \
-                 patch("desktop_stage3_common.review_handwriting",side_effect=lambda _app,_path,value,force=False:{**value,"intake_reviewed":True}):
+                 patch("desktop_stage3_common.review_handwriting",side_effect=lambda _app,_path,value,force=False,direct=False:{**value,"intake_reviewed":True}):
                 Stage3Mixin.choose_purchase_pdf(screen)
             self.assertEqual(rows[0]["item_code"], "ITM-00001")
             self.assertEqual(rows[0]["name"], "Blue pens")
@@ -853,14 +853,14 @@ class OcrPageTests(unittest.TestCase):
                 "party_name": "Supplier Co", "currency": "USD", "subtotal": 100, "notes": "Please check"}
         with patch("desktop_v22.filedialog.askopenfilename", return_value="sales.pdf"), \
              patch("pdf_import.read_invoice_pdf", return_value=data), \
-             patch("desktop_stage3_common.review_handwriting",side_effect=lambda _app,_path,value,force=False:{**value,"intake_reviewed":True}), \
+             patch("desktop_stage3_common.review_handwriting",side_effect=lambda _app,_path,value,force=False,direct=False:{**value,"intake_reviewed":True}), \
              patch("desktop_v22.messagebox.showinfo"):
             V22Mixin.import_sales_pdf(screen)
         self.assertEqual(number.get(), "SUP-42")
 
         screen.run_ai_task = lambda _worker, show: show(data)
         with patch("desktop_stage3.filedialog.askopenfilename", return_value="sales.pdf"), \
-             patch("desktop_stage3_common.review_handwriting",side_effect=lambda _app,_path,value,force=False:{**value,"intake_reviewed":True}), \
+             patch("desktop_stage3_common.review_handwriting",side_effect=lambda _app,_path,value,force=False,direct=False:{**value,"intake_reviewed":True}), \
              patch("desktop_stage3.messagebox.showinfo"):
             Stage3Mixin.ai_read_sales_pdf(screen)
         self.assertEqual(number.get(), "SUP-42")
@@ -869,7 +869,7 @@ class OcrPageTests(unittest.TestCase):
         data["invoice_number"] = ""
         with patch("desktop_v22.filedialog.askopenfilename", return_value="sales.pdf"), \
              patch("pdf_import.read_invoice_pdf", return_value=data), \
-             patch("desktop_stage3_common.review_handwriting",side_effect=lambda _app,_path,value,force=False:{**value,"intake_reviewed":True}), \
+             patch("desktop_stage3_common.review_handwriting",side_effect=lambda _app,_path,value,force=False,direct=False:{**value,"intake_reviewed":True}), \
              patch("desktop_v22.messagebox.showinfo"):
             V22Mixin.import_sales_pdf(screen)
         self.assertEqual(number.get(), "AUTO-FROM-DATE")
