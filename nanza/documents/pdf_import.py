@@ -89,8 +89,8 @@ def mentions_own_company(text):
 
 
 def _looks_own(text):
-    """2.9.155: the open company with one letter more or less ("ECOLOG" printed for the company "ECOLOGE")."""
-    low = (text or "").casefold(); joined = re.sub(r"[^a-z]", "", low)  # 2.9.157: OCR joins the words ("ECOLOGELEBANONSARL")
+    """2.9.155: the open company with one letter more or less ("CEDAR" printed for the company "CEDARS")."""
+    low = (text or "").casefold(); joined = re.sub(r"[^a-z]", "", low)  # 2.9.157: OCR joins the words ("CEDARSTRADINGSARL")
     if any(len(re.sub(r"[^a-z]", "", name.casefold())) >= 10 and re.sub(r"[^a-z]", "", name.casefold())[:12] in joined for name in OWN_COMPANY_NAMES): return True
     return mentions_own_company(text) or any(re.search(rf"(?<![a-z]){re.escape(w[:-1])}\w{{0,2}}(?!\w)", low) for w in _own_words() if len(w) >= 7)
 
