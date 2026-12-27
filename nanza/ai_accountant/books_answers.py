@@ -184,7 +184,8 @@ def vat_summary(database, entities, day, user):
     names = [f"Q{r['quarter']} {r['year']}" for r in results]; rows = []
     for name, r in zip(names, results):
         t = r["totals_lbp"]
-        rows.append([name, number(t["total_output"]), number(t["total_input"]), number(r["credit_brought_forward_lbp"]), number(r["payable_lbp"]), number(r["credit_carried_forward_lbp"]), r["status"]])
+        rows.append([name, number(t["total_output"]), number(t["total_input"]), number(r["credit_brought_forward_lbp"]),
+                     number(r["payable_lbp"]), number(r["credit_carried_forward_lbp"]), r["status"]])
     said = [f"{name}: " + (f"VAT payable {money(r['payable_lbp'], r)}" if r["payable_lbp"] else f"VAT credit {money(r['credit_carried_forward_lbp'], r)}"
                            if r["credit_carried_forward_lbp"] else "no VAT due") for name, r in zip(names, results)]
     notes = ["VAT is declared by whole quarters."] if (start[5:], end[5:]) not in ((f"{q * 3 - 2:02d}-01", vat_return.quarter_range(2025, q)[1][5:]) for q in range(1, 5)) else []

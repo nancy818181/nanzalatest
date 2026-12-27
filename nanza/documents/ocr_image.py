@@ -41,6 +41,16 @@ def _upright(pytesseract, image):
         return best if best_words >= 15 else None
 
 
+def _upside_down(engine, image):
+    """2.9.157: 90 / 180 / 270 when the page of a scan is turned (a page upside down gives many "words", all wrong), else 0."""
+    try:
+        found = engine.image_to_osd(image, timeout=30)
+        angle = int(re.search(r"Rotate:\s*(\d+)", found).group(1)); sure = float(re.search(r"Orientation confidence:\s*([\d.]+)", found).group(1))
+        return angle if sure >= 1.5 else 0
+    except (RuntimeError, OSError, ValueError, AttributeError):  # no orientation data, or too little text: the page is read as it is
+        return 0
+
+
 def _otsu(gray):
     import numpy as np
     from PIL import Image

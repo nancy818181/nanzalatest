@@ -185,12 +185,18 @@ def _ocr_pdf_pages(path, page_numbers=None, progress=None, cancel=None):
         # PSM 6 with both languages can mistake a clear English invoice heading for another word. If key invoice
         # fields are missing, retry with English layout analysis and keep the better extraction.
         parsed = _parse_invoice_text(path, text)
+        if any(parsed.get(key) in (None, "") for key in ("invoice_number", "invoice_date", "total")):  # 2.9.157: a turned page gives words too, all wrong
+            angle = _upside_down(pytesseract, image)
+            if angle:
+                turned = image.rotate(-angle, expand=True); again = _fix_ocr_text(_tesseract_text(pytesseract, turned, lang=language, config=config))
+                if _ocr_invoice_score(path, again) > _ocr_invoice_score(path, text): image = turned; ahead = header = None; text = again; parsed = _parse_invoice_text(path, text)
         subtotal, vat, total = (parsed.get(key) for key in ("subtotal", "vat", "total"))
         amounts_conflict = all(value is not None for value in (subtotal, vat, total)) and abs(subtotal + vat - total) > max(0.05, abs(total) * 0.005)
         core_fields_missing = any(parsed.get(key) in (None, "") for key in ("invoice_number", "invoice_date", "total"))
         if "eng" in languages and (core_fields_missing or amounts_conflict):
             alternate = _fix_ocr_text(ahead.result() if ahead else _tesseract_text(pytesseract, image, lang="eng", config=english_config))
             if _ocr_invoice_score(path, alternate) > _ocr_invoice_score(path, text): text = alternate
+        if "ara" in languages: text = _arabic_heading(pytesseract, image, text)
         if "eng" in languages and not _labelled_invoice_date(text):
             text = text + "\n" + (header.result() if header else _ocr_header_lines(pytesseract, image, english_config))
         return text
@@ -282,7 +288,7 @@ def _without_copies(texts):
 
 # 2.9.138 consolidation: image preparation helpers live in ocr_image.py; the names stay importable from here.
 from ocr_image import (  # noqa: F401
-    _fix_ocr_text, _is_photo, _otsu, _remove_table_lines, _tesseract_text, _upright, _word_count,
+    _fix_ocr_text, _is_photo, _otsu, _remove_table_lines, _tesseract_text, _upright, _upside_down, _word_count,
 )
 
 
@@ -324,7 +330,25 @@ def _read_photo(pytesseract, image, language):
         for candidate in prepared: candidate.close()
     # Do not concatenate alternative OCR readings: their digits can form a false balanced total.
     candidates=[_fix_ocr_text(text) for text in candidates if text.strip()]
-    return max(candidates,key=_photo_reading_score) if candidates else ""
+    best=max(candidates,key=_photo_reading_score) if candidates else ""
+    if "ara" in language and len(re.findall(r"[\u0621-\u064a]{3,}",arabic))>=6:  # 2.9.157: an Arabic paper: its letterhead, straightened
+        try:
+            import numpy as np
+            from ocr_photo import straighten
+            from PIL import Image
+            best=_arabic_heading(pytesseract,Image.fromarray(straighten(np.asarray(image.convert("RGB")))),best if len(re.findall(r"[\u0621-\u064a]{3,}",best))>=6 else best+"\n"+arabic)
+        except (ImportError,OSError,ValueError,RuntimeError): logging.getLogger("saber.pdf").debug("Letterhead not read",exc_info=True)
+    return best
+
+
+def _arabic_heading(pytesseract, image, text):
+    """2.9.157: the large letterhead of an Arabic page is read better smaller and by itself: the name, and the number when the page gave none."""
+    if len(re.findall(r"[\u0621-\u064a]{3,}", text)) < 6: return text
+    import invoice_text
+    top = image.convert("L").crop((0, 0, image.width, image.height // 5)); top = top.resize((max(1, top.width // 2), max(1, top.height // 2)))
+    heading = invoice_text.tidy(_tesseract_text(pytesseract, top, lang="ara", config="--psm 6")); name = invoice_text.arabic_name(heading, _looks_own)
+    number = "" if _invoice_number(invoice_text.tidy(text)) else _invoice_number(heading)
+    return "\n".join(part for part in (name, f"رقم الفاتورة: {number}" if number else "", text) if part)
 
 
 COMPLETE_READING = 13  # number, date, currency and three amounts that add up
@@ -424,13 +448,16 @@ def normalize_invoice_text(text):
     """Before reading: Arabic presentation forms -> normal letters, visual Arabic -> reading order,
     European decimals (200,00 / 1.234,56) -> 200.00 / 1,234.56."""
     import unicodedata
-    text = unicodedata.normalize("NFKC", text or "")
+    # 2.9.157: the joined letters lam-alef are one sign: kept as one until the drawn lines are turned ("اتصاالت" for "اتصالات")
+    text = (text or "").translate({0xFEF5: 0xE001, 0xFEF6: 0xE001, 0xFEF7: 0xE002, 0xFEF8: 0xE002, 0xFEF9: 0xE003, 0xFEFA: 0xE003, 0xFEFB: 0xE000, 0xFEFC: 0xE000})
+    text = unicodedata.normalize("NFKC", text)
     text = text.translate(str.maketrans("یکھۀ", "يكهه"))  # 2.9.85: Persian yeh / keheh / heh of Lebanese fonts -> Arabic
     source = text.splitlines(); lines = [_logical_arabic(line) for line in source]
     known = sum(1 for line in source if any(h in line for h in _ARABIC_HINTS))
     if sum(1 for before, after in zip(source, lines) if before != after) > known:
         # 2.9.150: the document is written in drawn order: its other lines (names, descriptions) are turned too
         lines = [_logical_arabic(line, turn=True) for line in source]
+    lines = [line.translate({0xE000: "\u0644\u0627", 0xE001: "\u0644\u0622", 0xE002: "\u0644\u0623", 0xE003: "\u0644\u0625"}) for line in lines]
     # a label alone on its line followed by a line that is only an amount (common with right-to-left layouts): read them together
     joined = []; amount_only = re.compile(r"^\s*[-+]?[\d.,]+\s*(?:USD|LBP|EUR|AED|SAR|L\.?L\.?|\$|€|ل\.ل\.?)?\s*$", re.I)
     for line in lines:
@@ -468,7 +495,10 @@ def _amount_after(text, keywords):
         for keyword in keywords:
             end = _keyword_end(line, keyword)
             if end is None: continue
-            numbers = re.findall(AMOUNT, line[end:])
+            numbers = []; stop = -1
+            for match in re.finditer(AMOUNT, line[end:]):  # 2.9.157: "882.50050" is 882.50 and a currency sign read as figures
+                if match.start() != stop: numbers.append(match.group(1))
+                stop = match.end()
             values = [v for v in (_number(n) for n in numbers) if v is not None]
             if values:
                 found = values[-1]
@@ -592,14 +622,14 @@ def _invoice_number(text):
     proforma = re.search(r"(?i)pro-?\s?forma\s*(?:no\.?|number|#)?\s*[:#]\s*([A-Z\d][A-Z\d.\-/]{2,30})", text)  # 2.9.97: PROFORMA#:PF.HO.25.0000005
     if proforma and any(ch.isdigit() for ch in proforma.group(1)): return proforma.group(1).strip(".-/")
     same_line = re.compile(
-        r"(?:invoice|inv\b|facture|فاتورة|رقم[^\S\n]*(?:ال)?فاتورة|n°[^\S\n]*facture|bill)"
+        r"(?:invoice|inv\b\.?|facture|فاتورة|رقم[^\S\n]*(?:ال)?فاتورة|n°[^\S\n]*facture|bill)"
         r"[^\S\n]*(?:no\.?|number|num|#|n°|رقم)?[^\S\n]*[:#.]?[^\S\n]*([A-Z\d][A-Z\d\-/]{1,24})", re.I)
     for match in same_line.finditer(text):  # 2.9.87
         candidate = _normalize_amount_line(match.group(1)).strip("-/")
         if any(char.isdigit() for char in candidate) and not re.fullmatch(r"\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}", candidate):
             return candidate
     pattern = re.compile(
-        r"(?:invoice|inv\b|facture|فاتورة|رقم\s*(?:ال)?فاتورة|n°\s*facture|bill)"
+        r"(?:invoice|inv\b\.?|facture|فاتورة|رقم\s*(?:ال)?فاتورة|n°\s*facture|bill)"
         r"\s*(?:no\.?|number|num|#|n°|رقم)?\s*[:#.]?\s*([A-Z\d][A-Z\d\-/]{1,24})",
         re.I,
     )
@@ -765,7 +795,7 @@ def _invoice_total_after(text):
     ]
     return _amount_after(
         "\n".join(lines),
-        ("grand total", "total amount", "amount due", "net to pay", "total ttc",
+        ("grand total", "total amount", "amount due", "net to pay", "total ttc", "net a payer", "net à payer", "amount payable", "montant total",
          "sum of", "total", *ARABIC_TOTAL),
     )
 
@@ -856,6 +886,11 @@ def _line_items(text):
         quantity = _number(match.group("quantity"))
         unit_price = _number(match.group("unit_price"))
         total = _number(match.group("total"))
+        words = line.split()
+        if None not in (quantity, unit_price, total) and abs(quantity * unit_price - total) > max(0.05, abs(total) * 0.03) and len(words) > 3:
+            # 2.9.157: "Hinge 4 inch 5 6 25,029,000 150,174,000": two amounts side by side are not one amount with a space in it
+            last = [_number(word) if re.fullmatch(r"\d[\d,]*(?:\.\d+)?", word) else None for word in words[-3:]]
+            if None not in last: quantity, unit_price, total = last; description = " ".join(words[:-3]).strip(" -:|")
         if quantity is None or unit_price is None or total is None or quantity <= 0:
             continue
         if abs(quantity * unit_price - total) > max(0.05, abs(total) * 0.03):
@@ -1164,7 +1199,8 @@ def _foreign_currency_from_lbp_vat(text, vat):
 
 
 def _parse_invoice_text(path, text):
-    path = Path(path); text = normalize_invoice_text(text)
+    import invoice_text  # 2.9.157
+    path = Path(path); text = invoice_text.tidy(normalize_invoice_text(text)); figures = invoice_text.amount_lines(text)
     result = {"file": path.name, "path": str(path), "text": text, "invoice_number": "", "invoice_date": "", "party_name": "", "currency": "",
               "subtotal": None, "vat": None, "total": None, "items": [], "notes": ""}
     result["suggested_type"] = suggest_invoice_type(text)
@@ -1181,11 +1217,13 @@ def _parse_invoice_text(path, text):
         result["invoice_number"] = _document_reference_number(text) or ""   # a date is never the invoice number
     result["invoice_date"] = _invoice_date(text)
     result["currency"] = _invoice_currency(text)
-    result["total"] = _invoice_total_after(text)
-    result["vat"] = _vat_amount_after(text, result["currency"])
+    result["total"] = _invoice_total_after(figures)
+    result["vat"] = _vat_amount_after(figures, result["currency"])
     if result["vat"] in range(1990, 2101) and result["total"] and result["vat"] > result["total"] / 2:
         result["vat"] = None  # 2.9.150: the year of "Municipal tax 2026" is not an amount
-    result["subtotal"] = _amount_after(text, ("subtotal", "sub-total", "sub total", "before vat", "total ht", "net amount", "excl", *ARABIC_SUBTOTAL))
+    result["subtotal"] = _amount_after(figures, ("subtotal", "sub-total", "sub total", "before vat", "total ht", "net amount", "excl", *ARABIC_SUBTOTAL))
+    if result["vat"] and result["subtotal"] and result["vat"] > result["subtotal"] and abs(result["vat"] / 100 - result["subtotal"] * 0.11) <= 0.02:
+        result["vat"] = round(result["vat"] / 100, 2)  # 2.9.157: 102.58 read as 10258
     if result["subtotal"] is None:
         result["subtotal"] = _subtotal_from_tax_breakdown(text)
     reconciled = _subtotal_reconciling_vat(text, result["vat"], result["total"])
@@ -1193,7 +1231,9 @@ def _parse_invoice_text(path, text):
             or abs(result["subtotal"] + result["vat"] - result["total"]) > max(0.05, abs(result["total"]) * 0.005)):
         result["subtotal"] = reconciled
     result["party_name"] = _supplier_name(text)
-    top = [line for line in text.splitlines() if line.strip()][:4]
+    top = [line for line in text.splitlines() if line.strip() and not _BUYER.search(line)][:4]  # 2.9.157: "Bill to: us" near the top is not our letterhead
+    if not result["party_name"] or not re.search(r"[A-Za-z]{3}|[\u0621-\u064a]{2,}\s+[\u0621-\u064a]{2}", result["party_name"]):
+        result["party_name"] = invoice_text.arabic_name(text, _looks_own) or result["party_name"]
     if mentions_own_company("\n".join(top)):  # 2.9.87: the company issued this document (a sales invoice): the party is the customer
         result["party_name"] = _bill_to_name(text) or result["party_name"]
     result["items"] = _line_items(text)
@@ -1229,12 +1269,13 @@ def _parse_invoice_text(path, text):
             for key, value in zip(("subtotal", "vat", "total"), triple):
                 if result.get(key) is None: result[key] = value; inferred.append(key)
     import invoice_amounts  # 2.9.155
+    inferred.extend(invoice_text.arabic_sum(result, _amount_after))
     inferred.extend(invoice_amounts.settle(result, text))
     foreign = _foreign_currency_from_lbp_vat(text, result["vat"])
     if foreign and result.get("currency") in ("", "LBP", None):
         result["currency"] = foreign[0]
         inferred.append(f"currency {foreign[0]} (the LBP amount is the VAT at about {foreign[1]:,} LBP)")
-    _reconcile_with_lines(result, text, inferred)  # 2.9.97
+    _reconcile_with_lines(result, figures, inferred)  # 2.9.97; 2.9.157: without the total before the discount
     settled = result.get("currency") in ("USD", "EUR", "AED") and result.get("vat") and invoice_amounts.adds_up(result)  # 2.9.155: not the LBP column beside it
     bill = None if settled else _utility_bill(text)  # 2.9.97: EDL / water / telephone bills: base + 11% VAT + stamp and rounding
     subtotal, vat, total = (result.get(k) for k in ("subtotal", "vat", "total"))
@@ -1255,7 +1296,8 @@ def _parse_invoice_text(path, text):
             result.update(edl); result["currency"] = result.get("currency") or "LBP"
             inferred.append("EDL bill: VAT 11% of the base, 100,000 stamp, total rounded up to the thousand - check against the bill")
     partial = result["items"] and result.get("subtotal") and abs(sum(i["total"] for i in result["items"]) - result["subtotal"]) > 0.05  # 2.9.157: only some rows read
-    if partial and not bill: result["items"] = invoice_amounts.scanned_rows(text, result.get("subtotal")) or result["items"]
+    if partial and (bill or is_edl): result["items"] = []  # 2.9.157: the tranches of an electricity bill are not items
+    elif partial: result["items"] = invoice_amounts.scanned_rows(text, result.get("subtotal")) or result["items"]
     if not result["items"] and not bill:  # 2.9.156
         result["items"] = invoice_amounts.unit_rows(text, result.get("subtotal")) or invoice_amounts.scanned_rows(text, result.get("subtotal"))
         if len(result["items"]) == 1 and not result.get("asset_name"): result["asset_name"] = result["items"][0]["description"]
@@ -1354,7 +1396,8 @@ def _reconcile_with_lines(result, text, inferred):
 
 _ADDRESS = re.compile(r"\b(?:invoice|facture|date|tel|phone|fax|page|www|street|floor|flr|level|block|bldg|building|towers?|avenue|road|highway|"
                       r"zone|secteur|capital|mof|vat|client|customer|address|original|ref|account|ministry|department|description|"
-                      r"statement|period|balance)\b|@|p\.?\s*o\.?\s*box|b\.p\.|imm\.|\br\.?c\.?\b|v\.a\.t|bill\s+to|name\s*:|^copy$|receipts?$|pre-?bill|a/c", re.I)
+                      r"statement|period|balance|currency|devise)\b|@|p\.?\s*o\.?\s*box|b\.p\.|imm\.|\br\.?c\.?\b|v\.a\.t|bill\s+to|name\s*:|^copy$|receipts?$|pre-?bill|a/c", re.I)
+_TABLE_WORDS = re.compile(r"\b(?:description|d[ée]signation|qty|qt[ée]|quantity|unit|price|prix|montant|amount|total)\b")
 _COMPANY_FORM = re.compile(r"\b(?:s\.?a\.?l|s\.?a\.?r\.?l|sarl|llc|l\.l\.c|ltd|limited|inc|co\.|c\.s\.?|group|fze|fzco|est\.?|"
                            r"establishment|trading|company|center|centre|shipping|logistics|est)\b|شركة|مؤسسة", re.I)
 
@@ -1364,6 +1407,7 @@ def _supplier_name(text):
     'Bill to' lines are skipped, the open company (the buyer) is never taken, and a line with a company form
     (SAL, SARL, LLC, Group ...) in the first lines wins over a plain first line."""
     # 2.9.155: what follows "Sold to / Deliver to / Client name" is the buyer, not the supplier
+    import invoice_text
     seller = "\n".join("   ".join(part for part in re.split(r"\s{3,}|\t|(?=\bDeliver(?:ed)?\s+To\b)", line) if not _BUYER.search(part)) for line in text.splitlines())
     known = _known_party_in(seller)
     if known: return known[:60]
@@ -1372,10 +1416,14 @@ def _supplier_name(text):
         if index == 8: early = len(candidates)
         for segment in re.split(r"\s{3,}|\t", line.strip()):
             clean = re.sub(r"^\W*\w{0,8}\s*[>»|\]}]+\s*", "", segment.strip()).strip() or segment.strip()  # OCR logo junk ("BCC >")
+            clean = invoice_text.beside_labels(clean)  # 2.9.157: "Invoice No: INV-71 Pencil House SARL"
+            clean = re.sub(r"^(?:[A-Z]{1,5}-)?\d[\d/\-]*\s+(?=[A-Za-z]{3})", "", clean)
             clean = re.split(r"(?i)\s(?:www\.|e-?mail\b|tel\b|fax\b|phone\b|invoice\b|date\b)", " " + clean)[0].strip()  # name, then contacts on the same line
             clean = clean.strip(" -:|,.")
             if len(clean) < 3 or sum(ch.isalpha() for ch in clean) < 3 or _ADDRESS.search(clean): continue
             if re.fullmatch(r"[\W\d]*\w{1,3}[\W\d]*", clean): continue
+            if re.fullmatch(r"(?i)\W*(?:s\.?a\.?r?\.?l|sarl|sal|llc|ltd)\W*", clean): continue  # 2.9.157: a company form alone, or the heading of the table
+            if len(set(_TABLE_WORDS.findall(clean.casefold()))) >= 3: continue
             if _looks_own(clean): continue
             candidates.append(clean)
         if len(candidates) >= 12: break

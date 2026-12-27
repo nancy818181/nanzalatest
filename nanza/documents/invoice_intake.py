@@ -89,9 +89,9 @@ def number(value):
 
 def document_kind(text):
     for kind, pattern in (
-        ("credit_note", r"credit\s+note|avoir|اشعار\s*دائن"),
+        ("credit_note", r"credit\s+note|\bavoir\b|اشعار\s*دائن"),
         ("debit_note", r"debit\s+note|note\s+de\s+debit|اشعار\s*مدين"),
-        ("quotation", r"quotation|devis|عرض\s*سعر"),
+        ("quotation", r"quotation|\bdevis\b|عرض\s*سعر"),
         ("delivery_note", r"delivery\s+note|bon\s+de\s+livraison|سند\s*تسليم"),
         ("invoice", r"invoice|facture|فاتورة|فاتوره"),
         ("receipt", r"receipt|recu|ايصال"),

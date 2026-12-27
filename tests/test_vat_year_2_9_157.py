@@ -35,7 +35,8 @@ class VatYearTest(unittest.TestCase):
     def test_a_passenger_car_agrees_with_the_books_and_is_closed(self):
         self.invoice("S1", "sales", "05-07-2026", 100000); self.invoice("CAR", "purchases", "15-08-2026", 50000, vat_use="passenger_car", entry_type="assets", expense_account="226220001")
         result, check = self.check(3)  # VAT 5,500 USD, allowed on 30,000 of 50,000: 3,300
-        self.assertEqual((result["totals_lbp"]["total_input"], result["totals_lbp"]["restricted"]), (D(3300) * 89500, D(2200) * 89500)); self.assertTrue(check["agreed"]); self.assertTrue(check["notes"][-1])
+        self.assertEqual((result["totals_lbp"]["total_input"], result["totals_lbp"]["restricted"]), (D(3300) * 89500, D(2200) * 89500))
+        self.assertTrue(check["agreed"]); self.assertTrue(check["notes"][-1])
         vat_return.save_return(self.db, 2026, 3, 1); plan = vat_return.post_settlement(self.db, 2026, 3, 1)
         self.assertEqual(plan["payable"], D("689150000"))  # (11,000 - 3,300) x 89,500
 

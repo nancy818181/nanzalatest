@@ -1532,7 +1532,7 @@ class ApiHandler(BaseHTTPRequestHandler):
             try: expense_id,note=self._save_with_approval(user,"expenses",lambda:self.db.add_expense(
                 body,user["id"],defer_posting=defer_posting))
             except Exception as exc: return self._json(400,{"error":str(exc)})
-            if not note: _learn("learn_expense", self.db, expense_id, body.get("supplier"))
+            if not note: _learn("learn_expense", self.db, expense_id, body.get("supplier"), str(body.get("read_as") or ""))
             return self._json(201,{"expense_id":expense_id,**({"approval":note} if note else {})})
         if path == "/api/approvals/approve":  # 2.9.100: post the selected drafts (vouchers, payments, expenses, invoices)
             if not self.master_db.user_can(user, "approve"): return self._json(403,{"error":"You do not have permission to approve documents. Ask the administrator."})
@@ -1860,7 +1860,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 result=self.db.update_payment(record_id,body,user["id"]) if path.startswith("/api/payments/") else self.db.update_expense(record_id,body,user["id"])
             except KeyError as exc: return self._json(404,{"error":str(exc).strip("'")})
             except Exception as exc: return self._json(400,{"error":str(exc)})
-            if path.startswith("/api/expenses/"): _learn("learn_expense", self.db, result, body.get("supplier"))
+            if path.startswith("/api/expenses/"): _learn("learn_expense", self.db, result, body.get("supplier"), str(body.get("read_as") or ""))
             return self._json(200,{"id":result})
         if path.startswith("/api/journal-vouchers/"):
             try:
