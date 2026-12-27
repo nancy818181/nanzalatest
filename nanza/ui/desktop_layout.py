@@ -43,7 +43,8 @@ def _settings_file():
 def layout_settings():
     try: data = json.loads(_settings_file().read_text(encoding="utf-8"))
     except (OSError, UnicodeError, ValueError, TypeError): data = {}
-    return {"side_menu": bool(data.get("side_menu", True)), "folded": [str(g) for g in data.get("folded", []) if g],
+    pane = data.get("document_pane")
+    return {"side_menu": bool(data.get("side_menu", True)), "document_pane": pane if isinstance(pane, dict) else {}, "folded": [str(g) for g in data.get("folded", []) if g],
             "hidden_columns": {str(k): [str(c) for c in v] for k, v in (data.get("hidden_columns") or {}).items() if isinstance(v, list)}}
 
 

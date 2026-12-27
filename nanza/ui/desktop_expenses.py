@@ -138,6 +138,8 @@ class ExpensesMixin:
         for key in ("description", "with_vat", "without_vat", "vat", "reference"): v[key].set("")
         v["date"].set(self.fiscal_today()); f["non_deductible"].set(False); f["tax_non_deductible"].set(False); f["department"].set("(none)"); f["project"].set("(none)")
         f["pdf_label"].config(text="No PDF", fg=MUTED); f["total"].config(text="Total: 0.00"); f["number_label"].config(text="New expense")
+        from desktop_document_pane import nothing_beside
+        nothing_beside(self, f.get("find_box"))
 
     def choose_expense_pdf(self):
         path = filedialog.askopenfilename(filetypes=[("PDF", "*.pdf"), ("Images", "*.png *.jpg *.jpeg")])
@@ -145,10 +147,14 @@ class ExpensesMixin:
         f = self.expense_form
         if path.lower().endswith((".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp")) and not f["id"]:
             prepare_pdf_reading(self)
+            from desktop_document_pane import show_file_beside
+            show_file_beside(self, f.get("find_box"), "Preview", path)  # 2.9.155: seen while it is read
             return run_with_progress(self, "Expense invoice", lambda _progress, _cancel: read_invoice_pdf(path, cancel=_cancel),
                                      lambda data: ExpensesMixin.fill_expense_from_reading(self, path, data))
         else:
             f["pdf"] = path; f["pdf_suggested_type"] = ""
+            from desktop_document_pane import show_file_beside
+            show_file_beside(self, f.get("find_box"), "To save", path)
             f["pdf_label"].config(text=Path(path).name, fg=NAVY)
 
     def fill_expense_from_reading(self, path, data):
@@ -157,6 +163,8 @@ class ExpensesMixin:
         data = review_handwriting(self, path, data, force=True)
         if data is None: return
         f = self.expense_form; v = f["vars"]; f["pdf"] = path
+        from desktop_document_pane import show_file_beside
+        show_file_beside(self, f.get("find_box"), "To save", path)
         f["pdf_suggested_type"] = data.get("suggested_type") or ""
         f["pdf_vat_review"] = True
         f["vat_typed"] = True
@@ -423,6 +431,9 @@ class ExpensesMixin:
         f["project"].set(next((f'{p["code"]} - {p["name"]}' for p in lists["projects"] if p["id"] == r.get("project_id")), "(none)"))
         f["number_label"].config(text=f"Editing {r.get('expense_number') or r['id']}"); f["pdf_label"].config(text=f"{r.get('attachment_count') or 0} document(s) attached", fg=NAVY)
         self.expense_amounts_changed("none")
+        from desktop_document_pane import documents_of_entry  # 2.9.155: the invoice beside its entry
+        documents_of_entry(self, f.get("find_box"), str(r.get("expense_number") or r["id"]), r.get("attachment_count"), lambda: self.client.expense_attachments(r["id"]),
+                           lambda item: self.client.download_expense_attachment(item["id"])["content"])
 
     def delete_expense(self):
         f = self.expense_form; selected = f["tree"].selection()
@@ -444,8 +455,9 @@ class ExpensesMixin:
         if not target: return messagebox.showwarning("Expenses", "Select an expense first")
         try: items = self.client.expense_attachments(target)
         except Exception as exc: return messagebox.showerror("Expenses", str(exc))
-        from desktop_attachments import attachments_window  # 2.9.97: see the document inside the program
-        attachments_window(self, "this expense", items, lambda record: self.client.download_expense_attachment(record["id"])["content"])
+        if not items: return messagebox.showinfo("Attachments", "No documents attached to this expense", parent=self)
+        from desktop_document_pane import show_beside  # 2.9.155: beside the entry
+        show_beside(self, f.get("find_box"), "Expense", items, lambda record: self.client.download_expense_attachment(record["id"])["content"], wanted=True)
 
     def import_expenses_excel(self):
         path = filedialog.askopenfilename(filetypes=[("Excel files", "*.xlsx *.xlsm")])

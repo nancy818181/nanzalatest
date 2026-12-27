@@ -86,6 +86,15 @@ def mentions_own_company(text):
     return bool(words) and any(re.search(rf"(?<![a-z]){re.escape(w)}(?![a-z])", low) for w in words)
 
 
+def _looks_own(text):
+    """2.9.155: the open company with one letter more or less ("ECOLOG" printed for the company "ECOLOGE")."""
+    low = (text or "").casefold()
+    return mentions_own_company(text) or any(re.search(rf"(?<![a-z]){re.escape(w[:-1])}\w{{0,2}}(?!\w)", low) for w in _own_words() if len(w) >= 7)
+
+
+_BUYER = re.compile(r"(?i)\b(?:sold|deliver(?:ed)?|ship(?:ped)?|bill(?:ed)?|invoice)\s*to\b|\b(?:client|customer)\s*(?:name\b|:)|\bdelivery\s+address\b|السادة")
+
+
 def _normalize_amount_line(line):
     """Normalize OCR Arabic digits, separators, hamza and vowel marks for label matching."""
     line = line.translate(str.maketrans(
@@ -354,6 +363,18 @@ def _invoice_text_needs_ocr(path, text):
     )
 
 
+def _poor_text_of_a_scan(path, result):
+    """2.9.155: a scanned page that carries the text of the scanner's own OCR, and whose amounts do not add up: read the picture too."""
+    import invoice_amounts
+    if invoice_amounts.adds_up(result) or result.get("vat") is None and not re.search(r"(?i)\bvat\b|\btva\b|\b[vu]at\s*11|ضريبة", result.get("text") or ""): return False
+    try:
+        from pypdf import PdfReader
+        page = PdfReader(str(path)).pages[0]; objects = page["/Resources"].get("/XObject") or {}
+        width = max((int(item.get_object().get("/Width") or 0) for item in objects.values()), default=0)
+        return width >= 1000
+    except (OSError, ValueError, KeyError, AttributeError, TypeError, IndexError): return False
+
+
 def _page_needs_ocr(path, text):
     """2.9.85: one page of a longer PDF. A readable page with the invoice number or date but no total is the first
     page of a multi-page invoice (the total is on its last page): its text is kept, not replaced by OCR."""
@@ -462,7 +483,7 @@ def _vat_amount_after(text, invoice_currency=""):
             line, re.I,
         ):
             continue
-        if re.search(r"\b(?:vat|tva|tax)\s*#", line, re.I):
+        if re.search(r"\b(?:vat|tva|tax)\s*#|\b(?:vat|tva)\s*(?:reg\w*\.?\s*)?n\s*[°º]", line, re.I):  # 2.9.155: "VAT N° 1731736/601"
             continue
         if re.search(r"(?:\bn\s*[°o]\.?|\bno\.?|\bnum[ée]ro|\bnumber)\s*(?:de\s+)?(?:vat|tva|tax)\b", line, re.I):
             continue  # 2.9.118: "N° TVA : 241559" is the VAT registration number (EDL), not an amount
@@ -535,7 +556,19 @@ def _vat_amount_after(text, invoice_currency=""):
     return found
 
 
+def _labelled_number(text):
+    """2.9.155: the number in a box ("No : 00281"), as a document number of a till, or before its Arabic label."""
+    for pattern in (r"([A-Z\d][A-Z\d\-/]{2,24})[^\S\n]*:?[^\S\n]*رقم[^\S\n]*(?:ال)?فاتورة", r"(?m)(?:^|[^\S\n]{3,})No\.?[^\S\n]*:[^\S\n]*([A-Z\d][A-Z\d\-/]{2,24})(?!\S)",
+                    r"\bDocument[^\S\n]*(?:#|No\.?)[^\S\n]*:?[^\S\n]*([A-Z\d][A-Z\d\-/]{3,24})"):
+        for match in re.finditer(pattern, text, re.I):
+            candidate = _normalize_amount_line(match.group(1)).strip("-/")
+            if sum(char.isdigit() for char in candidate) >= 3 and not re.fullmatch(r"\d{1,4}[/.\-]\d{1,2}[/.\-]\d{1,4}", candidate): return candidate
+    return ""
+
+
 def _invoice_number(text):
+    printed_first = re.search(r"([A-Z\d][A-Z\d\-/]{2,24})[^\S\n]+:[^\S\n]*رقم[^\S\n]*(?:ال)?فاتورة", text, re.I)  # 2.9.155: figure, colon, Arabic label
+    if printed_first and re.search(r"\d{3}", printed_first.group(1)): return printed_first.group(1)
     proforma = re.search(r"(?i)pro-?\s?forma\s*(?:no\.?|number|#)?\s*[:#]\s*([A-Z\d][A-Z\d.\-/]{2,30})", text)  # 2.9.97: PROFORMA#:PF.HO.25.0000005
     if proforma and any(ch.isdigit() for ch in proforma.group(1)): return proforma.group(1).strip(".-/")
     same_line = re.compile(
@@ -550,6 +583,8 @@ def _invoice_number(text):
         r"\s*(?:no\.?|number|num|#|n°|رقم)?\s*[:#.]?\s*([A-Z\d][A-Z\d\-/]{1,24})",
         re.I,
     )
+    own_label = (_labelled_number(text) if re.search(r"(?i)invoice|facture|فاتورة", text) else "")  # 2.9.155
+    if own_label: return own_label
     position = 0
     while True:  # overlapping search: "TAX INVOICE / Invoice No: INV-2026-0457" must not stop at the first "INVOICE"
         match = pattern.search(text, position)
@@ -685,6 +720,7 @@ def _invoice_currency(text):
         if currency:
             return currency
 
+    if re.search(r"(?i)\bU\.?\s*S\.?\s*Dollars?\b|\bAmerican\s+Dollars?\b|دولار\s+[أا]مير?كي", text): return "USD"  # 2.9.155: the amount in words
     upper = text.upper()
     for code, marks in (
         ("LBP", ("LBP", "L.L", "ل.ل", "LL ")),
@@ -959,7 +995,7 @@ def _read_invoice_pdf_local(path):
         try: text = _better_text(path, text, pdf_text(path, layout=True))  # 2.9.85
         except Exception: logging.getLogger("saber").debug("ignored error", exc_info=True)  # 2.9.105
     result = _parse_invoice_text(path, text)
-    if not _invoice_text_needs_ocr(path, text):
+    if not _invoice_text_needs_ocr(path, text) and not _poor_text_of_a_scan(path, result):
         if text_error:
             result["notes"] = f'{result["notes"]}; PDF text extraction failed ({text_error})'.strip("; ")
         return result
@@ -1083,6 +1119,7 @@ def _vat_triple(text):
         except ValueError: pass
     best = None
     for a in values:
+        if a < 1000 and float(a).is_integer() and f"{a:.2f}" not in clean and a < 50: continue  # 2.9.155: 9 + 1 = 10 are counts, not an invoice
         if a <= 0: continue
         for b in values:
             if b <= 0 or abs(b - a * 0.11) > max(0.02, a * 0.0005): continue
@@ -1170,12 +1207,15 @@ def _parse_invoice_text(path, text):
         if triple and all(abs(result[key] - value) <= 0.02 for key, value in known):
             for key, value in zip(("subtotal", "vat", "total"), triple):
                 if result.get(key) is None: result[key] = value; inferred.append(key)
+    import invoice_amounts  # 2.9.155
+    inferred.extend(invoice_amounts.settle(result, text))
     foreign = _foreign_currency_from_lbp_vat(text, result["vat"])
     if foreign and result.get("currency") in ("", "LBP", None):
         result["currency"] = foreign[0]
         inferred.append(f"currency {foreign[0]} (the LBP amount is the VAT at about {foreign[1]:,} LBP)")
     _reconcile_with_lines(result, text, inferred)  # 2.9.97
-    bill = _utility_bill(text)  # 2.9.97: EDL / water / telephone bills: base + 11% VAT + stamp and rounding
+    settled = result.get("currency") in ("USD", "EUR", "AED") and result.get("vat") and invoice_amounts.adds_up(result)  # 2.9.155: not the LBP column beside it
+    bill = None if settled else _utility_bill(text)  # 2.9.97: EDL / water / telephone bills: base + 11% VAT + stamp and rounding
     subtotal, vat, total = (result.get(k) for k in ("subtotal", "vat", "total"))
     sensible = None not in (vat, total) and total >= 1000 and vat <= total * 0.12 and (subtotal is None or abs(subtotal + vat - total) <= max(1, total * 0.06))
     if bill and sensible and vat is not None and abs(bill["vat"] - vat) <= 2 and bill["total"] > total: sensible = False  # same VAT, the bill's total adds the stamp
@@ -1227,7 +1267,7 @@ def _edl_from_base(text):
 def _utility_bill(text):
     """2.9.97: a utility bill in LBP (EDL): find base and VAT with VAT = 11% of the base (to the lira), then the total that adds
     the stamp and the rounding (EDL: 1,816,850 + 199,854 + 100,000 stamp + 296 rounding = 2,117,000)."""
-    values = sorted({int(n.replace(",", "")) for n in re.findall(r"(?<![\d.,])\d{1,3}(?:,\d{3})+(?![\d,])|(?<![\d.,])\d{5,9}(?![\d.,])", text or "")})
+    values = sorted({int(n.replace(",", "")) for n in re.findall(r"(?<![\d.,])\d{1,3}(?:,\d{3})+(?![\d,]|\.\d)|(?<![\d.,])\d{5,9}(?![\d.,])", text or "")})  # 2.9.155: not 19,116.44
     values = [v for v in values if v >= 1000]
     best = None
     for base in values:
@@ -1282,9 +1322,11 @@ def _supplier_name(text):
     """2.9.85: the supplier is usually the first company name at the top of the page. Address, contact and
     'Bill to' lines are skipped, the open company (the buyer) is never taken, and a line with a company form
     (SAL, SARL, LLC, Group ...) in the first lines wins over a plain first line."""
-    known = _known_party_in(text)
+    # 2.9.155: what follows "Sold to / Deliver to / Client name" is the buyer, not the supplier
+    seller = "\n".join("   ".join(part for part in re.split(r"\s{3,}|\t|(?=\bDeliver(?:ed)?\s+To\b)", line) if not _BUYER.search(part)) for line in text.splitlines())
+    known = _known_party_in(seller)
     if known: return known[:60]
-    candidates = []; early = 0
+    text = seller; candidates = []; early = 0
     for index, line in enumerate(text.splitlines()[:40]):
         if index == 8: early = len(candidates)
         for segment in re.split(r"\s{3,}|\t", line.strip()):
@@ -1293,11 +1335,15 @@ def _supplier_name(text):
             clean = clean.strip(" -:|,.")
             if len(clean) < 3 or sum(ch.isalpha() for ch in clean) < 3 or _ADDRESS.search(clean): continue
             if re.fullmatch(r"[\W\d]*\w{1,3}[\W\d]*", clean): continue
-            if mentions_own_company(clean): continue
+            if _looks_own(clean): continue
             candidates.append(clean)
         if len(candidates) >= 12: break
-    if not candidates: return ""
     formal = [c for c in candidates[:8] if _COMPANY_FORM.search(c)]
+    if not formal and _own_words():  # 2.9.155 (only when the buyer is known, or its name could be taken): a logo at the top, the legal name at the foot of the page or on the bank details
+        for match in re.finditer(r"([A-Z][\w&.,'\- ]{3,60}?\s(?:S\.?A\.?R\.?L|S\.?A\.?L)\b)", text):
+            name = re.sub(r"(?i)^.*\bname\s*:?\s*", "", match.group(1)).strip()
+            if not re.search(r"(?i)\b(?:banque|bank)\b", name) and not _looks_own(name): return name[:60]
+    if not candidates: return ""
     latin = [c for c in formal if re.search(r"[A-Za-z]{3}", c)]
     if latin or formal: return (latin or formal)[0][:60]
     if early == 0 and len(text.splitlines()) > 8: return ""  # no name-like line at the top of the page
@@ -1321,6 +1367,9 @@ def _bill_to_name(text):
 def _merge_invoice_suggestions(primary, fallback):
     """Fill gaps from OCR while keeping values read from the PDF text layer preferred."""
     result = dict(primary)
+    import invoice_amounts
+    if invoice_amounts.adds_up(fallback) and not invoice_amounts.adds_up(primary):  # 2.9.155: three figures that add up, never a mix of two readings
+        for key in ("subtotal", "vat", "total", "acquisition_cost", "currency"): result[key] = fallback.get(key) or result.get(key)
     for key in ("invoice_number", "invoice_date", "party_name", "currency", "subtotal", "vat",
                 "total", "items", "suggested_type", "suggested_account", "asset_name", "acquisition_cost",
                 "taxable_subtotal", "exempt_subtotal", "expense_category", "suggested_account_9", "suggested_account_name", "supplier_hint"):  # 2.9.97

@@ -13,7 +13,10 @@ from database_common import (  # 2.9.102: the names this module uses (no more 'i
 from database_common import _soft_iso  # noqa: F401
 
 
-class JournalStore:
+from db_voucher_attachments import VoucherAttachmentsStore
+
+
+class JournalStore(VoucherAttachmentsStore):
     @atomic
     def unpost_manual(self, entry_id, user, *, reason="", correcting_to=None):
         if user["role"] != "admin":

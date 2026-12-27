@@ -633,6 +633,7 @@ class Database(InvoicesStore, JournalStore, DocumentsStore, PaymentsStore, Rates
                 "CREATE INDEX IF NOT EXISTS idx_invoices_branch ON invoices(branch_id)",
                 "CREATE INDEX IF NOT EXISTS idx_invoice_items_invoice ON invoice_items(invoice_id)",
                 "CREATE INDEX IF NOT EXISTS idx_invoice_attachments_invoice ON invoice_attachments(invoice_id)",
+                "CREATE INDEX IF NOT EXISTS idx_voucher_attachments_entry ON voucher_attachments(entry_id)",
                 "CREATE INDEX IF NOT EXISTS idx_party_documents_party ON party_documents(party_id)",
                 "CREATE INDEX IF NOT EXISTS idx_case_attachments_case ON case_attachments(case_id)",
                 "CREATE INDEX IF NOT EXISTS idx_document_cases_party ON document_cases(party_id)",

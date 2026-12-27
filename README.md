@@ -2,6 +2,12 @@
 
 Python desktop accounting, company-scoped data service, and a Flutter mobile companion.
 
+## Version 2.9.155
+
+The PDF or photo of an entry is shown beside it (purchases, expenses, sales invoices, journal vouchers, General Journal), before Save too. Documents can be attached to a Journal Voucher, and a paper clip marks the entries that have one. Supplier invoices are read better: the LBP column is no longer taken for the USD amounts, the VAT registration number for the VAT, or the buyer for the supplier.
+
+See `docs/CHANGES_20261227_documents_reader.md`.
+
 ## Version 2.9.154
 
 The quarterly VAT return reads the sales, purchases and expenses entered as journal vouchers. Decree 4506 (family allowances 2027) and Decree 4021 (transport by the price of gasoline) are in Law Update. See `docs/CHANGES_20261227_vat_vouchers_laws.md`.

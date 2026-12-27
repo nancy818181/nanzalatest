@@ -475,6 +475,14 @@ AR = {
         'إرفاق PDF / صورة',
     'Attachment':
         'مرفق',
+    'Attach PDF':
+        'إرفاق PDF',
+    'Fit':
+        'ملاءمة',
+    'No documents attached to this voucher. Use Attach PDF.':
+        'لا توجد مستندات مرفقة بهذا السند. استعمل إرفاق PDF.',
+    'Open the company in that year to see its documents':
+        'افتح الشركة في تلك السنة لرؤية مستنداتها',
     'Attachments':
         'المرفقات',
     'Audit Report':

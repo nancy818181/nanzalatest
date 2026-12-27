@@ -200,11 +200,12 @@ class InvoicesMixin(SalesInvoiceMixin):
             try: return f"{float(value or 0):,.2f}"
             except (TypeError, ValueError): return value
         from desktop_common import fill_tree  # 2.9.150: the first lines at once, a long list follows
+        from desktop_document_pane import CLIP
         lines=[]
         for r in rows:
             lbp,usd=self.exchange_equivalents(float(r["total"] or 0),r["currency"],rates)
             entry_label=self.invoice_entry_label(r)
-            lines.append((("","end"),dict(iid=str(r["id"]),values=(r["invoice_number"],
+            lines.append((("","end"),dict(iid=str(r["id"]),values=(f'{r["invoice_number"]}{CLIP if r.get("attachment_count") else ""}',
                     "DELETED" if r.get("status")=="deleted" else str(r.get("status") or "").title(),r["invoice_date"],r["party_name"],
                     r.get("branch_name") or "Head Office",entry_label,r["currency"],money(r.get("deductible_subtotal",r["subtotal"])),
                     money(r.get("non_deductible_subtotal",0)),money(r["total"]),r.get("payment_method") or "",money(r.get("settled_amount",r.get("amount_paid"))),
@@ -709,10 +710,10 @@ class InvoicesMixin(SalesInvoiceMixin):
         if invoice_id is None: return
         try: items=self.client.attachments(invoice_id)
         except Exception as exc: return messagebox.showerror("Attachments",str(exc))
-        # 2.9.97: double-click a document to see it (PDF pages / image) inside the program
-        from desktop_attachments import attachments_window
+        from desktop_document_pane import show_beside  # 2.9.155: beside the list
         number=(getattr(self,"invoice_rows",{}).get(str(invoice_id)) or {}).get("invoice_number") or f"invoice {invoice_id}"
-        attachments_window(self,number,items,lambda record:self.client.download_attachment(record["id"])["content"])
+        if not items: return messagebox.showinfo("Attachments",f"No documents attached to {number}",parent=self)
+        show_beside(self,self.invoice_tree,number,items,lambda record:self.client.download_attachment(record["id"])["content"],wanted=True)
 
     def show_invoice_history(self):
         invoice_id=self.selected_invoice_id()

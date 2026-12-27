@@ -9,6 +9,7 @@ from desktop_common import (  # 2.9.102: the names this module uses (no more 'im
     main_currency, messagebox, MultiSelect, natural_sort_value, NAVY, parse_user_date, print_rows, row_matches_search,
     safe_display_date, sortable_date, tk, ttk
 )
+from desktop_document_pane import CLIP, without_clip  # 2.9.155
 from i18n import tr
 
 
@@ -67,6 +68,7 @@ class ReportsMixin:
         self.journal_delete_button = tk.Button(actions, text="Delete Selected", command=self.delete_selected_journal_voucher,
                                                bg="#6B1010", fg="white", border=0, padx=14, pady=7)
         self.journal_delete_button.pack(side="left", padx=4)
+        self.action_button(actions,"Attachments",self.show_journal_documents).pack(side="left",padx=4)  # 2.9.155
         self.action_button(actions,"Export Excel",lambda:self.journal_report("xlsx")).pack(side="left",padx=(14,2))
         for text,mode in (("PDF","pdf"),("Print","print"),("Print Preview","preview")):
             self.action_button(actions,text,lambda m=mode:self.journal_document(m)).pack(side="left",padx=2)
@@ -82,6 +84,20 @@ class ReportsMixin:
         self.journal_tree.bind("<Delete>",lambda _event:self.delete_selected_journal_voucher())  # running balance: not added up for the selected lines
         flow_toolbars(filters,finder,actions)  # 2.9.59: wrap instead of being cut off on 1366-px screens
         self.load_journal()
+
+    def show_journal_documents(self):
+        """The documents of the selected entry beside the journal (voucher, or the invoice / expense that made it)."""
+        selected=self.journal_tree.selection()
+        if not selected: return messagebox.showwarning("Attachments","Select a line first")
+        number=without_clip(self.journal_tree.item(selected[0],"values")[0])
+        row=next((row for row in self.journal_rows if str(row["entry_number"])==number),None)
+        if row is None or int(self.journal_view_year.get())!=int(self.current_fiscal_year):
+            return messagebox.showinfo("Attachments","Open the company in that year to see its documents")
+        try: items=self.client.entry_documents(row["entry_id"])
+        except (RuntimeError,OSError,ValueError,KeyError) as exc: return messagebox.showerror("Attachments",str(exc))
+        if not items: return messagebox.showinfo("Attachments",f"No documents attached to {number}")
+        from desktop_document_pane import show_beside
+        show_beside(self,self.journal_tree,number,items,self.client.download_entry_document,wanted=True)
 
     def check_unbalanced_entries(self):
         """Since 2.9.43 no entry can be saved with Debit different from Credit. This lists entries saved
@@ -152,8 +168,11 @@ class ReportsMixin:
         rows.sort(key=journal_key,reverse=self.journal_sort_order.get()=="Descending")
         self.journal_rows=rows; self.journal_tree.delete(*self.journal_tree.get_children())
         shown_rows=rows[:JOURNAL_SHOWN]  # 2.9.91: a table of 25,000 lines took seconds to draw; totals and exports keep every line
+        try: papers={} if historical else self.client.entries_with_documents()
+        except (RuntimeError, OSError, ValueError, KeyError, TypeError): papers={}  # a separately hosted server of the previous version
+        if not isinstance(papers,dict): papers={}
         for row in shown_rows:
-            self.journal_tree.insert("","end",values=(row["entry_number"],row["entry_date"],row["description"],
+            self.journal_tree.insert("","end",values=(f'{row["entry_number"]}{CLIP if str(row.get("entry_id")) in papers else ""}',row["entry_date"],row["description"],
                 "DOE" if row.get("voucher_type")=="07" else row["source_type"],row["source_id"],row["currency"],row["account_code"],row["account_name"],
                 row["party_name"],f'{row["debit"]:,.2f}',f'{row["credit"]:,.2f}',f'{row["balance"]:,.2f}',row.get("posting_status") or "posted"))
         debit=sum(float(row["debit"] or 0) for row in rows); credit=sum(float(row["credit"] or 0) for row in rows)
@@ -168,7 +187,7 @@ class ReportsMixin:
             return messagebox.showwarning("General Journal", "Previous-year transactions are read-only")
         selected=self.journal_tree.selection()
         if not selected: return messagebox.showwarning("General Journal","Select a Journal Voucher line first")
-        numbers=list(dict.fromkeys(str(self.journal_tree.item(iid,"values")[0]) for iid in selected))
+        numbers=list(dict.fromkeys(without_clip(self.journal_tree.item(iid,"values")[0]) for iid in selected))
         if len(numbers)>1:  # 2.9.69: several vouchers selected: delete them all (system entries are skipped)
             rows={str(item["entry_number"]):item for item in getattr(self,"journal_rows",[])}
             admin=(self.current_user or {}).get("role")=="admin"; kinds=DELETABLE if admin else ("journal_voucher",)

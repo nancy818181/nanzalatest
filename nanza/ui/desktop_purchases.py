@@ -821,6 +821,8 @@ class PurchasesMixin:
         if "doc" in f: f["doc"].set("Invoice")
         if "paid_by" in f: f["paid_amount"].set(""); f["paid_account"].set(""); f["paid_by"].set(PAID_BY[0])
         f["pdf_label"].config(text="No PDF", fg=MUTED); f["selected_id"] = None
+        from desktop_document_pane import nothing_beside
+        nothing_beside(self, f.get("find_box"))
         if "status_label" in f: f["status_label"].config(text="DRAFT")
         f["items_sheet"].clear(); f["find"].set("")
         self.purchase_amounts_changed("none")
@@ -842,10 +844,14 @@ class PurchasesMixin:
                 return messagebox.showerror("Purchase PDF", f"Could not confirm the PDF attached to purchase {f['id']}: {exc}\nCheck Attachments before trying again.")
             f["pdf"] = None
             f["pdf_label"].config(text=f"{Path(path).name} attached to purchase {f['id']}", fg=NAVY)
+            from desktop_document_pane import show_file_beside
+            show_file_beside(self, f.get("find_box"), "Attached", path)
             self.load_purchases()
             return
         if path.lower().endswith((".pdf", ".png", ".jpg", ".jpeg")):  # 2.9.85: read off the screen; 2.9.118: photos are read too
             prepare_pdf_reading(self)
+            from desktop_document_pane import show_file_beside
+            show_file_beside(self, f.get("find_box"), "Preview", path)  # 2.9.155: seen while it is read
             return run_with_progress(self, "Purchase PDF", lambda _progress, _cancel: read_invoice_pdf(path, cancel=_cancel),
                                      lambda data: PurchasesMixin._apply_purchase_pdf(self, path, data))
         PurchasesMixin._apply_purchase_pdf(self, path, None)
@@ -859,6 +865,8 @@ class PurchasesMixin:
         if data and data.get("intake_reviewed") and "doc" in f:
             f["doc"].set({"credit_note":"Credit Note","debit_note":"Debit Note"}.get(data.get("document_type"),"Invoice"))
         f["pdf"] = path; f["pdf_suggested_type"] = ""
+        from desktop_document_pane import show_file_beside
+        show_file_beside(self, f.get("find_box"), "To save", path)
         f["pdf_review_warnings"] = list((data or {}).get("review_warnings") or [])
         if data is not None:
             f["pdf_suggested_type"] = data.get("suggested_type") or ""
@@ -1351,6 +1359,9 @@ class PurchasesMixin:
         if "doc" in f: f["doc"].set("Return" if row.get("doc_subtype") == "credit_note" and row.get("is_return") else
                                     {"credit_note": "Credit Note", "debit_note": "Debit Note"}.get(row.get("doc_subtype") or "", "Invoice"))
         f["pdf_label"].config(text=f"Editing {row['invoice_number']} ({row.get('attachment_count') or 0} document(s) attached)", fg=NAVY); self.purchase_amounts_changed("none")
+        from desktop_document_pane import documents_of_entry  # 2.9.155: the invoice beside its entry
+        documents_of_entry(self, f.get("find_box"), row["invoice_number"], row.get("attachment_count"), lambda: self.client.attachments(row["id"]),
+                           lambda item: self.client.download_attachment(item["id"])["content"])
 
     def delete_multiple_purchases(self):
         rows = [row for row in self.purchase_form["rows"].values()
@@ -1447,8 +1458,9 @@ class PurchasesMixin:
     def show_attachments_for(self, invoice_id, number):
         try: items = self.client.attachments(invoice_id)
         except Exception as exc: return messagebox.showerror("Attachments", str(exc))
-        from desktop_attachments import attachments_window  # 2.9.97: see the document inside the program
-        attachments_window(self, number, items, lambda record: self.client.download_attachment(record["id"])["content"])
+        if not items: return messagebox.showinfo("Attachments", f"No documents attached to {number}", parent=self)
+        from desktop_document_pane import show_beside  # 2.9.155: beside the entry
+        show_beside(self, self.purchase_form.get("find_box"), number, items, lambda record: self.client.download_attachment(record["id"])["content"], wanted=True)
 
     def landed_cost_payload(self):
         f = self.purchase_form

@@ -535,6 +535,16 @@ class ApiHandler(BaseHTTPRequestHandler):
         if path.startswith("/api/expenses/") and path.endswith("/attachments"):
             try: return self._json(200,{"items":self.db.list_expense_attachments(int(path.split("/")[-2]))})
             except Exception as exc: return self._json(400,{"error":str(exc)})
+        if path=="/api/journal-documents": return self._json(200,{"items":self.db.entries_with_documents()})  # 2.9.155
+        if path.startswith("/api/journal-vouchers/") and path.endswith("/attachments"):
+            try: return self._json(200,{"items":self.db.entry_documents(int(path.split("/")[-2]))})
+            except KeyError: return self._json(404,{"error":"Journal entry not found"})
+            except (ValueError, sqlite3.Error) as exc: return self._json(400,{"error":str(exc)})
+        if path.startswith("/api/voucher-attachments/"):
+            try:
+                attachment=self.db.get_voucher_attachment(int(path.rsplit("/",1)[-1])); attachment["content"]=base64.b64encode(attachment["content"]).decode("ascii")
+            except (KeyError, ValueError): return self._json(404,{"error":"Attachment not found"})
+            return self._json(200,attachment)
         if path.startswith("/api/expense-attachments/"):
             try:
                 attachment=self.db.get_expense_attachment(int(path.rsplit("/",1)[-1])); attachment["content"]=base64.b64encode(attachment["content"]).decode("ascii")
@@ -1261,6 +1271,12 @@ class ApiHandler(BaseHTTPRequestHandler):
                                                                    body.get("nbv_account"),self.headers.get("X-Fiscal-Year")))
             except KeyError: return self._json(404,{"error":"Asset not found"})
             except (ValueError, ArithmeticError, LookupError, sqlite3.Error) as exc: return self._json(400,{"error":str(exc)})
+        if path.startswith("/api/journal-vouchers/") and path.endswith("/attachments"):  # 2.9.155
+            try:
+                raw=base64.b64decode(body.get("content","").encode("ascii"),validate=True)
+                return self._json(201,{"attachment_id":self.db.add_voucher_attachment(int(path.split("/")[-2]),body.get("file_name"),body.get("mime_type"),raw,user["id"])})
+            except KeyError: return self._json(404,{"error":"Journal Voucher not found"})
+            except (ValueError, sqlite3.Error) as exc: return self._json(400,{"error":str(exc)})
         if path.startswith("/api/expenses/") and path.endswith("/attachments"):
             try:
                 raw=base64.b64decode(body.get("content","").encode("ascii"),validate=True)

@@ -5,6 +5,7 @@ from desktop_common import reports_changed, add_search_bar  # 2.9.78
 from desktop_common import bind_account_suggestions, search_arrows  # 2.9.78
 from desktop_tax_flag import tax_tick, save_tax_flag, load_tax_flag, place as place_tick  # 2.9.113
 import logging
+import mimetypes
 from copy import deepcopy
 from decimal import ROUND_HALF_UP
 
@@ -12,6 +13,8 @@ from desktop_brains_common import (  # 2.9.102: the names this module uses (no m
     currency_from_prefix, datetime, Decimal, export_sections_pdf, GOLD, InvalidOperation, LIGHT, messagebox, MUTED,
     NAVY, os, RED, sys, tempfile, tk, ttk, VOUCHER_TYPES
 )
+from pathlib import Path
+from tkinter import filedialog
 from desktop_common import delete_voucher, main_currency  # 2.9.71
 from desktop_common import account_label  # 2.9.79
 from desktop_common import default_account_code  # 2.9.81
@@ -439,6 +442,9 @@ class BrainsScreensMixin(BalanceReportsMixin):
         self.voucher_revision = None
         tk.Button(bar, text="Automatic DOE", command=self.show_doe_page, bg="white", fg=NAVY, border=0, padx=10).pack(side="left", padx=2, pady=4)
         tk.Button(bar, text="Delete", command=self.delete_current_voucher, bg=RED, fg="white", border=0, padx=12).pack(side="left", padx=2, pady=4)
+        tk.Button(bar, text="Attach PDF", command=self.attach_to_voucher, bg="white", fg=NAVY, border=0, padx=10).pack(side="left", padx=2, pady=4)  # 2.9.155
+        tk.Button(bar, text="Attachments", command=self.show_voucher_documents, bg="white", fg=NAVY, border=0, padx=10).pack(side="left", padx=2, pady=4)
+        self.voucher_files = []
         exports = tk.Menubutton(bar, text="Print / Export", relief="flat", bg="white", fg=NAVY, indicatoron=True)
         menu = tk.Menu(exports, tearoff=False)
         for label, fmt in (("Print", "print"), ("PDF", "pdf"), ("Excel", "xlsx")):
@@ -881,7 +887,7 @@ class BrainsScreensMixin(BalanceReportsMixin):
         self._account_cache = None; self.set_next_manual_voucher_number()
         for _ in range(2): self.voucher_sheet.insert(self.new_voucher_line())
         self.update_manual_totals(); self.manual_line_info.config(text="New voucher")
-        self._capture_manual_snapshot()
+        self._capture_manual_snapshot(); self.voucher_files = []; self.voucher_documents_beside()
 
     def _capture_manual_snapshot(self):
         if not hasattr(self, "voucher_sheet"): return
@@ -966,7 +972,39 @@ class BrainsScreensMixin(BalanceReportsMixin):
                        "department": line.get("department") or "", "project": line.get("project") or ""}
             self.voucher_sheet.insert(self.recalculate_voucher_line(row))
         self.update_manual_totals(); self.manual_line_info.config(text=f"Voucher {voucher['entry_number']} opened")
-        self._manual_force_draft=False; self._capture_manual_snapshot()
+        self._manual_force_draft=False; self._capture_manual_snapshot(); self.voucher_files = []; self.voucher_documents_beside()
+
+    def voucher_documents_beside(self, wanted=None):
+        """The documents of the open voucher beside it; the ones chosen for a new voucher until it is saved."""
+        from desktop_document_pane import pane_of, show_beside
+        title = self.manual_no.get() or "Voucher"
+        if not self.editing_voucher_id:
+            pane = pane_of(self, create=bool(self.voucher_files))
+            if pane is not None: pane.give(self.manual_line_info, f"{title} (to save)", [(Path(path).name, Path(path).read_bytes) for path in self.voucher_files], wanted)
+            return len(self.voucher_files)
+        try: items = self.client.entry_documents(self.editing_voucher_id)
+        except (RuntimeError, OSError, ValueError, KeyError) as exc:  # a separately hosted server of the previous version
+            logging.getLogger("saber.attachments").warning("Voucher documents not read: %s", exc); return 0
+        show_beside(self, self.manual_line_info, title, items, self.client.download_entry_document, wanted); return len(items)
+
+    def show_voucher_documents(self):
+        if not self.voucher_documents_beside(wanted=True): messagebox.showinfo("Attachments", "No documents attached to this voucher. Use Attach PDF.", parent=self)
+
+    def attach_to_voucher(self):
+        path = filedialog.askopenfilename(parent=self, filetypes=[("PDF / Images", "*.pdf *.png *.jpg *.jpeg"), ("All files", "*.*")])
+        if not path: return
+        try:
+            size = Path(path).stat().st_size
+            if not size or size > 15 * 1024 * 1024: raise ValueError("Choose a non-empty file smaller than 15 MB")
+            if self.editing_voucher_id: self.upload_voucher_files(self.editing_voucher_id, [path])
+            else: self.voucher_files.append(path)
+        except (RuntimeError, OSError, ValueError) as exc: return messagebox.showerror("Attach PDF", str(exc), parent=self)
+        self.voucher_documents_beside(wanted=True)
+        self.manual_line_info.config(text=f"{Path(path).name} attached" if self.editing_voucher_id else f"{Path(path).name}: attached when you press Save")
+
+    def upload_voucher_files(self, entry_id, paths):
+        for path in paths:
+            self.client.upload_voucher_attachment(entry_id, Path(path).name, mimetypes.guess_type(path)[0] or "application/octet-stream", Path(path).read_bytes())
 
     def duplicate_current_voucher(self):
         if not self.editing_voucher_id:
@@ -1168,7 +1206,11 @@ class BrainsScreensMixin(BalanceReportsMixin):
         except Exception as exc: return messagebox.showerror("Journal Voucher", str(exc))
         self._manual_force_draft = False
         if hasattr(self, "manual_not_deductible"): save_tax_flag(self.client, "journal_voucher", saved["voucher"]["id"], self.manual_not_deductible)
-        messagebox.showinfo("Journal Voucher", f'Voucher {saved["voucher"]["entry_number"]} saved' +
+        failed = ""
+        if self.voucher_files:  # 2.9.155: the voucher is saved first; a document that fails is said, the voucher is not made twice
+            try: self.upload_voucher_files(saved["voucher"]["id"], self.voucher_files)
+            except (RuntimeError, OSError, ValueError) as exc: failed = f"\n\nThe document was NOT attached: {exc}\nUse Attach PDF again; do not save a new voucher."
+        messagebox.showinfo("Journal Voucher", f'Voucher {saved["voucher"]["entry_number"]} saved' + failed +
                             ("" if saved["voucher"].get("posting_status", "posted") == "posted" else ". It waits for approval."))
         self.load_manual_vouchers(); self.open_voucher(saved["voucher"]["id"]); reports_changed(self)
 

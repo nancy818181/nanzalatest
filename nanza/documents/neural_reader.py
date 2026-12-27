@@ -330,7 +330,9 @@ def enhance(path, local, reader=None):
         return score
     result,text,reading=max(candidates,key=rank)
     # The legacy reader remains useful for printed documents and faint currency symbols.
-    if _photo_reading_score(local.get("text") or "") > rank((result,text,reading)):
+    import invoice_amounts  # 2.9.155: a reading whose three figures add up is not replaced by one whose figures do not
+    if (_photo_reading_score(local.get("text") or "") > rank((result,text,reading))
+            or local.get("vat") and invoice_amounts.adds_up(local) and not invoice_amounts.adds_up(result)):
         selected=dict(local)
     else:
         selected=result

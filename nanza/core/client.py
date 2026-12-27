@@ -532,6 +532,14 @@ class ApiClient:
         return self.request("DELETE",f"/api/payments/{payment_id}",{"reason":reason} if reason else None)
     def update_expense(self,expense_id,item): return self.request("PUT",f"/api/expenses/{expense_id}",item)["id"]
     def delete_expense(self,expense_id): return self.request("DELETE",f"/api/expenses/{expense_id}")
+    def entries_with_documents(self): return self.request("GET","/api/journal-documents")["items"]  # 2.9.155
+    def entry_documents(self,entry_id): return self.request("GET",f"/api/journal-vouchers/{entry_id}/attachments")["items"]
+    def upload_voucher_attachment(self,entry_id,file_name,mime_type,content):
+        return self.request("POST",f"/api/journal-vouchers/{entry_id}/attachments",{"file_name":file_name,"mime_type":mime_type,"content":base64.b64encode(content).decode("ascii")})
+    def download_entry_document(self,item):
+        if item["kind"]=="invoice": return self.download_attachment(item["id"])["content"]
+        if item["kind"]=="expense": return self.download_expense_attachment(item["id"])["content"]
+        return base64.b64decode(self.request("GET",f"/api/voucher-attachments/{item['id']}")["content"])
     def expense_attachments(self,expense_id): return self.request("GET",f"/api/expenses/{expense_id}/attachments")["items"]
     def upload_expense_attachment(self,expense_id,file_name,mime_type,content):
         return self.request("POST",f"/api/expenses/{expense_id}/attachments",{"file_name":file_name,"mime_type":mime_type,"content":base64.b64encode(content).decode("ascii")})

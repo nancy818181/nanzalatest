@@ -435,7 +435,8 @@ class BalanceReportsMixin:
         """General Journal: open the selected entry in its editing screen."""
         selected = self.journal_tree.selection()
         if not selected: return messagebox.showwarning("General Journal", "Select a line of the entry you want to edit")
-        number = str(self.journal_tree.item(selected[0], "values")[0])
+        from desktop_document_pane import without_clip
+        number = without_clip(self.journal_tree.item(selected[0], "values")[0])
         year = self.__dict__.get("_journal_loaded_year")
         if year is not None and year != int(self.current_fiscal_year):
             return self.open_transaction(number, view_year=year)

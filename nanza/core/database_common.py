@@ -199,6 +199,10 @@ CREATE TABLE IF NOT EXISTS expense_attachments (
  id INTEGER PRIMARY KEY, expense_id INTEGER NOT NULL REFERENCES expenses(id) ON DELETE CASCADE,
  file_name TEXT NOT NULL, mime_type TEXT NOT NULL, content BLOB NOT NULL, uploaded_by INTEGER, uploaded_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS voucher_attachments (
+ id INTEGER PRIMARY KEY, entry_id INTEGER NOT NULL REFERENCES journal_entries(id) ON DELETE CASCADE,
+ file_name TEXT NOT NULL, mime_type TEXT NOT NULL, content BLOB NOT NULL, uploaded_by INTEGER, uploaded_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS vat_settings (
  year INTEGER PRIMARY KEY, provisional_ratio TEXT, updated_by INTEGER, updated_at TEXT
 );

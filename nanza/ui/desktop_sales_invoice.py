@@ -553,6 +553,8 @@ class SalesInvoiceMixin:
             self._resetting_sales_invoice = False
         self.sales_category_changed()
         self.sales_mode_label.config(text="DRAFT",bg=GOLD); self.load_sales_customer_list(); self.refresh_sales_number()
+        from desktop_document_pane import nothing_beside
+        nothing_beside(self,self.sales_mode_label)
         self.add_sales_item()
 
     def sales_row_values(self,item):
@@ -966,6 +968,9 @@ class SalesInvoiceMixin:
         self.sales_mode_label.config(text=f"EDITING {detail['invoice_number']} ({status}){source}",bg="#dfe6ee")
         self._sales_loaded_state=self.sales_form_state()
         self.update_sales_navigation()
+        from desktop_document_pane import documents_of_entry  # 2.9.155: the document beside its entry
+        documents_of_entry(self,self.sales_mode_label,detail["invoice_number"],True,lambda:self.client.attachments(row["id"]),
+                           lambda item:self.client.download_attachment(item["id"])["content"])
         return True
 
     def sales_form_state(self):
