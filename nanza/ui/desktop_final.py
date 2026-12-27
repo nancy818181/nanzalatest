@@ -644,6 +644,17 @@ class FinalFeaturesMixin:
         tk.Label(law, text="Provisional %", bg=LIGHT).pack(side="left"); tk.Entry(law, textvariable=self.vat_ratio, width=7).pack(side="left", padx=4)
         self.action_button(law, "Save %", self.save_vat_ratio).pack(side="left", padx=(0, 12))
         tk.Label(law, text=f"Refund requested ({vat_currency(self)}, Art. 30)", bg=LIGHT).pack(side="left"); tk.Entry(law, textvariable=self.vat_refund, width=13).pack(side="left", padx=4)
+        kinds = {"exempt": "Exempt", "zero_rated": "Export (zero-rated)", "out_of_scope": "Outside the scope"}  # 2.9.154
+        try: kind = str((self.client.settings() or {}).get("vat_voucher_treatment") or "exempt")
+        except (RuntimeError, OSError): kind = "exempt"
+        self.vat_voucher_treatment = tk.StringVar(value=kinds.get(kind, kinds["exempt"]))
+        tk.Label(law, text="Vouchers without VAT", bg=LIGHT).pack(side="left", padx=(12, 0))
+        kind_box = ttk.Combobox(law, textvariable=self.vat_voucher_treatment, values=list(kinds.values()), state="readonly", width=19); kind_box.pack(side="left", padx=4)
+        def save_kind(_event=None):
+            try: self.client.save_settings({"vat_voucher_treatment": {v: k for k, v in kinds.items()}[self.vat_voucher_treatment.get()]})
+            except (RuntimeError, OSError, ValueError) as exc: return messagebox.showerror("Quarterly VAT", str(exc))
+            self.load_vat_return()
+        kind_box.bind("<<ComboboxSelected>>", save_kind)
         actions = tk.Frame(page, bg=LIGHT); actions.pack(fill="x", padx=10)
         self.vat_save_button=self.action_button(actions, "Save Return (lock quarter)", self.save_vat_return)
         self.vat_save_button.pack(side="left", padx=3)

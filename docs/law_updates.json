@@ -2,6 +2,38 @@
  "checked": "2026-12-27",
  "laws": [
   {
+   "id": "nssf-2027-01",
+   "date": "2027-01-01",
+   "status": "in_force",
+   "area": "NSSF",
+   "title": "Decree 4506 - family allowances",
+   "title_ar": "المرسوم 4506 - التعويضات العائلية",
+   "text": "Spouse 3,000,000, each child 1,600,000 (up to 5), at most 11,000,000 a month. The first month (January 2027) and the ceiling of the contributions are not in the sources read: check the NSSF memo. The ceiling of the family branch stays 28,000,000 here until then.",
+   "text_ar": "الشريك 3,000,000، كل ولد 1,600,000 (حتى 5)، والحد الأقصى 11,000,000 شهرياً. تاريخ البدء (كانون الثاني 2027) وسقف الاشتراكات غير مذكورين في المصادر: راجع مذكرة الضمان. يبقى سقف فرع التعويضات العائلية هنا 28,000,000 حتى ذلك الحين.",
+   "source": "General Labour Confederation, 20-12-2026",
+   "url": "https://safiralchamal.com/2026/12/20/751690/",
+   "values": {
+    "family_allowance_spouse": "3000000",
+    "family_allowance_child": "1600000",
+    "family_allowance_cap": "11000000"
+   }
+  },
+  {
+   "id": "transport-4021",
+   "date": "2026-10-22",
+   "status": "in_force",
+   "area": "Payroll",
+   "title": "Decree 4021 - transport: 5 litres of gasoline a day",
+   "title_ar": "المرسوم 4021 - بدل النقل: 5 ليترات بنزين يومياً",
+   "text": "A quarter of the average price of the 20-litre tin of the month (95 octane), between LBP 500,000 and 800,000 a day; it was 450,000. October 2026: 2,757,677 the tin = 689,419 a day. The amount changes every month: enter it with Transport of the month.",
+   "text_ar": "ربع متوسط سعر صفيحة البنزين (95 أوكتان، 20 ليتراً) للشهر، بين 500,000 و800,000 ل.ل. يومياً؛ كان 450,000. تشرين الأول 2026: 2,757,677 للصفيحة = 689,419 يومياً. يتغيّر المبلغ كل شهر: أدخله من زر بدل نقل الشهر.",
+   "source": "ALDIC; Ministry of Energy, 03-11-2026",
+   "url": "https://www.aldic.net/decree-4021-dated-14-oct-2026-increase-of-the-daily-transportation-allowance/",
+   "values": {
+    "transport_daily_exempt": "689419"
+   }
+  },
+  {
    "id": "pension-319",
    "date": "",
    "status": "announced",

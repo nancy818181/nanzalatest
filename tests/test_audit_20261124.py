@@ -35,9 +35,9 @@ class AuditRegressionTest(unittest.TestCase):
     def test_rule_update_failure_rolls_back_after_writing_and_reopening(self):
         self.db.apply_lebanese_payroll_rules(1)
         before=self.db.list_payroll_settings()
-        self.assertEqual(len(before),9)
+        self.assertEqual(len(before),10)
         original=self.db.save_payroll_settings
-        for fail_at in (2,5,9):
+        for fail_at in (2,5,10):
             calls=[]
             def fail(item,user):
                 result=original(item,user)
@@ -52,7 +52,7 @@ class AuditRegressionTest(unittest.TestCase):
             original=self.db.save_payroll_settings
         self.db.apply_lebanese_payroll_rules(1)
         self.db.apply_lebanese_payroll_rules(1)
-        self.assertEqual(len(self.db.list_payroll_settings()),9)
+        self.assertEqual(len(self.db.list_payroll_settings()),10)
 
     def test_new_future_period_keeps_prior_rules_and_saved_payroll(self):
         self.db.apply_lebanese_payroll_rules(1)

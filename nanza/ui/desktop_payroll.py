@@ -168,10 +168,10 @@ class PayrollMixin:
         self.after_idle(self.show_tax_adviser)
         self.build_payroll_periods_panel(settings_page,13)
         import lebanese_payroll
-        family_reference=tk.LabelFrame(settings_page,text="Family allowance reference · 2024–2026 (monthly LBP)",bg=LIGHT,padx=8,pady=6)
+        family_reference=tk.LabelFrame(settings_page,text="Family allowance reference · 2024–2027 (monthly LBP)",bg=LIGHT,padx=8,pady=6)
         family_reference.grid(row=14,column=0,columnspan=6,padx=10,pady=8,sticky="ew")
         columns=("from","to","spouse","child","maximum")
-        family_table=ttk.Treeview(family_reference,columns=columns,show="headings",height=3)
+        family_table=ttk.Treeview(family_reference,columns=columns,show="headings",height=4)
         for key,label,width in (("from","Effective from",120),("to","Through",120),("spouse","Spouse",130),
                                  ("child","Per child (up to 5)",165),("maximum","Monthly maximum",165)):
             family_table.heading(key,text=label)
@@ -181,7 +181,7 @@ class PayrollMixin:
                 f"{int(spouse):,}",f"{int(child):,}",f"{int(maximum):,}"))
         family_table.pack(fill="x")
         tk.Label(family_reference,text="Reference amounts only. Load Lebanese Law to apply them to this company-year; edit the period table above to customize. "
-            "2024: Decrees 12599/12772 · 2025: Decree 422 / CNSS memo 793 · 2026: Decree 2923 / CNSS memo 831.",
+            "2024: Decrees 12599/12772 · 2025: Decree 422 / CNSS memo 793 · 2026: Decree 2923 / CNSS memo 831 · 2027: Decree 4506.",
             bg=LIGHT,fg="#5f6b76",anchor="w",justify="left",wraplength=950).pack(fill="x",pady=(4,0))
         tk.Label(settings_page,text=(
             "Salary-tax policy used here: no spouse deduction when the spouse works; half the child deduction. Confirm this dependent "

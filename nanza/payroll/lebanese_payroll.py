@@ -5,7 +5,9 @@ Sources checked September 2026: Budget Law 324/2024 (brackets and family deducti
 LBP 10,000 from 25-11-2024), CNSS Memo 801 (minimum wage LBP 28M from 01-08-2025), Decree 887 of 14-08-2025 (Official Gazette 21-08-2025, NSSF Memo 805)
 (sickness/maternity ceiling LBP 120M from 01-08-2025), Decrees 12599/12772 (2024 family benefits), Decree 422 /
 Memo 793 (family ceiling LBP 18M and revised benefits from 01-07-2025), and Decree 2923 /
-Memo 831 (family ceiling LBP 28M and revised benefits from 01-05-2026).
+Memo 831 (family ceiling LBP 28M and revised benefits from 01-05-2026), Decree 4506 (family benefits, January 2027).
+Decree 4021 (transport: 5 litres of gasoline a day, LBP 500,000 to 800,000, from 22-10-2026) changes every month: it is entered
+with Law Update > Transport of the month.
 
 The CNSS Social Security Law delegates contribution rates to implementing decrees; the rates below
 are configurable and must be checked against the applicable CNSS decree and worker category before
@@ -30,7 +32,8 @@ BASE = {"tax_brackets": BRACKETS_2024, "single_allowance": "450000000", "spouse_
 FAMILY_ALLOWANCE_PERIODS = (
     ("2024-01-01", "2025-06-30", "600000", "330000", "2250000"),
     ("2025-07-01", "2026-04-30", "1200000", "660000", "4500000"),
-    ("2026-05-01", None, "2100000", "1155000", "7875000"),
+    ("2026-05-01", "2026-12-31", "2100000", "1155000", "7875000"),
+    ("2027-01-01", None, "3000000", "1600000", "11000000"),
 )
 
 # (date_from, changes compared with the previous period)
@@ -47,6 +50,8 @@ PERIODS = [
     ("2026-05-01", {"family_ceiling": "28000000", "family_allowance_spouse": "2100000", "family_allowance_child": "1155000", "family_allowance_cap": "7875000"}),
     ("2026-07-16", {"schooling_public_child": "12000000", "schooling_public_cap": "36000000",
                     "schooling_private_child": "36000000", "schooling_private_cap": "108000000"}),
+    # Decree 4506 of December 2026 (amounts); applied from January 2027 as told by the owner on 27-12-2026 - date and ceiling to check in the NSSF memo
+    ("2027-01-01", {"family_allowance_spouse": "3000000", "family_allowance_child": "1600000", "family_allowance_cap": "11000000"}),
 ]
 
 

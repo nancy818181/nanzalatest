@@ -13,15 +13,29 @@ from pathlib import Path
 log = logging.getLogger("saber.law")
 CHECKED = "2026-12-27"  # the day the list was last compared with its sources
 ONLINE_URL = "https://raw.githubusercontent.com/nancy818181/nanzalatest/main/docs/law_updates.json"
-AREAS = ("NSSF", "Salary tax", "VAT", "Tax")
+AREAS = ("NSSF", "Payroll", "Salary tax", "VAT", "Tax")
 STATUSES = ("in_force", "announced")
 # The only settings a law of this list may propose, all of the dated Tax & NSSF periods
 VALUES = ("employee_nssf_rate", "medical_rate", "family_rate", "end_service_rate", "employee_ceiling", "medical_ceiling", "family_ceiling",
           "end_service_ceiling", "minimum_wage", "family_allowance_spouse", "family_allowance_child", "family_allowance_cap", "tax_rounding",
           "single_allowance", "spouse_allowance", "child_allowance", "transport_daily_exempt")
-OFFICIAL = {"NSSF": "https://www.cnss.gov.lb/", "Salary tax": "https://www.finance.gov.lb/", "VAT": "https://www.finance.gov.lb/", "Tax": "https://www.finance.gov.lb/"}
 
 LAWS = [
+    {"id": "nssf-2027-01", "date": "2027-01-01", "status": "in_force", "area": "NSSF", "title": "Decree 4506 - family allowances", "title_ar": "المرسوم 4506 - التعويضات العائلية",
+     "text": "Spouse 3,000,000, each child 1,600,000 (up to 5), at most 11,000,000 a month. The first month (January 2027) and the ceiling of the contributions are not in the "
+             "sources read: check the NSSF memo. The ceiling of the family branch stays 28,000,000 here until then.",
+     "text_ar": "الشريك 3,000,000، كل ولد 1,600,000 (حتى 5)، والحد الأقصى 11,000,000 شهرياً. تاريخ البدء (كانون الثاني 2027) وسقف الاشتراكات غير مذكورين في المصادر: راجع مذكرة الضمان. "
+                "يبقى سقف فرع التعويضات العائلية هنا 28,000,000 حتى ذلك الحين.",
+     "source": "General Labour Confederation, 20-12-2026", "url": "https://safiralchamal.com/2026/12/20/751690/",
+     "values": {"family_allowance_spouse": "3000000", "family_allowance_child": "1600000", "family_allowance_cap": "11000000"}},
+    {"id": "transport-4021", "date": "2026-10-22", "status": "in_force", "area": "Payroll", "title": "Decree 4021 - transport: 5 litres of gasoline a day",
+     "title_ar": "المرسوم 4021 - بدل النقل: 5 ليترات بنزين يومياً",
+     "text": "A quarter of the average price of the 20-litre tin of the month (95 octane), between LBP 500,000 and 800,000 a day; it was 450,000. October 2026: 2,757,677 the tin = "
+             "689,419 a day. The amount changes every month: enter it with Transport of the month.",
+     "text_ar": "ربع متوسط سعر صفيحة البنزين (95 أوكتان، 20 ليتراً) للشهر، بين 500,000 و800,000 ل.ل. يومياً؛ كان 450,000. تشرين الأول 2026: 2,757,677 للصفيحة = 689,419 يومياً. "
+                "يتغيّر المبلغ كل شهر: أدخله من زر بدل نقل الشهر.",
+     "source": "ALDIC; Ministry of Energy, 03-11-2026", "url": "https://www.aldic.net/decree-4021-dated-14-oct-2026-increase-of-the-daily-transportation-allowance/",
+     "values": {"transport_daily_exempt": "689419"}},
     {"id": "pension-319", "date": "", "status": "announced", "area": "NSSF", "title": "Law 319/2023 - pension instead of the end-of-service indemnity",
      "title_ar": "القانون 319/2023 - معاش تقاعدي بدل تعويض نهاية الخدمة",
      "text": "The NSSF board said it aims to start at the beginning of 2027. No start date is published, and the shares of the employee, the employer and the "
@@ -126,11 +140,31 @@ def state(item, periods):
     return "applied" if all(float(period.get(key) or 0) == float(value) for key, value in item["values"].items()) else "missing"
 
 
-def period_with(item, periods):
-    """The new period that applies this law from its date: the figures in force on that day with the figures of the law."""
+def periods_with(item, periods):
+    """The periods to save so that this law applies from its date: a new one with the figures of that day and those of the law, then
+    the later ones that still had the old figure (a later period with its own figure keeps it)."""
     if item["status"] != "in_force" or not item["values"]: raise ValueError("This text has no figure to apply")
-    if any(str(p.get("date_from") or "") > item["date"] for p in periods):
-        raise ValueError("A later period exists: correct the periods by hand in Tax & NSSF Settings")
+    clean = lambda period: {key: value for key, value in period.items() if key not in ("id", "created_at", "created_by")}
     base = max((p for p in periods if str(p.get("date_from") or "") <= item["date"]), key=lambda p: p["date_from"], default=None)
     if base is None: raise ValueError("Load the payroll settings first")
-    return {**{key: value for key, value in base.items() if key not in ("id", "created_at", "created_by")}, **item["values"], "date_from": item["date"], "date_to": None}
+    later = sorted((p for p in periods if str(p.get("date_from") or "") > item["date"]), key=lambda p: p["date_from"])
+    result = [{**clean(base), **item["values"], "date_from": item["date"], "date_to": base.get("date_to") if later else None}]
+    open_keys = set(item["values"])
+    for period in later:
+        open_keys = {key for key in open_keys if float(period.get(key) or 0) == float(base.get(key) or 0)}
+        if not open_keys: break
+        result.append({**clean(period), **{key: item["values"][key] for key in open_keys}})
+    return result
+
+
+TRANSPORT_FROM, TRANSPORT_LOW, TRANSPORT_HIGH = "2026-10-22", 500000, 800000  # Decree 4021
+
+
+def transport_of_month(month, tin_price):
+    """Decree 4021: the daily transport of a month (MM-YYYY) from the average price of the 20-litre tin, as a law to apply."""
+    try: day = datetime.strptime(str(month).strip(), "%m-%Y").strftime("%Y-%m-%d"); price = float(str(tin_price).replace(",", "").strip())
+    except ValueError: raise ValueError("Enter the month as MM-YYYY and the price of the tin in LBP") from None
+    if day < "2026-10-01": raise ValueError("Decree 4021 starts on 22-10-2026")
+    if not 100000 <= price <= 20000000: raise ValueError("Enter the average price of the 20-litre tin in LBP, for example 2,757,677")
+    amount = round(min(TRANSPORT_HIGH, max(TRANSPORT_LOW, price / 4)))
+    return {"id": f"transport-{day[:7]}", "date": max(day, TRANSPORT_FROM), "status": "in_force", "values": {"transport_daily_exempt": str(amount)}}

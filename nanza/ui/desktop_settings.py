@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from desktop_common import (  # 2.9.102: the names this module uses (no more 'import *')
-    datetime, filedialog, flow_toolbars, GOLD, LIGHT, messagebox, NAVY, os, Path, tk, tr, ttk
+    datetime, filedialog, flow_toolbars, GOLD, LIGHT, messagebox, NAVY, os, Path, reports_changed, tk, tr, ttk
 )
 
 
@@ -95,7 +95,7 @@ class SettingsMixin:
         box = tk.Frame(body, bg="white", highlightbackground="#D7DEE8", highlightthickness=1, padx=12, pady=10); box.pack(fill="x", pady=(0, 10))
         bar = tk.Frame(box, bg="white"); bar.pack(fill="x")
         shown = tk.Label(box, bg="white", fg="#506477", anchor="w"); shown.pack(fill="x", pady=(4, 4))
-        tree = ttk.Treeview(box, columns=("date", "area", "title", "state"), show="headings", height=8, selectmode="browse")
+        tree = ttk.Treeview(box, columns=("date", "area", "title", "state"), show="headings", height=10, selectmode="browse")
         for key, label, width in (("date", text("From", "من تاريخ"), 100), ("area", text("Subject", "الموضوع"), 100), ("title", text("Law", "القانون"), 430),
                                   ("state", text("Status", "الحالة"), 230)):
             tree.heading(key, text=label, anchor="w"); tree.column(key, width=width, anchor="w", stretch=key == "title")
@@ -118,7 +118,8 @@ class SettingsMixin:
                 state = law_updates.state(item, data["periods"]) if payroll or not item["values"] else "info"
                 name = (text("NEW - ", "جديد - ") if item["id"] in new else "") + item["title_ar" if arabic else "title"]
                 tree.insert("", "end", iid=item["id"], tags=(state,), values=(display_date(item["date"]) if item["date"] else text("No date", "بلا تاريخ"),
-                            text(item["area"], {"NSSF": "الضمان", "Salary tax": "ضريبة الرواتب", "VAT": "TVA", "Tax": "ضرائب"}[item["area"]]), name, self.LAW_STATES[state][1 if arabic else 0]))
+                            text(item["area"], {"NSSF": "الضمان", "Salary tax": "ضريبة الرواتب", "VAT": "TVA", "Tax": "ضرائب", "Payroll": "الرواتب"}[item["area"]]), name,
+                                self.LAW_STATES[state][1 if arabic else 0]))
             shown.config(text=text("List checked on ", "تاريخ مراجعة اللائحة: ") + display_date(checked))
             if data["items"]: tree.selection_set(data["items"][0]["id"]); explain()
         def online():
@@ -137,13 +138,25 @@ class SettingsMixin:
                 fill(*answer["result"]); count = len(answer["result"][2])
                 shown.config(text=shown.cget("text") + "   |   " + (text(f"{count} new", f"{count} جديد") if count else text("Nothing new", "لا جديد")))
             window.after(100, poll)
-        def apply():
-            item = chosen()
+        def transport():
+            """2.9.154, Decree 4021: the price of the tin of a month gives its daily transport."""
+            from tkinter import simpledialog
+            title = text("Transport of the month", "بدل نقل الشهر")
+            month = simpledialog.askstring(title, text("Month (MM-YYYY)", "الشهر (MM-YYYY)"), parent=window)
+            price = month and simpledialog.askstring(title, text("Average price of the 20-litre tin of gasoline 95 in LBP (Ministry of Energy)",
+                                                                 "متوسط سعر صفيحة البنزين 95 (20 ليتراً) بالليرة (وزارة الطاقة)"), parent=window)
+            if not price: return
+            try: item = law_updates.transport_of_month(month, price)
+            except ValueError as exc: return messagebox.showerror(title, str(exc), parent=window)
+            apply(item)
+        def apply(item=None):
+            item = item or chosen()
             if not item: return
             lines = "\n".join(f"{key.replace('_', ' ')}: {float(value):,.4g}" if key.endswith("_rate") else f"{key.replace('_', ' ')}: {float(value):,.0f}" for key, value in item["values"].items())
             if not messagebox.askyesno(text("Law Update", "تحديث القوانين"), text(f"Add a Tax & NSSF period from {display_date(item['date'])}?\n\n{lines}\n\nPayrolls already saved do not change.",
                     f"إضافة فترة ضريبة وضمان من {display_date(item['date'])}؟\n\n{lines}\n\nالرواتب المحفوظة لا تتغيّر."), parent=window): return
-            try: self.client.save_payroll_settings(law_updates.period_with(item, data["periods"]))
+            try:
+                for period in law_updates.periods_with(item, data["periods"]): self.client.save_payroll_settings(period)
             except (ValueError, RuntimeError, OSError) as exc: messagebox.showerror(text("Law Update", "تحديث القوانين"), str(exc), parent=window); return
             fill(data["items"], law_updates.current(app_runtime.data_dir())[1])
         def source():
@@ -151,7 +164,8 @@ class SettingsMixin:
             if item: webbrowser.open(item["url"])
         check = tk.Button(bar, text=text("Check for new laws", "البحث عن قوانين جديدة"), command=online)
         apply_button = tk.Button(bar, text=text("Add to my payroll settings", "إضافة إلى إعدادات الرواتب"), command=apply, state="disabled")
-        for button in (check, apply_button, tk.Button(bar, text=text("Open the source", "فتح المصدر"), command=source)):
+        monthly = tk.Button(bar, text=text("Transport of the month...", "بدل نقل الشهر..."), command=transport, state="normal" if admin else "disabled")
+        for button in (check, apply_button, monthly, tk.Button(bar, text=text("Open the source", "فتح المصدر"), command=source)):
             button.config(bg=GOLD if button is check else NAVY, fg=NAVY if button is check else "white", border=0, padx=14, pady=7, font=("Segoe UI", 9, "bold"))
             button.pack(side="left", padx=(0, 8))
         flow_toolbars(bar); tree.bind("<<TreeviewSelect>>", explain); fill(*law_updates.current(app_runtime.data_dir()))
@@ -270,6 +284,7 @@ class SettingsMixin:
             try: self.client.update_account(code,{key:var.get().strip() for key,var in fields.items()})
             except Exception as exc: return messagebox.showerror("Chart of Accounts",str(exc),parent=window)
             window.destroy(); self._account_cache=None; self.load_accounts()
+            reports_changed(self)  # 2.9.154: a new type moves the account between the Profit & Loss and the balance sheet
             for iid in self.accounts_tree.get_children():
                 if str(self.accounts_tree.item(iid,"values")[0])==code: self.accounts_tree.selection_set(iid); self.accounts_tree.see(iid); break
             messagebox.showinfo("Chart of Accounts",f"Account {code} saved")
@@ -285,7 +300,7 @@ class SettingsMixin:
         code=str(self.accounts_tree.item(selected[0],"values")[0]); name=self.new_account_name.get().strip()
         try: self.client.rename_account(code,name)
         except Exception as exc: return messagebox.showerror("Chart of Accounts",str(exc))
-        self.load_accounts(); messagebox.showinfo("Chart of Accounts",f"Account {code} name updated")
+        self.load_accounts(); reports_changed(self); messagebox.showinfo("Chart of Accounts",f"Account {code} name updated")
 
     def load_accounts(self):
         try:

@@ -206,6 +206,16 @@ def _documents(db, start, end, currency, include_review, memo=None):
             'party_mof':row['party_mof'] or '', 'category':'sales','currency':row['currency'],
             'base':sign*base,'exempt':ZERO,'vat':sign*tax,'status':'posted','recoverable':True,
             'treatment':'standard','use':'taxable','std_rate':std_rate,'declaration_box':row['declaration_box']})
+    # 2.9.154: journal vouchers made by hand, valued as the ledger does (in the VAT currency)
+    vat_currency = _vat_setup(db)[1]
+    if not currency or currency == vat_currency:
+        voucher_key = ("vouchers", str(getattr(db, "path", id(db))))
+        if memo is None or voucher_key not in memo:
+            import vat_vouchers
+            found = vat_vouchers.documents(db, vat_currency, std_rate, SETTLEMENT_PREFIX, vat_account_role)
+            if memo is not None: memo[voucher_key] = found
+        else: found = memo[voucher_key]
+        documents.extend(dict(doc) for doc in found if start <= doc["date"] <= end)
     documents.sort(key=lambda item: (item["date"], item["category"], str(item["number"])))
     if memo is not None:
         memo.setdefault("unreadable_documents", set()).update(skipped)
@@ -405,6 +415,12 @@ def _build_vat_return(db, year, quarter, currency, include_review, previous_year
             "VAT on each document before filing."
         ))
     adjustments = list_adjustments(db, year, quarter)
+    no_vat = [doc for doc in documents if doc["source"] == "voucher" and doc["category"] == "sales" and doc["exempt"]]
+    if no_vat:
+        warnings.append(f"{len(no_vat)} sale(s) by journal voucher without VAT, {sum((doc['exempt'] for doc in no_vat), ZERO):,.0f} {vat_currency}, "
+                        f"counted as {no_vat[0]['treatment'].replace('_', ' ')}: this changes the deductible VAT (Art. 31)")
+    if adjustments and any(doc["source"] == "voucher" and doc["vat"] for doc in documents):
+        warnings.append("The VAT of journal vouchers is on the return since version 2.9.154: remove the manual adjustments that stood for it")
     for adjustment in adjustments:
         if currency and adjustment["currency"] != currency: continue
         amount = _money(adjustment["amount"]); amount_lbp = to_lbp(amount, adjustment["currency"], end)
@@ -533,6 +549,11 @@ def _earliest_vat_document(db, memo=None):
                     try: day = iso_date(item["d"])
                     except ValueError: unreadable = True; continue
                     if earliest is None or day < earliest: earliest = day
+        for item in connection.execute("""SELECT DISTINCT e.entry_date d FROM journal_entries e JOIN journal_lines j ON j.entry_id=e.id JOIN accounts a ON a.id=j.account_id
+                WHERE e.source_type='journal_voucher' AND e.source_id IS NULL AND e.posting_status='posted' AND COALESCE(e.voucher_type,'') NOT IN ('04','05')
+                AND a.code LIKE '442%' AND a.code NOT LIKE '4425%' AND a.code NOT LIKE '4428%' AND a.code NOT LIKE '4429%'"""):  # 2.9.154
+            day = iso_date(item["d"])
+            if earliest is None or day < earliest: earliest = day
         if connection.execute("SELECT 1 FROM sqlite_master WHERE name='payment_vat_advances'").fetchone():
             for item in connection.execute("""SELECT e.entry_date d FROM payment_vat_advances a JOIN journal_entries e
                     ON (e.id=a.recognition_entry_id OR e.reversal_of=a.recognition_entry_id) WHERE e.posting_status='posted'"""):
@@ -673,7 +694,9 @@ def ledger_check(db, result):
     """The quarterly return against the books: VAT accounts of the quarter (number - name), the return's output and deductible VAT
     against the ledger, and the documents whose VAT in the books differs from the VAT on the document."""
     vc = result.get("vat_currency") or "LBP"; rnd = _lbp if vc == "LBP" else _money; tolerance = Decimal("1") if vc == "LBP" else CENT
-    lines = _quarter_vat_lines(db, result)
+    lines = _quarter_vat_lines(db, result); vouchers = {int(doc["id"]) for doc in result["documents"] if doc["source"] == "voucher"}
+    for line in lines:
+        if line["entry_id"] in vouchers: line["source"] = ("voucher", line["entry_id"])  # 2.9.154
     with db.connect() as connection:
         names = {row["code"]: row["name_en"] for row in connection.execute("SELECT code,name_en FROM accounts")}
     by_account = {}
@@ -698,11 +721,12 @@ def ledger_check(db, result):
     posted = {}
     for line in lines:
         source_type, source_id = line["source"]
-        if source_type in ("invoice", "expense", "payment_vat_advance", "payment_vat_apply") and source_id is not None:
+        if source_type in ("invoice", "expense", "payment_vat_advance", "payment_vat_apply", "voucher") and source_id is not None:
             sign = -1 if line["role"] == "output" else 1
             posted[(source_type, int(source_id))] = posted.get((source_type, int(source_id)), ZERO) + line["value"] * sign
-    differences = []
+    differences = []; posted = {key: value for key, value in posted.items() if key[0] != "voucher"}
     for doc in result["documents"]:
+        if doc["source"] == "voucher": continue  # valued from the same lines
         booked = posted.pop((doc["source"], int(doc["id"])), ZERO)  # 2.9.132: taken first, so a blocked document is not listed as "not on the return"
         if doc["category"] != "sales" and (not doc["recoverable"] or doc.get("use") == "exempt"): continue  # blocked VAT is part of the cost
         expected = doc["vat_lbp"]
@@ -715,7 +739,8 @@ def ledger_check(db, result):
         if abs(booked) < tolerance: continue
         number, day = numbers.get((source_type, source_id), (f"{source_type} {source_id}", ""))
         differences.append([display_date(day) if day else "", number, "(not on the return: status, date or currency filter)", "", ZERO, rnd(booked), rnd(-booked)])
-    other = rnd(sum((line["value"] if line["role"] == "input" else -line["value"] for line in lines if line["source"][0] not in ("invoice", "expense", "payment_vat_advance", "payment_vat_apply")), ZERO))
+    other = rnd(sum((line["value"] if line["role"] == "input" else -line["value"] for line in lines if line["source"][0] not in ("voucher", "invoice", "expense",
+        "payment_vat_advance", "payment_vat_apply")), ZERO))
     sections = [{"heading": f"VAT accounts in the books - Q{result['quarter']} {result['year']} ({vc})", "headers": ["Account", "Kind", "Debit", "Credit", "Net (Dr + / Cr -)"],
                  "rows": account_rows or [["No VAT account movement in the quarter", "", "", "", ""]], "total_rows": []},
                 {"heading": "Return against the books", "headers": ["Item", f"Return ({vc})", f"Books ({vc})", "Difference"], "rows": compare, "total_rows": []},
@@ -1072,7 +1097,7 @@ def official_form(result, company):
         line = never if blocked else (mixed if doc.get("use") in ("mixed", "utilities", "passenger_car") else only)
         annex[line][0] += base + exempt
         if not blocked: annex[line][1] += vat * (1 - Decimal(str(doc.get("restricted_share") or 0))) * (ratio if line == mixed else 1)
-        if doc.get("source") == "invoice":
+        if doc.get("source") == "invoice" or doc.get("source") == "voucher" and doc.get("party_id"):
             key = (doc.get("party") or "-", doc.get("party_mof") or ""); suppliers[key] = suppliers.get(key, ZERO) + base + exempt
     for total, parts in ((630, (600, 610, 620)), (670, (460, 560, 660)), (710, (680, 690, 700))):
         annex[total] = [sum((annex[p][i] for p in parts), ZERO) for i in (0, 1)]

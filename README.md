@@ -2,6 +2,10 @@
 
 Python desktop accounting, company-scoped data service, and a Flutter mobile companion.
 
+## Version 2.9.154
+
+The quarterly VAT return reads the sales, purchases and expenses entered as journal vouchers. Decree 4506 (family allowances 2027) and Decree 4021 (transport by the price of gasoline) are in Law Update. See `docs/CHANGES_20261227_vat_vouchers_laws.md`.
+
 ## Version 2.9.153
 
 A company with a closed year opens after an update again, with its CFO reports. The type of every account follows the Lebanese chart: only class 6 is an expense and class 7 an income (fixed assets could stand in the Profit & Loss). See `docs/CHANGES_20261227_closed_year_account_types.md`.
