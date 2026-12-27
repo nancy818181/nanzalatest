@@ -272,6 +272,9 @@ class Database(InvoicesStore, JournalStore, DocumentsStore, PaymentsStore, Rates
                 with self.connect() as db:
                     db.execute("UPDATE app_settings SET value=? WHERE key='books_locked_until'", (lock,))
 
+    _CLOSED_ENTRIES = """SELECT e.id FROM journal_entries e JOIN fiscal_years f ON f.status='closed' AND f.year=CAST(CASE
+        WHEN substr(e.entry_date,3,1)='-' THEN substr(e.entry_date,7,4) ELSE substr(e.entry_date,1,4) END AS INTEGER)"""
+
     def _initialize(self, admin_password):
         with self.connect() as db:
             db.executescript(SCHEMA)
@@ -324,7 +327,11 @@ class Database(InvoicesStore, JournalStore, DocumentsStore, PaymentsStore, Rates
             if "branch_id" not in journal_columns: db.execute("ALTER TABLE journal_entries ADD COLUMN branch_id INTEGER REFERENCES branches(id)")
             db.execute("INSERT OR IGNORE INTO branches(name) VALUES('Head Office')")
             db.execute("UPDATE invoices SET branch_id=(SELECT id FROM branches WHERE name='Head Office') WHERE branch_id IS NULL")
-            db.execute("UPDATE journal_entries SET branch_id=(SELECT id FROM branches WHERE name='Head Office') WHERE branch_id IS NULL")
+            # 2.9.153: the entries of a closed year stay exactly as they are. Touching them was refused by the closed-year lock, and
+            # the whole file of that year (and every report comparing with it) could not be opened after an update.
+            closed_table = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='fiscal_years'").fetchone()
+            open_entry = "1" if not closed_table else f"id NOT IN ({self._CLOSED_ENTRIES})"
+            db.execute(f"UPDATE journal_entries SET branch_id=(SELECT id FROM branches WHERE name='Head Office') WHERE branch_id IS NULL AND {open_entry}")
             db.execute("UPDATE invoices SET deductible_subtotal=subtotal WHERE CAST(deductible_subtotal AS REAL)=0 AND CAST(non_deductible_subtotal AS REAL)=0 AND CAST(subtotal AS REAL)<>0")
             db.execute("UPDATE invoice_items SET deductible_subtotal=subtotal WHERE CAST(deductible_subtotal AS REAL)=0 AND CAST(non_deductible_subtotal AS REAL)=0 AND CAST(subtotal AS REAL)<>0")
             expense_columns={row["name"] for row in db.execute("PRAGMA table_info(expenses)")}
@@ -562,6 +569,8 @@ class Database(InvoicesStore, JournalStore, DocumentsStore, PaymentsStore, Rates
                 old = db.execute("SELECT id FROM accounts WHERE code=?", (old_code,)).fetchone()
                 new = db.execute("SELECT id FROM accounts WHERE code=?", (new_code,)).fetchone()
                 if old and new and old["id"] != new["id"]:
+                    if db.execute(f"SELECT 1 FROM journal_lines WHERE account_id=? AND entry_id IN ({self._CLOSED_ENTRIES}) LIMIT 1", (old["id"],)).fetchone():
+                        continue  # 2.9.153: used in a closed year - the old account stays
                     db.execute("UPDATE journal_lines SET account_id=? WHERE account_id=?", (new["id"], old["id"]))
                     db.execute("DELETE FROM accounts WHERE id=?", (old["id"],))
             # 2.9.133 (RPT-BS-001): output VAT (4427 and the sub-accounts made under it) is a liability. The chart seed typed it as an
@@ -604,6 +613,7 @@ class Database(InvoicesStore, JournalStore, DocumentsStore, PaymentsStore, Rates
                     (account_number,f"Supplier - {supplier['name']}","liability"))
                 db.execute("UPDATE invoices SET supplier_account=? WHERE party_id=? AND kind='purchase' AND supplier_account='4011'",
                     (account_number,supplier["id"]))
+            __import__("account_types").correct_file(db)  # 2.9.153: the types of the Lebanese chart
             # Performance indexes on the columns used for filtering and joins.
             # Placed at the very end of initialize so every table (including
             # those created by later migrations) already exists. Without these

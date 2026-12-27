@@ -403,6 +403,8 @@ class ReportsStore:
                     code=str(max(values,default=100000000)+1).zfill(9)
             if len(code)!=9 or not code.isdigit(): raise ValueError("Enter a 4-digit prefix for automatic numbering, a full 9-digit number, or leave it blank")
             if db.execute("SELECT 1 FROM accounts WHERE code=?",(code,)).fetchone(): raise ValueError(f"Account {code} already exists; duplicate accounts are not allowed")
+            import account_types  # 2.9.153: class 2 is never an expense
+            account_type=account_types.right_type(db,code,account_type)
             db.execute("INSERT INTO accounts(code,name_en,name_ar,name_fr,type,parent_id) VALUES(?,?,?,?,?,?)",
                        (code,name,name_ar or None,name_fr or None,account_type,parent_id))
             db.execute("INSERT INTO audit_log(user_id,action,entity,details,created_at) VALUES(?,?,?,?,?)",
@@ -421,7 +423,11 @@ class ReportsStore:
             changes={"name_en":name}
             if name_fr is not None: changes["name_fr"]=str(name_fr).strip() or None
             if name_ar is not None: changes["name_ar"]=str(name_ar).strip() or None
-            if account_type is not None: changes["type"]=str(account_type)
+            if account_type is not None:
+                import account_types
+                right=account_types.right_type(db,code,str(account_type))
+                if right!=str(account_type): raise ValueError(f"Account {code} is of type {right} in the Lebanese chart of accounts, not {account_type}")
+                changes["type"]=right
             db.execute(f"UPDATE accounts SET {','.join(k+'=?' for k in changes)} WHERE code=?",(*changes.values(),code))
             db.execute("INSERT INTO audit_log(user_id,action,entity,details,created_at) VALUES(?,?,?,?,?)",
                 (user_id,"edit","account",json.dumps({"code":code,"before":{k:row[k] for k in changes},"after":changes},ensure_ascii=False),utcnow()))

@@ -2,6 +2,10 @@
 
 Python desktop accounting, company-scoped data service, and a Flutter mobile companion.
 
+## Version 2.9.153
+
+A company with a closed year opens after an update again, with its CFO reports. The type of every account follows the Lebanese chart: only class 6 is an expense and class 7 an income (fixed assets could stand in the Profit & Loss). See `docs/CHANGES_20261227_closed_year_account_types.md`.
+
 ## Version 2.9.152
 
 Sales and purchases entered as journal vouchers count in the dashboard cards, Top Clients & Suppliers, Business Reports > Top Clients / Top Suppliers and the AI Accountant (they counted invoices only: a company that books its sales by voucher saw Sales 0.00). When the profit card and the profit of the chart are not the same amount, the reason is written beside the charts. See `docs/CHANGES_20261227_voucher_sales.md`.

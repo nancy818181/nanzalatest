@@ -4593,3 +4593,7 @@ DEFAULT_LEBANESE_ACCOUNTS = {
     "sales": "713",
     "import_variance": "6851.6",
 }
+
+# 2.9.153: the type of each account by its number (loans, dues to personnel, taxes ... were all "asset" / "equity")
+from account_types import plan_type
+LEBANESE_ACCOUNTS = [(*row[:4], plan_type(row[0]) or row[4], *row[5:]) for row in LEBANESE_ACCOUNTS]

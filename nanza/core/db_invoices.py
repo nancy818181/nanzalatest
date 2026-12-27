@@ -130,10 +130,11 @@ class InvoicesStore(InvoiceReturnsStore, InvoiceAttachmentsStore, InvoiceNumbers
                         "income" if kind=="sale" else ("asset" if entry_type=="assets" else "expense")),
                 (expense_no_vat_account,"Expenses without VAT","expense"),
             ]
+            from account_types import right_type
             for code, name, account_type in account_definitions:
                 db.execute(
                     "INSERT OR IGNORE INTO accounts(code,name_en,type) VALUES(?,?,?)",
-                    (code, name, account_type),
+                    (code, name, right_type(db, code, account_type)),
                 )
             due_date = self._invoice_due_date(item, party)
             amount_paid = total if str(item.get("amount_paid") or "").strip().lower() == "full" else Decimal(str(item.get("amount_paid") or 0))  # 2.9.55: "full" = paid in full
@@ -178,7 +179,7 @@ class InvoicesStore(InvoiceReturnsStore, InvoiceAttachmentsStore, InvoiceNumbers
                     for acct,amt in splits:
                         code=str(acct).strip(); value=Decimal(str(amt))
                         if not value: continue
-                        db.execute("INSERT OR IGNORE INTO accounts(code,name_en,type) VALUES(?,?,?)",(code,"Expense Account","expense"))
+                        db.execute("INSERT OR IGNORE INTO accounts(code,name_en,type) VALUES(?,?,?)",(code,"Expense Account",right_type(db,code,"expense")))
                         expense_lines.append(self._line_for_side(code,value,expense_side))
                     lines = expense_lines+[self._line_for_side(expense_no_vat_account,non_deductible,expense_no_vat_side),self._line_for_side(vat_account,vat,
                             vat_side),self._line_for_side(supplier_account,total,supplier_side)]
@@ -775,7 +776,8 @@ class InvoicesStore(InvoiceReturnsStore, InvoiceAttachmentsStore, InvoiceNumbers
                         "income" if kind=="sale" else ("asset" if entry_type=="assets" else "expense")),
                 (expense_no_vat_account,"Expenses without VAT","expense"),
             ):
-                db.execute("INSERT OR IGNORE INTO accounts(code,name_en,type) VALUES(?,?,?)", (code, name, account_type))
+                from account_types import right_type
+                db.execute("INSERT OR IGNORE INTO accounts(code,name_en,type) VALUES(?,?,?)", (code, name, right_type(db, code, account_type)))
             branch_id=self._branch_id(db,item)
             db.execute("""UPDATE invoices SET invoice_number=?,kind=?,invoice_date=?,party_id=?,currency=?,
                 subtotal=?,deductible_subtotal=?,non_deductible_subtotal=?,vat=?,total=?,status=?,supplier_account=?,vat_account=?,expense_account=?,entry_type=?,

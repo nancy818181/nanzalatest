@@ -1,0 +1,7 @@
+# 27-12-2026 - Closed years after an update, type of the accounts (version 2.9.153)
+
+Found on the owner's computer, on real books.
+
+- **Closed year.** Receipts, payments and expenses are saved without a branch, and a new version filled the branch in when it first opened a file. In a closed year the lock refused it ("FISCAL YEAR CLOSED: entries cannot be added or changed"), so the file of that year and the five CFO reports of the next year did not open. The entries of a closed year are now left exactly as they are.
+- **Type of every account (Lebanese chart).** A fixed asset bought through Purchases could be created with the type "expense": its whole cost stood in the Profit & Loss and the dashboard. The type now follows the number of the account: 6 expense, 7 income, 2 / 3 / 5 asset, 10-14 equity, 15-16 liability, 40 / 42 / 43 / 441 / 443 / 4427 liability, 41 asset, advances and receivables inside 40-43 on the other side, 519 liability. The whole list is in `nanza/accounting/account_types.py`. Where the chart allows both sides (4425, 45, 48) the choice of the user stays.
+- **Existing files**, open or closed, are corrected when this version first opens them, with a line in the audit trail that lists each account. No entry is changed. The closing of 6 & 7 always chose its accounts by number, so the closing entries made before were right; the Profit & Loss of a closed year now shows the same result.
