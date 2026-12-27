@@ -268,10 +268,18 @@ class ReportsStore:
                 profit[code]=profit.get(code,Decimal(0))+(amount if row['type']=='income' else -amount)
                 if row['type']=='expense':expenses[code]=expenses.get(code,Decimal(0))+amount
             for code,amount in profit.items():metric(code).update(profit=_report_number(amount),expenses=_report_number(expenses.get(code,Decimal(0))))
+            # 2.9.152: sales and purchases entered as journal vouchers are sales and purchases too
+            import voucher_sales
+            for kind,key in (('sale','sales'),('purchase','purchases')):
+                added={}
+                for document in voucher_sales.voucher_documents(self,kind):added[document['currency']]=added.get(document['currency'],Decimal(0))+document['subtotal']
+                for code,amount in added.items():
+                    if amount:metric(code)[key]=_report_number(Decimal(str(metric(code)[key]))+amount)
             with self.connect() as db:party_accounts={r['account_number']:r['kind'] for r in db.execute('SELECT account_number,kind FROM parties')}
             debt={}
             for row in self.trial_balance():
-                side=party_accounts.get(row['code'])
+                # 2.9.152: a customer / supplier account without a card (411, 401) is owed as well
+                side=party_accounts.get(row['code']) or {'411':'customer','401':'supplier'}.get(str(row['code'])[:3])
                 if side not in ('customer','supplier'):continue
                 key=(row['currency'],'receivables' if side=='customer' else 'payables')
                 debt[key]=debt.get(key,Decimal(0))+Decimal(str(row['closing_balance']))*(1 if side=='customer' else -1)

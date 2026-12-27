@@ -68,6 +68,7 @@ def _load_lines(db, options):
     # 2.9.66: Trial balance / statement without the opening entries and / or without the closing entries
     if _truthy(options.get("without_opening", False)):
         conditions.append("NOT (e.source_type='opening' OR COALESCE(e.voucher_type,'')='04')")
+    if _truthy(options.get("only_vouchers", False)): conditions.append("e.source_type='journal_voucher'")  # 2.9.152
     if _truthy(options.get("without_closing", False)):
         conditions.append("NOT (e.source_type='year_close' OR COALESCE(e.voucher_type,'')='05')")
     # 2.9.112: Profit & Loss on the TAX basis - without the expense lines (class 6) of expenses marked "not deductible for income tax".

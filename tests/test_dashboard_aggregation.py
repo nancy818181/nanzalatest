@@ -26,9 +26,9 @@ class DashboardAggregationTest(unittest.TestCase):
             data.save_journal_voucher({'entry_date':'2026-02-05','currency':'USD','description':'Dashboard adjustment'},[{'account_code':'601100000','debit':'5','credit':'0'},{'account_code':'531','debit':'0','credit':'5'}],1)
             invoice('sale',customer,999,'DASH-DRAFT','review')
             actual=next(r for r in data.professional_dashboard()['metrics'] if r['currency']=='USD')
-            # Literal document arithmetic: sales 100-20; costs 50-10+5;
+            # Literal arithmetic: sales 100-20; purchases 50-10 + the 5 bought in cash by voucher on 601 (2.9.152); costs 50-10+5;
             # AR (100-20)*1.11-40; AP (50-10)*1.11-20.
-            for field,wanted in {'sales':'80','purchases':'40','expenses':'45','profit':'35','receivables':'48.80','payables':'24.40'}.items():
+            for field,wanted in {'sales':'80','purchases':'45','expenses':'45','profit':'35','receivables':'48.80','payables':'24.40'}.items():
                 self.assertEqual(Decimal(str(actual[field])),Decimal(wanted),field)
 
     def test_multiple_currencies_expenses_and_overdue_exclude_cancelled(self):

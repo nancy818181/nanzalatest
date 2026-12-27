@@ -536,7 +536,7 @@ def flow_toolbar(frame, gap=4):
 
     def inner_offsets():
         """2.9.97: a titled box (LabelFrame) or a padded frame. Tk already places the rows inside the border and below the
-        title, so the rows only move by the padding - but the box HEIGHT must count the title, border and padding (it did
+        title and the padding (2.9.152: it was added a second time, and the buttons touched the lower edge) - but the box HEIGHT must count the title, border and padding (it did
         not, and the box was cut in half: Cash Budget / Budget 'from a year + %'). Returns (left, top, extra_height)."""
         def pixels(option):
             try: return int(round(frame.winfo_fpixels(str(frame.cget(option)) or "0")))
@@ -549,7 +549,7 @@ def flow_toolbar(frame, gap=4):
                 import tkinter.font as tkfont
                 title = tkfont.Font(root=frame, font=frame.cget("font")).metrics("linespace")
             except tk.TclError: title = 16
-        return padx, pady, 2 * border + title + 2 * pady, 2 * padx
+        return 0, 0, 2 * border + title + 2 * pady, 2 * padx
 
     def layout():
         frame._flow_after=None

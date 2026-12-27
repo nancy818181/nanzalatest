@@ -3952,7 +3952,8 @@ AR.update({
 })
 PATTERNS += (
     (r"Receivables by age \((\w+)\)", "الذمم المدينة حسب العمر ({1})"),
-    (r"Income, expenses and profit by month \((\w+)\)", "الإيرادات والمصاريف والربح حسب الشهر ({1})"),
+    (r"Income, expenses and profit by month \(all currencies in (\w+)\)", "الإيرادات والمصاريف والربح حسب الشهر (كل العملات بـ {1})"),
+    (r"(\w{3}) - entries in \w{3} only", "{1} - القيود بـ {1} فقط"),
     (r"Net profit (\w{3} [\d,.]+)", "صافي الربح {1}"), (r"Net loss (\w{3} [\d,.]+)", "صافي الخسارة {1}"),
     (r"Sales before VAT: (.+) \((\d+) document\(s\)\)", "المبيعات قبل الضريبة: {1} ({2} مستند)"),
     (r"Purchases before VAT: (.+) \((\d+) document\(s\)\)", "المشتريات قبل الضريبة: {1} ({2} مستند)"),
@@ -4008,8 +4009,12 @@ AR.update({
     "GROSS PROFIT": "الربح الإجمالي", "Net profit": "صافي الربح", "NET PROFIT": "صافي الربح", "PROFIT BEFORE TAX": "الربح قبل الضريبة", "Revenue": "الإيرادات",
         "Operating expenses": "المصاريف التشغيلية",
     "HT + VAT = Total of every client and supplier, in USD and in LBP.": "القيمة + الضريبة = المجموع لكل عميل ومورد، بالدولار وبالليرة.",
-    "HT + VAT = Total. Every posted document in USD and in LBP at the rate of its date; credit notes deducted. Expenses entered without a supplier are not included.":
-        "القيمة + الضريبة = المجموع. كل مستند مرحّل بالدولار وبالليرة بسعر تاريخه؛ إشعارات الدائن محسومة. المصاريف المدخلة من دون مورد غير مشمولة.",
+    "HT + VAT = Total. Every posted invoice and every sale or purchase entered as a journal voucher, in USD and in LBP; "
+    "credit notes deducted. Expenses entered without a supplier are not included.":
+        "القيمة + الضريبة = المجموع. كل فاتورة مرحّلة وكل بيع أو شراء مُدخل بسند قيد، بالدولار وبالليرة؛ إشعارات الدائن محسومة. المصاريف المدخلة من دون مورد غير مشمولة.",
+    "No invoice": "بدون فاتورة", "entries in other currencies": "قيود بعملات أخرى", "entries dated outside the year": "قيود بتاريخ خارج السنة",
+    "entries whose equivalent is not their amount": "قيود معادلها لا يساوي مبلغها", "Chart less profit card": "الرسم ناقص بطاقة الربح",
+    "Journal vouchers without a client": "سندات قيد من دون عميل", "Journal vouchers without a supplier": "سندات قيد من دون مورد",
     "HT USD": "القيمة USD", "HT LBP": "القيمة LBP", "VAT USD": "الضريبة USD", "VAT LBP": "الضريبة LBP", "Total USD": "المجموع USD", "Total LBP": "المجموع LBP", "Rank": "الترتيب", "Top": "أول",
     "Help with pictures": "المساعدة بالصور", "How the forecast is made": "كيف يُصنع التوقع", "In": "داخل", "Out": "خارج", "Money": "الحركة", "Income tax": "ضريبة الدخل",
         "Income tax % of the profit": "ضريبة الدخل % من الربح",

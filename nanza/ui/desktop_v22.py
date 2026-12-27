@@ -22,6 +22,14 @@ def _dd(value):
     return f"{text[8:10]}-{text[5:7]}-{text[:4]}" if len(text) >= 10 and text[4] == "-" else text
 
 
+def profit_gap_text(data, shown=str):
+    """2.9.152: the profit card counts the entries of one currency, the chart every entry of the year. When they are not the
+    same amount, the reason is written beside the charts, with the number of entries to look at."""
+    reasons = (("other_currencies", "entries in other currencies"), ("other_dates", "entries dated outside the year"), ("equivalents", "entries whose equivalent is not their amount"))
+    parts = [f"{shown(name)}: {item['amount']:+,.2f} ({item['entries']})" for key, name in reasons for item in [(data.get("gap") or {}).get(key)] if item and abs(item["amount"]) >= 0.01]
+    return f"{shown('Chart less profit card')} {data['basis']}:  " + "   |   ".join(parts) if parts else ""
+
+
 def _round_ticks(low, top):
     """Round figures from the lowest to the highest amount, zero among them: -100, 0, 100, 200."""
     import math
@@ -463,6 +471,7 @@ class V22Mixin:
         tk.Label(bar, text="Charts in", bg=LIGHT, fg=NAVY, font=("Segoe UI", 10, "bold")).pack(side="left")
         box_basis = ttk.Combobox(bar, textvariable=self.dash_basis, values=["USD", "LBP"], state="readonly", width=5); box_basis.pack(side="left", padx=6)
         box_basis.bind("<<ComboboxSelected>>", lambda _e: self.load_dashboard_charts())
+        self.dash_note = tk.Label(bar, text="", bg=LIGHT, fg="#8a6300", font=("Segoe UI", 9), anchor="w"); self.dash_note.pack(side="left", padx=10)
         grid = tk.Frame(box, bg=LIGHT); grid.pack(fill="both", expand=True, pady=(4, 0))
         self.dash_canvases = {}
         pending_draw = None
@@ -471,7 +480,7 @@ class V22Mixin:
             nonlocal pending_draw
             pending_draw = None
             if grid.winfo_exists():
-                self.draw_dashboard_charts()
+                self.refit_kpi_cards(); self.draw_dashboard_charts()
 
         def schedule_redraw(_event=None):
             nonlocal pending_draw
@@ -507,8 +516,8 @@ class V22Mixin:
     def draw_dashboard_charts(self):
         data = getattr(self, "dash_data", None)
         if not data or not getattr(self, "dash_canvases", None): return
-        basis = data["basis"]
-        self._bar_chart(self.dash_canvases["months"], f"Income, expenses and profit by month ({basis})", [m[0] for m in data["months"]],
+        basis = data["basis"]; self.dash_note.config(text=profit_gap_text(data, _shown))
+        self._bar_chart(self.dash_canvases["months"], f"Income, expenses and profit by month (all currencies in {basis})", [m[0] for m in data["months"]],
                         [("Income", "#1F6E8C", [m[1] for m in data["months"]]), ("Expenses", GOLD, [m[2] for m in data["months"]])],
                         line=("Profit", "#2E7D5B", [m[1] - m[2] for m in data["months"]]))
         self._bar_chart(self.dash_canvases["receivables"], f"Receivables by age ({basis})", [r[0].replace(" days", "d") for r in data["receivables"]],

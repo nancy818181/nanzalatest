@@ -107,11 +107,16 @@ def net_profit(database, entities, day, user):
 
 
 def _documents(database, kind, start, end):
+    """The invoices, and the sales / purchases entered as journal vouchers (2.9.152), newest first."""
+    from voucher_sales import voucher_documents
+    vouchers = [{"invoice_number": v["number"], "day": v["iso_date"], "currency": v["currency"], "subtotal": v["subtotal"], "vat": v["vat"], "total": v["total"],
+                 "doc_subtype": "", "party": v["party_name"]} for v in voucher_documents(database, kind, start, end)]
     with database.connect() as connection:
-        return [dict(row) for row in connection.execute(f"""SELECT i.invoice_number,{INVOICE_DAY} day,i.currency,i.subtotal,i.vat,i.total,
+        invoices = [dict(row) for row in connection.execute(f"""SELECT i.invoice_number,{INVOICE_DAY} day,i.currency,i.subtotal,i.vat,i.total,
             COALESCE(i.doc_subtype,'') doc_subtype,COALESCE(p.name,'') party FROM invoices i LEFT JOIN parties p ON p.id=i.party_id
             WHERE i.status='posted' AND i.kind=? AND COALESCE(i.source_file,'')<>'Opening balances' AND {INVOICE_DAY} BETWEEN ? AND ?
             ORDER BY day DESC,i.id DESC""", (kind, start, end))]
+    return sorted(invoices + vouchers, key=lambda row: row["day"], reverse=True) if vouchers else invoices
 
 
 def documents_total(database, entities, day, kind, intent):

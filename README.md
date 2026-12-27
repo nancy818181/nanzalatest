@@ -2,6 +2,10 @@
 
 Python desktop accounting, company-scoped data service, and a Flutter mobile companion.
 
+## Version 2.9.152
+
+Sales and purchases entered as journal vouchers count in the dashboard cards, Top Clients & Suppliers, Business Reports > Top Clients / Top Suppliers and the AI Accountant (they counted invoices only: a company that books its sales by voucher saw Sales 0.00). When the profit card and the profit of the chart are not the same amount, the reason is written beside the charts. See `docs/CHANGES_20261227_voucher_sales.md`.
+
 ## Version 2.9.151
 
 Requests of 23 December 2026. **Financial Reports** are arranged in six groups (Overview, Financial Statements, Budget & Projection, Cash Flow, Clients & Suppliers, Analysis); every earlier report is kept. A report made of several tables shows one table at a time with its own columns and fixed titles. New: CFO Summary, Budget Performance (month, year to date and full-year forecast against the budget), Cash Flow Statement by month tied to the ledger balance, 12-Month Forecast with planned payments and three scenarios, Top Clients & Suppliers with HT + VAT = Total in USD and in LBP. The Financial Statements have their own page.

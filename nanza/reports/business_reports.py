@@ -268,9 +268,13 @@ def top_parties(db, options):
     try: limit = max(1, min(500, int(options.get("top") or 20)))
     except ValueError: raise ValueError("Top must be a number")
     totals = {}
-    for invoice in _documents(db, kind, start, end, options, lines=False):
-        ht = convert(_d(invoice["subtotal"]) * invoice["sign"], invoice["currency"], invoice["iso_date"])
-        vat = convert(_d(invoice["vat"]) * invoice["sign"], invoice["currency"], invoice["iso_date"])
+    from voucher_sales import voucher_documents
+    only = str(options.get("only_currency") or "").upper()
+    for invoice in [*_documents(db, kind, start, end, options, lines=False), *voucher_documents(db, kind, start, end, only)]:  # 2.9.152: vouchers too
+        if basis in (invoice.get("values") or {}): ht, vat = invoice["values"][basis]
+        else:
+            ht = convert(_d(invoice["subtotal"]) * invoice["sign"], invoice["currency"], invoice["iso_date"])
+            vat = convert(_d(invoice["vat"]) * invoice["sign"], invoice["currency"], invoice["iso_date"])
         # 2.9.69: the VAT number of the client / supplier (MOF number when no VAT number was entered)
         vat_number = invoice.get("party_vat_number") or invoice.get("party_mof_number") or ""
         row = totals.setdefault(invoice["party_name"] or "-", {"account": vat_number, "ht": ZERO, "vat": ZERO, "count": 0, "last": ""})
@@ -321,20 +325,35 @@ def dashboard_charts(db, options):
     Profit & Loss; they used to add documents only and could show a profit where the books show a loss."""
     year = int(options.get("year") or datetime.now().year); basis = _Converter(db, options.get("basis")).basis
     start, end = f"{year}-01-01", f"{year}-12-31"; months = [[ZERO, ZERO] for _ in range(12)]
-    for line in db._converted_lines(basis, start, end):
+    # 2.9.152: why the profit of the chart is not the profit of the card (entries of one currency, whatever their date)
+    gap = {"other_currencies": ZERO, "other_dates": ZERO, "equivalents": ZERO}; entries = {"other_currencies": set(), "other_dates": set(), "equivalents": set()}
+    for line in db._converted_lines(basis):
         if line["account_type"] not in ("income", "expense"): continue
         value = _d(line["signed"].get(basis)); income = line["account_type"] == "income"
+        inside = start <= line["iso_date"] <= end; own = _d(line["debit"]) - _d(line["credit"]) if line["currency"] == basis else None
+        if own is None: cause, difference = "other_currencies", -value if inside else ZERO
+        elif not inside: cause, difference = "other_dates", own
+        else: cause, difference = "equivalents", own - value
+        if difference: gap[cause] += difference; entries[cause].add(line["entry_id"])
+        if not inside: continue
         months[int(line["iso_date"][5:7]) - 1][0 if income else 1] += -value if income else value
-    receivables = ageing(db, {"side": "receivables", "date_to": options.get("as_of") or datetime.now().strftime("%d-%m-%Y"), "basis": basis, "detail": False})
+    as_of = options.get("as_of") or datetime.now().strftime("%d-%m-%Y")
+    receivables = ageing(db, {"side": "receivables", "date_to": as_of, "basis": basis, "detail": False})
     buckets = [[row[0], float(row[1])] for row in receivables["sections"][0]["rows"][:6]]
     top = top_parties(db, {"side": "clients", "date_from": f"01-01-{year}", "date_to": f"31-12-{year}", "basis": basis, "top": 5})["sections"][0]["rows"]
     top = [[row[1], float(row[5])] for row in top if row[0] != ""]
     from ledger_reports import _load_lines, _digits
+    # 2.9.152: what clients owe outside their invoices (sales by voucher, opening balances) has no due date: a bar of its own
+    owed = sum((line["signed"][basis] for line in _load_lines(db, {"posting_status": "posted", "first_column": basis, "second_column": "none", "code_prefixes": ("411",)})
+                if _digits(line["code"]).startswith("411") and line["iso_date"] <= iso_date(as_of)), ZERO)
+    other = float(owed) - sum(amount for _name, amount in buckets)
+    if abs(other) >= 1: buckets.append(["No invoice", other])
     cash = {}; names = {}
     column = basis
     for line in _load_lines(db, {"posting_status": "posted", "first_column": column, "second_column": "none", "code_prefixes": ("51", "53")}):
         code = _digits(line["code"])
         if code.startswith(("51", "53")) and line["iso_date"] <= end:
             names[line["code"]] = line.get("name_en") or ""; cash[line["code"]] = cash.get(line["code"], ZERO) + line["signed"][column]
-    return {"basis": basis, "year": year, "months": [[calendar.month_abbr[i + 1], float(m[0]), float(m[1])] for i, m in enumerate(months)],
+    return {"gap": {cause: {"amount": float(amount), "entries": len(entries[cause])} for cause, amount in gap.items()}, "basis": basis, "year": year,
+        "months": [[calendar.month_abbr[i + 1], float(m[0]), float(m[1])] for i, m in enumerate(months)],
             "receivables": buckets, "top_clients": top, "cash": sorted([[code, float(v)] for code, v in cash.items() if abs(v) >= Decimal("0.01")], key=lambda x: -abs(x[1]))[:6], "cash_names": names}

@@ -1320,22 +1320,40 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, CfoReportsMixin,
     KPI_CARDS=(("sales","Sales","#1F6E8C"),("purchases","Purchases","#D4A017"),("expenses","Expenses","#7A8794"),("profit","Net profit","#2E7D5B"),
                ("receivables","Receivables","#0A1931"),("payables","Payables","#8B5E1E"),("overdue","Overdue","#8B1E1E"))
 
-    def draw_kpi_cards(self,rows):
+    def refit_kpi_cards(self):
+        """2.9.152: the number of cards on a line follows the window; it was chosen once, sometimes before the page had its width."""
+        rows=getattr(self,"dashboard_rows",None)
+        if not rows or not self.dashboard_cards.winfo_exists(): return
+        if self.kpi_columns(rows)==getattr(self,"_kpi_columns",None): return
+        for child in self.dashboard_cards.winfo_children(): child.destroy()
+        self.draw_kpi_cards(rows)
+
+    def kpi_columns(self,rows):
         holder=self.dashboard_cards
         try:
             available=max(1,holder.winfo_width())
             if available<100: available=max(1,self.winfo_screenwidth()-(240 if getattr(self,"side_menu_mode",False) else 48))
-        except tk.TclError: available=960
+            above=holder.master  # 2.9.152: never wider than the part of the page that is seen (it stayed wide once drawn wide)
+            while above is not None and above.winfo_class()!="Canvas": above=above.master
+            seen=above.winfo_width() if above is not None else 0
+            if seen>=100: available=min(available,seen-24)
+            elif self.winfo_width()>=600: available=min(available,self.winfo_width()-(264 if getattr(self,"side_menu_mode",False) else 48))
+        except (tk.TclError,AttributeError): available=960
         import desktop_layout
         from tkinter import font as tkfont
         # all the figures of a currency on one line when the longest one fits whole, else on two
         figure=("Segoe UI",13,"bold"); measure=tkfont.Font(font=figure)
         texts={(index,key):str(r[key]) if key=="overdue" else f'{float(r[key] or 0):,.2f}' for index,r in enumerate(rows) for key,_t,_c in self.KPI_CARDS}
         need=max([measure.measure(text) for text in texts.values()]+[tkfont.Font(font=("Segoe UI",8,"bold")).measure(t.upper()) for _k,t,_c in self.KPI_CARDS])+30
-        columns=len(self.KPI_CARDS) if need*len(self.KPI_CARDS)<=available-24 else desktop_layout.dashboard_columns(available)
+        return len(self.KPI_CARDS) if need*len(self.KPI_CARDS)<=available-24 else desktop_layout.dashboard_columns(available)
+
+    def draw_kpi_cards(self,rows):
+        holder=self.dashboard_cards; figure=("Segoe UI",13,"bold"); columns=self._kpi_columns=self.kpi_columns(rows)
+        texts={(index,key):str(r[key]) if key=="overdue" else f'{float(r[key] or 0):,.2f}' for index,r in enumerate(rows) for key,_t,_c in self.KPI_CARDS}
         for index,r in enumerate(rows):
             block=tk.Frame(holder,bg=LIGHT); block.grid(row=index,column=0,sticky="ew",pady=(1,3))
-            tk.Label(block,text=r["currency"],bg=LIGHT,fg=NAVY,font=("Segoe UI",9,"bold"),anchor="w").grid(row=0,column=0,columnspan=columns,sticky="w",padx=4,pady=(0,2))
+            tk.Label(block,text=r["currency"] if len(rows)==1 else f"{r['currency']} - entries in {r['currency']} only",bg=LIGHT,fg=NAVY,font=("Segoe UI",9,"bold"),
+                anchor="w").grid(row=0,column=0,columnspan=columns,sticky="w",padx=4,pady=(0,2))
             for col,(key,title,colour) in enumerate(self.KPI_CARDS):
                 card=tk.Frame(block,bg="white",highlightthickness=1,highlightbackground="#D5DEE8"); card.grid(row=1+col//columns,column=col%columns,sticky="nsew",padx=2,pady=2)
                 tk.Frame(card,bg=colour,height=3).pack(fill="x")

@@ -423,8 +423,9 @@ def rolling_forecast(db, options, prior_db=None, home_db=None):
 # ---------------------------------------------------------------- top clients and suppliers, USD and LBP
 def top_parties(db, options, prior_db=None, home_db=None):
     """HT + VAT = Total of every client (sales) and supplier (purchases), each document valued in USD and in LBP at the rate of
-    its date. Credit notes are deducted. The same documents as Business Reports > Top Clients / Top Suppliers."""
+    its date. Credit notes are deducted; sales and purchases entered as journal vouchers count (2.9.152). The same documents as Business Reports > Top Clients / Top Suppliers."""
     from business_reports import _Converter, _documents
+    from voucher_sales import voucher_documents
     start, end = iso_date(options.get("date_from")), iso_date(options.get("date_to"))
     if start > end: raise ValueError("Date From cannot be after Date To")
     try: limit = max(1, min(500, int(options.get("top") or 10)))
@@ -434,10 +435,11 @@ def top_parties(db, options, prior_db=None, home_db=None):
     for side, kind, who, heading in (("clients", "sale", "Client", "Top clients - sales"), ("suppliers", "purchase", "Supplier", "Top suppliers - purchases")):
         if show not in ("both", side): continue
         totals = {}
-        for doc in _documents(db, kind, start, end, options, lines=False):
+        for doc in [*_documents(db, kind, start, end, options, lines=False), *voucher_documents(db, kind, start, end)]:
             row = totals.setdefault((doc["party_id"], doc["party_name"] or "-"), {"tax": doc.get("party_vat_number") or doc.get("party_mof_number") or "", "count": 0, "v": [ZERO] * 4})
             ht, vat = d(doc["subtotal"]) * doc["sign"], d(doc["vat"]) * doc["sign"]
-            for index, value in enumerate((usd(ht, doc["currency"], doc["iso_date"]), usd(vat, doc["currency"], doc["iso_date"]),
+            valued = doc.get("values")  # a voucher (2.9.152): as the ledger values it
+            for index, value in enumerate((*valued["USD"], *valued["LBP"]) if valued else (usd(ht, doc["currency"], doc["iso_date"]), usd(vat, doc["currency"], doc["iso_date"]),
                                            lbp(ht, doc["currency"], doc["iso_date"]), lbp(vat, doc["currency"], doc["iso_date"]))): row["v"][index] += value
             row["count"] += 1
         ranked = [(name, item["tax"], item["count"], [_cents(v) for v in item["v"]]) for (_id, name), item in totals.items()]
@@ -455,7 +457,8 @@ def top_parties(db, options, prior_db=None, home_db=None):
                                                                                  "values": [[float(r[3][0] + r[3][1]) for r in ranked[:min(limit, 10)]]]}})
         result[side] = {"rows": [[r[0], float(r[3][0] + r[3][1])] for r in ranked], "total": float(grand)}
     meta = [f"Company: {_company(db)}   Period: {display_date(start)} to {display_date(end)}",
-            "HT + VAT = Total. Every posted document in USD and in LBP at the rate of its date; credit notes deducted. Expenses entered without a supplier are not included."]
+            "HT + VAT = Total. Every posted invoice and every sale or purchase entered as a journal voucher, in USD and in LBP; credit notes deducted. "
+            "Expenses entered without a supplier are not included."]
     return {"title": "Top Clients and Suppliers", "meta": meta, "sections": sections, "sides": result}
 
 
