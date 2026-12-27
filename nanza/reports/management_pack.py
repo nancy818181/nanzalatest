@@ -85,7 +85,7 @@ def build(db, month_end, currency="USD", prior_db=None):
         value = 0.0
         for row in balances:
             digits = "".join(ch for ch in str(row["code"]) if ch.isdigit())
-            if digits.startswith(prefixes) and (only is None or only(row["balance"])): value += row["balance"] * sign
+            if digits.startswith(prefixes) and (only is None or only(row["balance"])): value += float(row["balance"]) * sign  # 2.9.153: an amount can be a Decimal
         return value
     other_codes = ("42", "43", "44", "45", "46", "47", "48", "49")
     fixed = total(("2",)); stock = total(("3",)); customers = total(("41",)); other_receivable = total(other_codes, 1, lambda v: v > 0)

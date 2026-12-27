@@ -13,11 +13,11 @@ class SettingsMixin:
         language = self.language.get()
         def text(en, ar): return ar if language == "ar" else en
         window = tk.Toplevel(self)
-        window.title(text("Update Rules", "تحديث القواعد"))
+        window.title(text("Law Update", "تحديث القوانين"))
         window.configure(bg=LIGHT); window.transient(self)
         self.fit_dialog(window, 1000, 680, 660, 460)
         heading = tk.Frame(window, bg=NAVY, padx=20, pady=14); heading.pack(fill="x")
-        tk.Label(heading, text=text("Rules & legal updates", "القواعد والتحديثات القانونية"), bg=NAVY, fg="white",
+        tk.Label(heading, text=text("Law Update - NSSF, salary tax and VAT", "تحديث القوانين - الضمان وضريبة الرواتب والضريبة على القيمة المضافة"), bg=NAVY, fg="white",
                  font=("Segoe UI", 16, "bold")).pack(anchor="w")
         tk.Label(heading, text=text("Review the source. Check the effective date. Approve before applying.",
                  "راجع المصدر، ثم تاريخ السريان، واعتمد التغيير قبل تطبيقه."), bg=NAVY, fg="#DCE4EF",
@@ -25,8 +25,8 @@ class SettingsMixin:
         footer = tk.Frame(window, bg="white", padx=14, pady=8); footer.pack(side="bottom", fill="x")
         tk.Button(footer, text=text("Close", "إغلاق"), command=window.destroy, bg=NAVY, fg="white",
                   border=0, padx=24, pady=7).pack(side="right")
-        tk.Label(footer, text=text("Installed rules only • No automatic legal feed is configured",
-                 "القواعد المثبّتة فقط • لا توجد تغذية قانونية تلقائية مهيّأة"), bg="white", fg="#5f6b76").pack(side="left")
+        tk.Label(footer, text=text("Nothing changes by itself: you choose what to apply",
+                 "لا شيء يتغيّر وحده: أنت تختار ما يُطبّق"), bg="white", fg="#5f6b76").pack(side="left")
         outer, body = self.scrollable_page(window); outer.pack(fill="both", expand=True, padx=14, pady=10)
         intro = tk.Label(body, text=text("Official publications may require professional interpretation. This page reads your current rules; it does not replace historical periods or recalculate posted documents.",
             "قد تحتاج المنشورات الرسمية إلى تفسير المحاسب. هذه الصفحة تعرض القواعد الحالية ولا تستبدل الفترات التاريخية أو تعيد احتساب المستندات المرحلة."),
@@ -34,6 +34,7 @@ class SettingsMixin:
         intro.pack(fill="x", pady=(0, 10))
         user = self.current_user or {}; permissions = user.get("permissions") or {}
         admin = user.get("role") == "admin"
+        self._law_list(window, body, language, admin, admin or bool(permissions.get("payroll")))
         editable = user.get("role") != "viewer"
         def navigate(attribute, caption):
             window.destroy()
@@ -82,6 +83,79 @@ class SettingsMixin:
                     if isinstance(child, tk.Label): child.configure(wraplength=width-32)
         window.bind("<Configure>", resize, add="+"); window.bind("<Escape>", lambda _e:window.destroy())
         return window
+
+    LAW_STATES = {"announced": ("Announced - not in force", "مُعلن - غير نافذ"), "info": ("In force - nothing to set", "نافذ - لا شيء للضبط"),
+                  "applied": ("In force - in your settings", "نافذ - موجود في إعداداتك"), "missing": ("In force - NOT in your settings", "نافذ - غير موجود في إعداداتك")}
+
+    def _law_list(self, window, body, language, admin, payroll):
+        """2.9.153: the laws with their dates, compared with the Tax & NSSF periods of the company; refreshed online on demand."""
+        import app_runtime, law_updates, webbrowser
+        from database_common import display_date
+        arabic = language == "ar"; text = lambda en, ar: ar if arabic else en
+        box = tk.Frame(body, bg="white", highlightbackground="#D7DEE8", highlightthickness=1, padx=12, pady=10); box.pack(fill="x", pady=(0, 10))
+        bar = tk.Frame(box, bg="white"); bar.pack(fill="x")
+        shown = tk.Label(box, bg="white", fg="#506477", anchor="w"); shown.pack(fill="x", pady=(4, 4))
+        tree = ttk.Treeview(box, columns=("date", "area", "title", "state"), show="headings", height=8, selectmode="browse")
+        for key, label, width in (("date", text("From", "من تاريخ"), 100), ("area", text("Subject", "الموضوع"), 100), ("title", text("Law", "القانون"), 430),
+                                  ("state", text("Status", "الحالة"), 230)):
+            tree.heading(key, text=label, anchor="w"); tree.column(key, width=width, anchor="w", stretch=key == "title")
+        tree.tag_configure("announced", foreground="#8a6300"); tree.tag_configure("missing", foreground="#a32020"); tree.tag_configure("applied", foreground="#287547")
+        tree.pack(fill="x")
+        detail = tk.Label(box, bg="white", fg=NAVY, justify="left", anchor="w", wraplength=850, font=("Segoe UI", 10)); detail.pack(fill="x", pady=(8, 0))
+        data = {"items": [], "periods": [], "new": []}
+        def chosen(): return next((item for item in data["items"] if item["id"] == (tree.selection() or ("",))[0]), None)
+        def explain(_event=None):
+            item = chosen()
+            if not item: return
+            detail.config(text=item["text_ar" if arabic else "text"] + "\n" + text("Source: ", "المصدر: ") + item["source"])
+            apply_button.config(state="normal" if admin and law_updates.state(item, data["periods"]) == "missing" else "disabled")
+        def fill(items, checked, new=()):
+            if payroll:
+                try: data["periods"] = self.client.payroll_settings_list()
+                except (RuntimeError, OSError): data["periods"] = []
+            data["items"] = sorted(items, key=lambda item: item["date"] or "9999", reverse=True); tree.delete(*tree.get_children())
+            for item in data["items"]:
+                state = law_updates.state(item, data["periods"]) if payroll or not item["values"] else "info"
+                name = (text("NEW - ", "جديد - ") if item["id"] in new else "") + item["title_ar" if arabic else "title"]
+                tree.insert("", "end", iid=item["id"], tags=(state,), values=(display_date(item["date"]) if item["date"] else text("No date", "بلا تاريخ"),
+                            text(item["area"], {"NSSF": "الضمان", "Salary tax": "ضريبة الرواتب", "VAT": "TVA", "Tax": "ضرائب"}[item["area"]]), name, self.LAW_STATES[state][1 if arabic else 0]))
+            shown.config(text=text("List checked on ", "تاريخ مراجعة اللائحة: ") + display_date(checked))
+            if data["items"]: tree.selection_set(data["items"][0]["id"]); explain()
+        def online():
+            check.config(state="disabled"); shown.config(text=text("Checking...", "جارٍ البحث...")); answer = {}
+            import threading
+            def work():
+                try: answer["result"] = law_updates.refresh(app_runtime.data_dir())
+                except (OSError, ValueError) as exc: answer["error"] = str(exc)
+            thread = threading.Thread(target=work, name="law-update", daemon=True); thread.start()
+            def poll():
+                if not window.winfo_exists(): return
+                if thread.is_alive(): window.after(100, poll); return
+                check.config(state="normal")
+                if "error" in answer:
+                    shown.config(text=text("The list online could not be read. The list of the program is shown.", "تعذّرت قراءة اللائحة عبر الإنترنت. تظهر لائحة البرنامج.")); return
+                fill(*answer["result"]); count = len(answer["result"][2])
+                shown.config(text=shown.cget("text") + "   |   " + (text(f"{count} new", f"{count} جديد") if count else text("Nothing new", "لا جديد")))
+            window.after(100, poll)
+        def apply():
+            item = chosen()
+            if not item: return
+            lines = "\n".join(f"{key.replace('_', ' ')}: {float(value):,.4g}" if key.endswith("_rate") else f"{key.replace('_', ' ')}: {float(value):,.0f}" for key, value in item["values"].items())
+            if not messagebox.askyesno(text("Law Update", "تحديث القوانين"), text(f"Add a Tax & NSSF period from {display_date(item['date'])}?\n\n{lines}\n\nPayrolls already saved do not change.",
+                    f"إضافة فترة ضريبة وضمان من {display_date(item['date'])}؟\n\n{lines}\n\nالرواتب المحفوظة لا تتغيّر."), parent=window): return
+            try: self.client.save_payroll_settings(law_updates.period_with(item, data["periods"]))
+            except (ValueError, RuntimeError, OSError) as exc: messagebox.showerror(text("Law Update", "تحديث القوانين"), str(exc), parent=window); return
+            fill(data["items"], law_updates.current(app_runtime.data_dir())[1])
+        def source():
+            item = chosen()
+            if item: webbrowser.open(item["url"])
+        check = tk.Button(bar, text=text("Check for new laws", "البحث عن قوانين جديدة"), command=online)
+        apply_button = tk.Button(bar, text=text("Add to my payroll settings", "إضافة إلى إعدادات الرواتب"), command=apply, state="disabled")
+        for button in (check, apply_button, tk.Button(bar, text=text("Open the source", "فتح المصدر"), command=source)):
+            button.config(bg=GOLD if button is check else NAVY, fg=NAVY if button is check else "white", border=0, padx=14, pady=7, font=("Segoe UI", 9, "bold"))
+            button.pack(side="left", padx=(0, 8))
+        flow_toolbars(bar); tree.bind("<<TreeviewSelect>>", explain); fill(*law_updates.current(app_runtime.data_dir()))
+        window._law = {"tree": tree, "fill": fill, "apply": apply, "apply_button": apply_button, "detail": detail, "online": online, "shown": shown}
 
     def build_accounts(self):
         # Separate browsing from account creation; existing save, lookup and maintenance callbacks are retained.
@@ -251,7 +325,7 @@ class SettingsMixin:
 
     def build_settings(self):
         rules_bar=tk.Frame(self.settings_tab,bg=LIGHT); rules_bar.pack(fill="x",padx=10,pady=(6,0))
-        self.action_button(rules_bar,"Update Rules",self.open_rule_updates).pack(side="left")
+        self.action_button(rules_bar,"Law Update",self.open_rule_updates).pack(side="left")
         nested=ttk.Notebook(self.settings_tab); self.settings_notebook=nested; nested.pack(fill="both",expand=True,padx=10,pady=10)
         users=tk.Frame(nested,bg=LIGHT); backups=tk.Frame(nested,bg=LIGHT); rates=tk.Frame(nested,bg=LIGHT); branches=tk.Frame(nested,bg=LIGHT); general=tk.Frame(nested,bg=LIGHT)
         self.settings_rates_page=rates

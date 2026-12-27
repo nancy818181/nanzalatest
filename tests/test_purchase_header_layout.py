@@ -159,7 +159,7 @@ class PurchaseHeaderLayoutTest(unittest.TestCase):
         for language in ("en", "ar"):
             app.language.set(language);arabic_ui.switch(app,language)
             window=app.open_rule_updates();app.update()
-            self.assertEqual(window.title(),"تحديث القواعد" if language=="ar" else "Update Rules")
+            self.assertEqual(window.title(),"تحديث القوانين" if language=="ar" else "Law Update")
             captions=[str(b.cget("text")) for b in self.buttons(window)]
             self.assertIn("مراجعة / تحديث الفترات" if language=="ar" else "Review / update periods",captions)
             window.geometry("760x460");app.update()

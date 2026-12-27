@@ -1,0 +1,125 @@
+{
+ "checked": "2026-12-27",
+ "laws": [
+  {
+   "id": "pension-319",
+   "date": "",
+   "status": "announced",
+   "area": "NSSF",
+   "title": "Law 319/2023 - pension instead of the end-of-service indemnity",
+   "title_ar": "القانون 319/2023 - معاش تقاعدي بدل تعويض نهاية الخدمة",
+   "text": "The NSSF board said it aims to start at the beginning of 2027. No start date is published, and the shares of the employee, the employer and the State wait for a decree. Until then the end-of-service contribution stays 8.5% on the employer. Do not change the payroll before the decree.",
+   "text_ar": "أعلن مجلس إدارة الضمان أنه يسعى للبدء مطلع 2027. لم يُنشر تاريخ بدء، وحصص الأجير وصاحب العمل والدولة تنتظر مرسوماً. حتى ذلك الحين يبقى اشتراك نهاية الخدمة 8.5% على صاحب العمل. لا تغيّر الرواتب قبل صدور المرسوم.",
+   "source": "IMLebanon, 24-08-2026",
+   "url": "https://www.imlebanon.org/2026/08/24/pension-law/",
+   "values": {}
+  },
+  {
+   "id": "vat-12",
+   "date": "",
+   "status": "announced",
+   "area": "VAT",
+   "title": "VAT from 11% to 12%",
+   "title_ar": "رفع الضريبة على القيمة المضافة من 11% إلى 12%",
+   "text": "Approved by the Council of Ministers on 16-02-2026. The rate changes only by a law of Parliament (Article 25 of the VAT law). The rate stays 11% until that law is published.",
+   "text_ar": "أقرّه مجلس الوزراء في 16-02-2026. لا يتغيّر المعدل إلا بقانون من مجلس النواب (المادة 25 من قانون الضريبة). يبقى المعدل 11% حتى نشر القانون.",
+   "source": "Maharat News, 18-02-2026",
+   "url": "https://maharat-news.com/lebanese-government-TVA-taxes",
+   "values": {}
+  },
+  {
+   "id": "budget-2027",
+   "date": "",
+   "status": "announced",
+   "area": "Tax",
+   "title": "Budget 2027 (draft)",
+   "title_ar": "موازنة 2027 (مشروع)",
+   "text": "A draft: its articles on income tax and VAT apply only after Parliament votes it and it is published in the Official Gazette.",
+   "text_ar": "مشروع: مواده عن ضريبة الدخل والضريبة على القيمة المضافة لا تُطبّق إلا بعد إقراره في مجلس النواب ونشره في الجريدة الرسمية.",
+   "source": "Ministry of Finance - draft budget 2027",
+   "url": "https://finance.gov.lb/en-us/Finance/BI/ABDP/Annual%20Budget%20Documents%20and%20Process/2027%20General%20Budget%20Draft.pdf",
+   "values": {}
+  },
+  {
+   "id": "nssf-law-47",
+   "date": "2026-07-30",
+   "status": "in_force",
+   "area": "NSSF",
+   "title": "Law 47/2026 - NSSF debts of employers (Memo 846)",
+   "title_ar": "القانون 47/2026 - ديون أصحاب العمل للضمان (مذكرة 846)",
+   "text": "85% off the late-payment surcharges on debts due up to 31-12-2025, or payment over up to 5 years at 5% a year. The deadline to pay or to apply is 30-07-2027. The monthly contributions do not change.",
+   "text_ar": "تخفيض 85% على زيادات التأخير للديون المستحقة حتى 31-12-2025، أو تقسيط حتى 5 سنوات بفائدة 5% سنوياً. آخر مهلة للدفع أو تقديم الطلب 30-07-2027. الاشتراكات الشهرية لا تتغيّر.",
+   "source": "NNA / Kataeb, 14-09-2026",
+   "url": "https://dailybeirut.com/%D9%84%D8%A8%D9%86%D8%A7%D9%86/%D8%A5%D8%B9%D9%81%D8%A7%D8%A1%D8%A7%D8%AA-%D9%88%D8%AA%D9%82%D8%B3%D9%8A%D8%B7-%D9%85%D8%A7%D8%B0%D8%A7-%D8%A3%D8%B9%D9%84%D9%86-%D8%A7%D9%84%D8%B6%D9%85%D8%A7%D9%86/",
+   "values": {}
+  },
+  {
+   "id": "nssf-2026-05",
+   "date": "2026-05-01",
+   "status": "in_force",
+   "area": "NSSF",
+   "title": "Decree 2923 / Memo 831 - family allowances",
+   "title_ar": "المرسوم 2923 / مذكرة 831 - التعويضات العائلية",
+   "text": "Ceiling of the family branch LBP 28,000,000 a month. Spouse 2,100,000, each child 1,155,000 (up to 5), at most 7,875,000.",
+   "text_ar": "سقف فرع التعويضات العائلية 28,000,000 ل.ل. شهرياً. الشريك 2,100,000، كل ولد 1,155,000 (حتى 5)، والحد الأقصى 7,875,000.",
+   "source": "Ad-Dawra, 05-05-2026",
+   "url": "https://www.ad-dawra.com/2026/05/05/79010/",
+   "values": {
+    "family_ceiling": "28000000",
+    "family_allowance_spouse": "2100000",
+    "family_allowance_child": "1155000",
+    "family_allowance_cap": "7875000"
+   }
+  },
+  {
+   "id": "nssf-2025-08",
+   "date": "2025-08-01",
+   "status": "in_force",
+   "area": "NSSF",
+   "title": "Decree 887 / Memo 805 - sickness and maternity ceiling",
+   "title_ar": "المرسوم 887 / مذكرة 805 - سقف المرض والأمومة",
+   "text": "Ceiling of the sickness and maternity branch LBP 120,000,000 a month (employee 3%, employer 8%). Minimum wage LBP 28,000,000.",
+   "text_ar": "سقف فرع المرض والأمومة 120,000,000 ل.ل. شهرياً (الأجير 3%، صاحب العمل 8%). الحد الأدنى للأجور 28,000,000 ل.ل.",
+   "source": "NSSF",
+   "url": "https://www.cnss.gov.lb/",
+   "values": {
+    "employee_ceiling": "120000000",
+    "medical_ceiling": "120000000",
+    "minimum_wage": "28000000"
+   }
+  },
+  {
+   "id": "nssf-2025-07",
+   "date": "2025-07-01",
+   "status": "in_force",
+   "area": "NSSF",
+   "title": "Decree 422 / Memo 793 - family allowances",
+   "title_ar": "المرسوم 422 / مذكرة 793 - التعويضات العائلية",
+   "text": "Ceiling of the family branch LBP 18,000,000 a month. Spouse 1,200,000, each child 660,000, at most 4,500,000.",
+   "text_ar": "سقف فرع التعويضات العائلية 18,000,000 ل.ل. شهرياً. الشريك 1,200,000، كل ولد 660,000، والحد الأقصى 4,500,000.",
+   "source": "NSSF",
+   "url": "https://www.cnss.gov.lb/",
+   "values": {
+    "family_ceiling": "18000000",
+    "family_allowance_spouse": "1200000",
+    "family_allowance_child": "660000",
+    "family_allowance_cap": "4500000"
+   }
+  },
+  {
+   "id": "tax-rounding",
+   "date": "2024-11-25",
+   "status": "in_force",
+   "area": "Salary tax",
+   "title": "MoF decision 1195 - tax rounded up to LBP 10,000",
+   "title_ar": "قرار وزارة المالية 1195 - تدوير الضريبة إلى 10,000 ل.ل.",
+   "text": "The salary tax and the VAT payable are rounded up to LBP 10,000.",
+   "text_ar": "تُدوّر ضريبة الرواتب والضريبة على القيمة المضافة المتوجبة إلى 10,000 ل.ل. صعوداً.",
+   "source": "Ministry of Finance",
+   "url": "https://www.finance.gov.lb/",
+   "values": {
+    "tax_rounding": "10000"
+   }
+  }
+ ]
+}
