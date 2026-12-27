@@ -68,8 +68,13 @@ class Answers(unittest.TestCase):
         self.assertEqual(self.ask("purchases")["totals"], {"USD": 800.0}); self.assertEqual(self.ask("cash balance")["totals"], {"USD": -1990.0})
         self.assertAlmostEqual(self.ask("balance of client a")["totals"]["USD"], 7770.0, 2); self.assertAlmostEqual(self.ask("raseed supplier b")["totals"]["USD"], -888.0, 2)
         self.assertAlmostEqual(self.ask("overdue invoices")["totals"]["USD"], 7770.0, 2)
-        summary = self.db.vat_report("2026-01-01", "2026-03-31")["summary"][0]
-        self.assertAlmostEqual(self.ask("vat q1")["totals"]["USD"], float(summary["vat_payable"]), 2)
+        # 2.9.157: the answer is the quarterly return, no more the VAT of the invoices alone (sales booked by voucher were missing).
+        # (770 - 88) USD x 89,500 = 61,039,000, rounded up to 10,000; then a sale by voucher: + 110 USD of VAT, 70,884,000
+        self.db.save_exchange_rate({"rate_date": "01-01-2026", "from_currency": "USD", "to_currency": "LBP", "rate": "89500"}, 1)
+        self.assertEqual(self.ask("vat q1")["totals"], {"LBP": 61040000.0})
+        self.db.save_journal_voucher({"entry_date": "31-03-2026", "description": "sale by hand", "currency": "USD"}, [{"account_code": "531", "debit": "1110", "credit": "0"},
+            {"account_code": "7011", "debit": "0", "credit": "1000"}, {"account_code": "4427", "debit": "0", "credit": "110"}], 1)
+        answer = self.ask("adeh l tva q1"); self.assertEqual(answer["totals"], {"LBP": 70890000.0}); self.assertIn("70,890,000", str(answer))
 
     def test_an_expense_account_named_in_the_question(self):
         self.assertEqual(self.ask("electricity this year")["totals"], {"USD": 90.0}); self.assertEqual(self.ask("rent")["totals"], {"USD": 700.0})

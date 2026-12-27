@@ -175,13 +175,24 @@ def vat_summary(database, entities, day, user):
     if user is not None and not database.user_can(user, "vat"): return _refused("vat_summary", "You do not have permission to view VAT.")
     if not entities.get("date_from"):  # VAT is declared by quarter
         entities = {**entities, "date_from": date(day.year, 3 * ((day.month - 1) // 3) + 1, 1).isoformat(), "date_to": day.isoformat()}
-    start, end, period = _range(entities, day); report = database.vat_report(start, end)
-    rows = [[r["currency"], number(r["sales_vat"]), number(r["purchase_vat"]), number(r["expense_vat"]), number(r["vat_payable"])] for r in report["summary"]]
-    due = {row[0]: row[4] for row in rows}
-    return _answer("vat_summary", f"VAT on sales less recoverable VAT: {by_currency(due)}",
-                   [{"heading": f"VAT of the documents {period}", "headers": ["Currency", "On sales", "On purchases", "On expenses", "Difference"], "rows": rows, "total_rows": []}],
-                   "Quarterly VAT", [period], ["This is a summary of the documents, not the declaration: carry-forward, partial deduction and rounding are in Quarterly VAT."],
-                   {code: float(value) for code, value in due.items()})
+    start, end, period = _range(entities, day)
+    # 2.9.157: from the quarterly return itself, so sales booked by voucher, the partial deduction and the credit are in (it read invoices only)
+    import vat_return
+    first, last = int(start[:4]) * 4 + (int(start[5:7]) - 1) // 3, int(end[:4]) * 4 + (int(end[5:7]) - 1) // 3
+    results = [vat_return.build_vat_return(database, i // 4, i % 4 + 1) for i in range(first, min(last, first + 7) + 1)]
+    money = lambda value, r: f"{r['vat_currency']} {number(value):,.0f}" if r["vat_currency"] == "LBP" else f"{r['vat_currency']} {number(value):,.2f}"
+    names = [f"Q{r['quarter']} {r['year']}" for r in results]; rows = []
+    for name, r in zip(names, results):
+        t = r["totals_lbp"]
+        rows.append([name, number(t["total_output"]), number(t["total_input"]), number(r["credit_brought_forward_lbp"]), number(r["payable_lbp"]), number(r["credit_carried_forward_lbp"]), r["status"]])
+    said = [f"{name}: " + (f"VAT payable {money(r['payable_lbp'], r)}" if r["payable_lbp"] else f"VAT credit {money(r['credit_carried_forward_lbp'], r)}"
+                           if r["credit_carried_forward_lbp"] else "no VAT due") for name, r in zip(names, results)]
+    notes = ["VAT is declared by whole quarters."] if (start[5:], end[5:]) not in ((f"{q * 3 - 2:02d}-01", vat_return.quarter_range(2025, q)[1][5:]) for q in range(1, 5)) else []
+    notes += [warning for r in results for warning in r["warnings"] if warning.startswith(("PROVISIONAL", "Q"))][:3]
+    code = results[0]["vat_currency"]
+    return _answer("vat_summary", "; ".join(said), [{"heading": f"VAT return {names[0]}" + (f" to {names[-1]}" if len(names) > 1 else "") + f" ({code})",
+        "headers": ["Quarter", "VAT on sales", "Deductible VAT", "Credit brought forward", "Payable", "Credit carried forward", "Status"], "rows": rows, "total_rows": []}],
+        "Quarterly VAT", [period], notes, {code: float(sum((r["payable_lbp"] for r in results), Decimal("0")) or -results[-1]["credit_carried_forward_lbp"])})
 
 
 def stock_value(database, day):

@@ -840,7 +840,9 @@ class WhatsAppWindow(WorkbenchWindow):
         self.ready = False
         controls = tk.Frame(self, bg=LIGHT)
         controls.pack(fill="x", padx=8)
-        self.day = tk.StringVar(value=app.fiscal_today())
+        year = int(getattr(app, "current_fiscal_year", date.today().year))
+        # 2.9.157: a past year opens on its last day (it opened on 1 January: nothing but zeros)
+        self.day = tk.StringVar(value=f"31-12-{year}" if year < date.today().year else app.fiscal_today())
         self.currency = tk.StringVar(value="USD")
         ttk.Entry(controls, textvariable=self.day, width=13).pack(side="left", padx=4)
         currency_box = ttk.Combobox(
@@ -852,11 +854,15 @@ class WhatsAppWindow(WorkbenchWindow):
             controls, "Copy / نسخ", self.copy, "نسخ النص المعروض للمشاركة يدوياً — Ctrl+W"
         )
         self.copy_button.configure(state="disabled")
-        self.text = tk.Text(self, wrap="word", font=("Segoe UI", 12), padx=18, pady=15, bg="white", fg=NAVY)
-        self.text.pack(fill="both", expand=True, padx=12, pady=8)
+        self.open_button = button(
+            controls, "Open WhatsApp / فتح واتساب", self.open_whatsapp, "ينسخ النص ويفتح واتساب: اختر الشخص ثم الصق Ctrl+V — لا يُرسل شيء تلقائياً"
+        )
+        self.open_button.configure(state="disabled")
         self.reminder = tk.BooleanVar(value=getattr(app, "_wb_reminder", False))
         bar = tk.Frame(self, bg=LIGHT)
-        bar.pack(fill="x", padx=12)
+        bar.pack(side="bottom", fill="x", padx=12)  # 2.9.157: under the text it was cut off on a small screen
+        self.text = tk.Text(self, wrap="word", font=("Segoe UI", 12), padx=18, pady=15, bg="white", fg=NAVY, height=8)
+        self.text.pack(fill="both", expand=True, padx=12, pady=8)
         ttk.Checkbutton(
             bar,
             text="6pm local reminder",
@@ -878,6 +884,7 @@ class WhatsAppWindow(WorkbenchWindow):
     def invalidate(self):
         self.ready = False
         self.copy_button.configure(state="disabled")
+        self.open_button.configure(state="disabled")
         self._wb_generation = getattr(self, "_wb_generation", 0) + 1
 
     def load(self):
@@ -899,6 +906,7 @@ class WhatsAppWindow(WorkbenchWindow):
         self.text.configure(state="disabled")
         self.ready = True
         self.copy_button.configure(state="normal")
+        self.open_button.configure(state="normal")
         self.status.configure(
             text="Review then copy. Nothing is sent automatically.", fg=NAVY
         )
@@ -908,6 +916,20 @@ class WhatsAppWindow(WorkbenchWindow):
             self.clipboard_clear()
             self.clipboard_append(self.text.get("1.0", "end-1c"))
             self.status.configure(text="Copied")
+
+    def open_whatsapp(self):
+        """2.9.157: the text is copied and WhatsApp opened; the person chooses the contact, pastes and sends. No figure is put in the link."""
+        if not self.ready:
+            return
+        import os
+        import webbrowser
+
+        self.copy()
+        try:
+            os.startfile("whatsapp:")  # WhatsApp Desktop on Windows
+        except (AttributeError, OSError):
+            webbrowser.open("https://web.whatsapp.com")
+        self.status.configure(text="Copied. In WhatsApp choose the contact, press Ctrl+V, then send.")
 
     def save_reminder(self):
         enabled = self.reminder.get()
