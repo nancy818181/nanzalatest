@@ -208,6 +208,7 @@ class PayrollMixin:
             tk.Label(mapping_frame,text=label,bg=LIGHT).grid(row=index,column=0,padx=5,pady=2,sticky="w")
             self.account_search_box(mapping_frame,self.payroll_employee_accounts[key],16).grid(row=index,column=1,padx=5,pady=2)
             self.account_search_box(mapping_frame,self.payroll_manager_accounts[key],16).grid(row=index,column=2,padx=5,pady=2)
+        self.action_button(mapping_frame,"Move the old NSSF balance 4431 to 4311",self.move_nssf_balance).grid(row=len(labels)+1,column=0,columnspan=3,padx=5,pady=8,sticky="w")
         self.build_payroll_reports_page(reports_page)
         self.build_cnss_forms_page(forms_page)
         self.load_payroll()
@@ -867,6 +868,19 @@ class PayrollMixin:
         try: saved=self.client.post_payroll(int(selected[0]))
         except Exception as exc: return messagebox.showerror("Payroll",str(exc))
         self.load_payroll(); reports_changed(self); messagebox.showinfo("Payroll",f'Payroll {saved["payroll_number"]} posted successfully')
+
+    def move_nssf_balance(self):
+        """2.9.158: shows what the payroll left on 4431, then one voucher when the user agrees."""
+        title="NSSF balance"; day=self.fiscal_today()
+        show=lambda part: ", ".join(f"{code} {value:,.2f}" for code,value in part.items())
+        try: found=self.client.move_nssf_balance(day,preview=True)
+        except Exception as exc: return messagebox.showerror(title,str(exc))
+        other=f"\nOther entries on 4431, not from the payroll, stay there: {show(found['other'])}" if found["other"] else ""
+        if not found["nssf"]: return messagebox.showinfo(title,f"The payroll left no NSSF balance on 4431 at {day}."+other)
+        if not messagebox.askyesno(title,f"Balance of the NSSF on 4431 at {day}: {show(found['nssf'])}{other}\n\nSave a journal voucher that moves it to 4311?"): return
+        try: saved=self.client.move_nssf_balance(day)
+        except Exception as exc: return messagebox.showerror(title,str(exc))
+        messagebox.showinfo(title,"Saved: "+", ".join(row["voucher"] for row in saved["vouchers"]))
 
     def load_payroll_settings(self):
         self.__dict__.pop("_transport_rate_cache",None)  # settings may have changed: recalculate transport from days

@@ -573,6 +573,7 @@ class ApiClient:
     def salary_payments(self,payroll_id): return self.request("GET",f"/api/payroll/salary-payments?payroll_id={int(payroll_id)}")["items"]
     def record_salary_payment(self,item): return self.request("POST","/api/payroll/salary-payments",item)
     def reverse_salary_payment(self,payment_id,date): return self.request("POST","/api/payroll/salary-payments/reverse",{"payment_id":payment_id,"date":date})
+    def move_nssf_balance(self,date,preview=False): return self.request("POST","/api/payroll/nssf-move",{"date":date,"preview":preview})
     def record_nssf_payment(self,item): return self.request("POST","/api/payroll/nssf-payment",item)
     def open_documents(self,party_id): return self.request("GET",f"/api/parties/{party_id}/open-documents")["items"]
     def payment_allocations(self,payment_id): return self.request("GET",f"/api/payments/{payment_id}/allocations")["items"]

@@ -3545,9 +3545,9 @@ AR.update({
         "يعيد ترتيب الأرقام حسب التاريخ بعد إدخال مستند بتاريخ خاطئ. تتغير فقط الأرقام التي يعطيها البرنامج "
         "(RV-2026-000012)؛ الأرقام المكتوبة يدوياً أو المستوردة تبقى. المستندات في دفاتر مقفلة أو سنة مقفلة أو فصل "
         "حُفظ تصريحه الضريبي تحتفظ بأرقامها. تؤخذ نسخة أمان أولاً ويحفظ سجل التدقيق كل رقم قديم -> جديد.",
-    "Payroll accounts (salaries 6311 / 6316, employer NSSF 6351, salary tax 4411, NSSF 4431) are set in Payroll > Tax & NSSF "
+    "Payroll accounts (salaries 6311 / 6316, employer NSSF 6351, salary tax 4411, NSSF 4311) are set in Payroll > Tax & NSSF "
     "Settings > Standard Posting Accounts.":
-        "حسابات الرواتب (الرواتب 6311 / 6316، ضمان صاحب العمل 6351، ضريبة الرواتب 4411، الضمان 4431) تحدد في "
+        "حسابات الرواتب (الرواتب 6311 / 6316، ضمان صاحب العمل 6351، ضريبة الرواتب 4411، الضمان 4311) تحدد في "
         "الرواتب > إعدادات الضريبة والضمان > حسابات الترحيل المعتمدة.",
     "Item Code: type the code or press F2 in the cell. Issues and adjustments - use automatic cost; receipts and opening stock "
     "need a unit cost.":
@@ -3937,6 +3937,7 @@ AR.update({  # 2.9.157: Custom reports
 PATTERNS = PATTERNS + (
     (r"Total - (.+)", "مجموع {1}"), (r"(.+) - previous", "{1} - السابق"), (r"Change in (.+)", "التغيّر في {1}"), (r"Custom report - (.+)", "تقرير مخصص - {1}"),
 )
+AR.update({"NSSF balance": "رصيد الضمان", "Move the old NSSF balance 4431 to 4311": "انقل رصيد الضمان القديم من 4431 إلى 4311"})  # 2.9.158
 AR.update({  # 2.9.157: Nanza Payroll
     'Approve Selected':
         'الموافقة على المحدد',

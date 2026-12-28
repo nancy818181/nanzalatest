@@ -1,6 +1,6 @@
-# Nanza Accounting - 2.9.157
+# Nanza Accounting - 2.9.158
 
-Base commit: 8bdb95e (2.9.156)
+Base commit: 1d92a9d (2.9.157)
 
-Management reports, closings, bank reconciliation and searchable help of 23-12-2026. See `README.md` and `docs/CHANGES_20261227_lebanese_bills.md`.
+Management reports, closings, bank reconciliation and searchable help of 23-12-2026. See `README.md` and `docs/CHANGES_20261228_nssf_4311.md`.
 No company database, credentials or build artifacts are included.

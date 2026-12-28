@@ -24,7 +24,7 @@ SALES_VAT = "4427"; PURCHASE_VAT = "44210"; EXPENSE_VAT = "44216"; EXPORT_VAT = 
 LANDED_COST_ACCOUNTS = {"freight": "601800001", "insurance": "601800002", "customs_duties": "601800003", "broker_fees": "601800004", "other_costs": "601800005"}
 BANK_COMMISSION_ACCOUNT = "673900000"; EXCHANGE_LOSS_ACCOUNT = "675100000"; EXCHANGE_GAIN_ACCOUNT = "775100000"
 PAYROLL_MAP = {"salary": "6311", "overtime": "6311", "retro_salary": "6311", "bonus": "6312", "thirteenth_month": "6312", "commission": "6313",
-               "schooling": "6315", "transport": "6319", "tax": "4411", "nssf": "4431", "payable": "421100001",
+               "schooling": "6315", "transport": "6319", "tax": "4411", "nssf": "4311", "payable": "421100001",
                "director_remuneration": "6316", "family_allowance": "438",  # family allocation recoverable from social security
                "employer_social": "6351"}  # 2.9.80: employer NSSF share = Social Security Fund Contributions (was 621100002, sub-contractors)
 # Each extra benefit may post to its own reviewed expense account.

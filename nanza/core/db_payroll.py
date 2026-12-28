@@ -829,7 +829,7 @@ class PayrollStore:
         try: payable = json.loads(settings.get("employee_account_map") or "{}").get("nssf") if isinstance(settings.get("employee_account_map"),
                 str) else (settings.get("employee_account_map") or {}).get("nssf")
         except ValueError: payable = None
-        payable = payable or "4431"
+        payable = payable or "4311"
         period = str(item.get("period_label") or "").strip(); reference = str(item.get("reference") or "").strip()
         voucher = self.save_journal_voucher({"entry_date": date, "description": f"NSSF payment {period}".strip() + (f" - receipt {reference}" if reference else ""),
                                              "currency": currency, "voucher_type": "03"},

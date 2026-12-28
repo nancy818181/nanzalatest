@@ -4087,8 +4087,8 @@ msgstr "Payroll Tax Account"
 msgid "Payroll access"
 msgstr "Payroll access"
 
-msgid "Payroll accounts (salaries 6311 / 6316, employer NSSF 6351, salary tax 4411, NSSF 4431) are set in Payroll > Tax & NSSF Settings > Standard Posting Accounts."
-msgstr "Payroll accounts (salaries 6311 / 6316, employer NSSF 6351, salary tax 4411, NSSF 4431) are set in Payroll > Tax & NSSF Settings > Standard Posting Accounts."
+msgid "Payroll accounts (salaries 6311 / 6316, employer NSSF 6351, salary tax 4411, NSSF 4311) are set in Payroll > Tax & NSSF Settings > Standard Posting Accounts."
+msgstr "Payroll accounts (salaries 6311 / 6316, employer NSSF 6351, salary tax 4411, NSSF 4311) are set in Payroll > Tax & NSSF Settings > Standard Posting Accounts."
 
 msgid "Payroll control totals (original currency)"
 msgstr "Payroll control totals (original currency)"

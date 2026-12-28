@@ -4087,8 +4087,8 @@ msgstr "حساب ضريبة الرواتب"
 msgid "Payroll access"
 msgstr "صلاحية الرواتب"
 
-msgid "Payroll accounts (salaries 6311 / 6316, employer NSSF 6351, salary tax 4411, NSSF 4431) are set in Payroll > Tax & NSSF Settings > Standard Posting Accounts."
-msgstr "حسابات الرواتب (الرواتب 6311 / 6316، ضمان صاحب العمل 6351، ضريبة الرواتب 4411، الضمان 4431) تحدد في الرواتب > إعدادات الضريبة والضمان > حسابات الترحيل المعتمدة."
+msgid "Payroll accounts (salaries 6311 / 6316, employer NSSF 6351, salary tax 4411, NSSF 4311) are set in Payroll > Tax & NSSF Settings > Standard Posting Accounts."
+msgstr "حسابات الرواتب (الرواتب 6311 / 6316، ضمان صاحب العمل 6351، ضريبة الرواتب 4411، الضمان 4311) تحدد في الرواتب > إعدادات الضريبة والضمان > حسابات الترحيل المعتمدة."
 
 msgid "Payroll control totals (original currency)"
 msgstr "مجاميع ضبط الرواتب (بالعملة الأصلية)"

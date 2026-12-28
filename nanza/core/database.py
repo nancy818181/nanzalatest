@@ -489,7 +489,7 @@ class Database(InvoicesStore, JournalStore, DocumentsStore, PaymentsStore, Rates
                     try: current=json.loads(row[column] or "{}")
                     except ValueError: current={}
                     if not current or current==chart_extra.OLD_PAYROLL_MAP: db.execute(f"UPDATE payroll_settings SET {column}=? WHERE id=?",(json.dumps(new_map),row["id"]))
-            db.execute("""UPDATE payroll_settings SET payroll_tax_account='4411',nssf_payable_account='4431',salary_account='6311'
+            db.execute("""UPDATE payroll_settings SET payroll_tax_account='4411',nssf_payable_account='4311',salary_account='6311'
                 WHERE payroll_tax_account='443100001' AND nssf_payable_account='447100001'""")
             # 2.9.80: employees saved with the old automatic salary account 621100001 (6211 = sub-contractors) follow the
             # Standard Posting Accounts again (6311 staff / 6316 managers). Payroll already posted is not changed. Once only.
@@ -503,6 +503,8 @@ class Database(InvoicesStore, JournalStore, DocumentsStore, PaymentsStore, Rates
                         managers.update({key:"6316" for key in ("salary","overtime","retro_salary")})
                         db.execute("UPDATE payroll_settings SET manager_account_map=? WHERE id=?",(json.dumps(managers),row["id"]))
                 db.execute("INSERT OR IGNORE INTO app_settings(key,value) VALUES('payroll_accounts_2980','done')")
+            import nssf_account  # 2.9.158: NSSF due on 4311, no longer on 4431; the entries stay as they are
+            nssf_account.upgrade(db)
             user_columns={row["name"] for row in db.execute("PRAGMA table_info(users)")}
             if "expires_at" not in user_columns: db.execute("ALTER TABLE users ADD COLUMN expires_at TEXT")
             if "permissions" not in user_columns: db.execute("ALTER TABLE users ADD COLUMN permissions TEXT NOT NULL DEFAULT '{}'")

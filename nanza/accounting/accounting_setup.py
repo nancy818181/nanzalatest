@@ -97,7 +97,7 @@ DEFAULT_ACCOUNTS = {
     "result_profit": ("Result of the year - profit", "138", ("12", "13"), "closing 6 & 7, opening of the next year"),
     "result_loss": ("Result of the year - loss", "139", ("12", "13"), "closing 6 & 7, opening of the next year"),
 }
-PAYROLL_NOTE = "Payroll accounts (salaries 6311 / 6316, employer NSSF 6351, salary tax 4411, NSSF 4431) are set in Payroll > Tax & NSSF Settings > Standard Posting Accounts."
+PAYROLL_NOTE = "Payroll accounts (salaries 6311 / 6316, employer NSSF 6351, salary tax 4411, NSSF 4311) are set in Payroll > Tax & NSSF Settings > Standard Posting Accounts."
 
 
 def default_accounts(db):

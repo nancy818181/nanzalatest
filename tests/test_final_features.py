@@ -711,7 +711,7 @@ class LebanesePayrollRulesTest(unittest.TestCase):
         self.assertAlmostEqual(sum(r["debit"] - r["credit"] for r in self.db.journal()), 0, places=2)
         family = [r for r in self.db.journal() if r["account_code"] == "438"]
         self.assertAlmostEqual(sum(r["debit"] for r in family), 62.18, places=2)
-        self.assertEqual(sum(r["debit"] for r in self.db.journal() if r["account_code"] == "4431"), 0)
+        self.assertEqual(sum(r["debit"] for r in self.db.journal() if r["account_code"] == "4311"), 0)
 
     def test_family_tax_deduction_halved_when_spouse_works(self):
         # The spouse deduction applies only to a dependent spouse; two working parents split only the child deduction.
@@ -965,7 +965,7 @@ class ArabicPdfAndNssfTest(unittest.TestCase):
         payment = self.db.record_nssf_payment({"amount": str(result["net_payable_lbp"]), "payment_date": "15-10-2025", "cash_account": "531",
                 "reference": "NSSF-778", "period_label": result["period_label"]}, self.user)
         lines = [(r["account_code"], r["debit"], r["credit"]) for r in self.db.journal() if r["entry_number"] == payment["voucher"]]
-        self.assertEqual(lines, [("4431", 145825000.0, 0.0), ("531", 0.0, 145825000.0)])
+        self.assertEqual(lines, [("4311", 145825000.0, 0.0), ("531", 0.0, 145825000.0)])
 
 
     def test_nssf_table_has_one_line_per_employee_and_the_rules_of_each_month(self):

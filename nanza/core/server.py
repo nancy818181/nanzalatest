@@ -69,7 +69,7 @@ ADMIN_ONLY = {
             "/api/journal/admin-drafts"},
     "POST": {"/api/companies", "/api/companies/import", "/api/companies/year", "/api/accounting-setup", "/api/tax-adviser", "/api/vat-ledgers", "/api/vat-ledgers/create",
              "/api/vat-return/reopen", "/api/users", "/api/books-lock", "/api/backups/restore", "/api/settings", "/api/currencies",
-             "/api/payroll/delete-period", "/api/payroll/apply-lebanese-rules", "/api/payroll/periods", "/api/payroll/settings", "/api/payroll-corrections/*",
+             "/api/payroll/delete-period", "/api/payroll/apply-lebanese-rules", "/api/payroll/periods", "/api/payroll/settings", "/api/payroll-corrections/*", "/api/payroll/nssf-move",
              "/api/fiscal-years/close", "/api/fiscal-years/delete", "/api/fiscal-years/reopen", "/api/fiscal-years/refresh-opening",
              "/api/renumber", "/api/accounts/import", "/api/numbering", "/api/onboarding/import",
              "/api/journal/correct-date", "/api/journal/unpost-manual", "/api/journal/repost-manual",
@@ -1605,6 +1605,15 @@ class ApiHandler(BaseHTTPRequestHandler):
         if path == "/api/payroll/nssf-payment":
             try: return self._json(201,self.db.record_nssf_payment(body,user["id"]))
             except Exception as exc: return self._json(400,{"error":str(exc)})
+        if path == "/api/payroll/nssf-move":  # 2.9.158: administrator; preview = only show it
+            import nssf_account
+            try:
+                day = body.get("date")
+                if body.get("preview"):
+                    found = nssf_account.old_balance(self.db, day)
+                    return self._json(200, {key: {code: float(value) for code, value in found[key].items()} for key in ("nssf", "other")})
+                return self._json(201, nssf_account.move(self.db, day, user["id"]))
+            except Exception as exc: return self._json(400, {"error": str(exc)})
         if path == "/api/payroll/delete-period":
             if user["role"]!="admin": return self._json(403,{"error":"Administrator permission required"})
             try: return self._json(200,{"items":self.db.delete_payroll_period(body.get("date_from"),user["id"])})

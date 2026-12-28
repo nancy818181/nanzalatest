@@ -2,6 +2,12 @@
 
 Python desktop accounting, company-scoped data service, and a Flutter mobile companion.
 
+## Version 2.9.158
+
+The NSSF contributions due are posted to 4311 (Social Security - Payable Dues). They were posted to 4431, which the Lebanese chart names "Income Tax on Net Operating Profits". The owner decided it on 28-12-2026. An account you chose yourself is kept, and saved entries are not changed: Payroll > Tax & NSSF Settings has a button that shows the old balance and moves it with one voucher. Two assertions of `test_final_features` changed from 4431 to 4311 for this reason.
+
+See `docs/CHANGES_20261228_nssf_4311.md`.
+
 ## Version 2.9.157
 
 A PDF read with certainty fills the entry directly, without the check window. Electricity, water, telephone, internet and gasoline bills are saved without VAT recovery (Law 40, Article 30, from 10-02-2026). Electricité du Liban and OGERO bills are read. An exchange rate entered upside down is read the right way, and a one-page scan is read faster.
