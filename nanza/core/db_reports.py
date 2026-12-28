@@ -365,7 +365,8 @@ class ReportsStore:
         with self.connect() as db:
             used=[int(row["value"]) for row in db.execute("""SELECT account_number value FROM parties WHERE length(account_number)=9 AND account_number LIKE ?
                 UNION SELECT code FROM accounts WHERE length(code)=9 AND code GLOB '[0-9]*' AND code LIKE ?""",(prefix+"%",prefix+"%")) if str(row["value"]).isdigit()]
-        number=max(used,default=int(prefix+"00000"))+1
+        import year_carry
+        number=max(max(used,default=int(prefix+"00000")),int(prefix+"00000")+year_carry.highest_elsewhere(self.other_years(),"parties","account_number",prefix))+1
         if number>int(prefix+"99999"): raise ValueError(f"No account numbers remain under prefix {prefix}")
         return str(number).zfill(9)
 

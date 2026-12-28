@@ -396,6 +396,7 @@ class ReportsMixin:
         messagebox.showinfo("Fiscal Year",
                 f"Year {year} closed.\n{vat_line}Closing 6&7 vouchers: {closing_vouchers}\n"
                 f"Year {year+1} opened for {self.current_company['name']}.\nOpening vouchers: {vouchers}\nNet results: {summary}")
+        self.show_carry_notes(result)
 
     def reopen_fiscal_year(self):
         year=int(getattr(self,"current_fiscal_year",self.close_year.get()))
@@ -408,6 +409,11 @@ class ReportsMixin:
         messagebox.showinfo("Fiscal Year",
                 f"Fiscal year {year} is open again.\nReversed closing entries: {result.get('reversed_closing_entries',0)}\nReversed old opening entries: {result.get('reversed_opening_entries',0)}")
 
+    def show_carry_notes(self,result):
+        """2.9.160: what needs a look in the new year: a customer, item or employee that has another number there, an asset not brought."""
+        notes=result.get("notes") or []
+        if notes: messagebox.showwarning("Fiscal Year","Please read:\n\n"+"\n\n".join(notes[:12])+(f"\n\n... and {len(notes)-12} more" if len(notes)>12 else ""))
+
     def refresh_next_year_opening(self):
         year=int(getattr(self,"current_fiscal_year",self.close_year.get()))
         if not messagebox.askyesno("Refresh Opening",f"Replace the opening vouchers in {year+1} using the latest balances from {year}?"): return
@@ -415,6 +421,7 @@ class ReportsMixin:
         except Exception as exc: return messagebox.showerror("Refresh Opening",str(exc))
         status="Provisional because the source year is still open" if result.get("provisional") else "Final from a closed source year"
         messagebox.showinfo("Refresh Opening",f'Opening {year+1} refreshed successfully.\nVouchers: {", ".join(result.get("opening_vouchers",[])) or "No balances"}\n{status}')
+        self.show_carry_notes(result)
 
     def build_financial_reports(self):
         # Keep the report controls visually separate from the dense report tabs. The two

@@ -1020,6 +1020,11 @@ class Database(InvoicesStore, JournalStore, DocumentsStore, PaymentsStore, Rates
         db.execute("INSERT OR IGNORE INTO branches(name) VALUES(?)",(name,))
         return db.execute("SELECT id FROM branches WHERE name=?",(name,)).fetchone()["id"]
 
+    @staticmethod
+    def other_years():
+        """The files of the other fiscal years of the company (set by the company manager; none for a file used alone)."""
+        return []
+
     def _ensure_party_account(self, db, party):
         if party["kind"] not in ("customer","supplier","both"): return None
         category=(party["account_category"] or ("client" if party["kind"]=="customer" else "supplier")) if "account_category" in party.keys() else ("client" if \
@@ -1029,9 +1034,14 @@ class Database(InvoicesStore, JournalStore, DocumentsStore, PaymentsStore, Rates
         if not account_number:
             last=db.execute("SELECT account_number FROM parties WHERE account_number LIKE ? AND length(account_number)=9 ORDER BY CAST(account_number AS INTEGER) DESC LIMIT 1",
                     (prefix+"%",)).fetchone()
-            next_suffix=(int(last["account_number"][4:])+1) if last else 1
-            if next_suffix>99999: raise ValueError(f"No account numbers remain under prefix {prefix}")
-            account_number=f"{prefix}{next_suffix:05d}"
+            import year_carry  # 2.9.160: the same customer keeps its number in every year, another one never gets it
+            elsewhere=year_carry.number_elsewhere(self.other_years(),party["kind"],party["name"])
+            if elsewhere and elsewhere.startswith(prefix) and not db.execute("SELECT 1 FROM parties WHERE account_number=? UNION SELECT 1 FROM accounts WHERE code=?",(elsewhere,elsewhere)).fetchone():
+                account_number=elsewhere
+            else:
+                next_suffix=max(int(last["account_number"][4:]) if last else 0,year_carry.highest_elsewhere(self.other_years(),"parties","account_number",prefix))+1
+                if next_suffix>99999: raise ValueError(f"No account numbers remain under prefix {prefix}")
+                account_number=f"{prefix}{next_suffix:05d}"
         db.execute("UPDATE parties SET account_number=? WHERE id=?",(account_number,party["id"]))
         parent="4111" if party["kind"]=="customer" else "4011"
         label={"client":"Client","supplier":"Supplier","asset_supplier":"Asset Supplier","other_payable":"Other Payable"}.get(category,"Supplier")

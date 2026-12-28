@@ -178,7 +178,8 @@ def save_item(database, item, user_id):
     with database.connect() as db:
         if not sku:
             numbers = [int(r["sku"][4:]) for r in db.execute("SELECT sku FROM inventory_items WHERE sku GLOB 'ITM-[0-9]*'") if r["sku"][4:].isdigit()]
-            sku = f"ITM-{max(numbers, default=0) + 1:05d}"
+            import year_carry
+            sku = f"ITM-{max(max(numbers, default=0), year_carry.highest_elsewhere(database.other_years(), 'inventory_items', 'sku', 'ITM-')) + 1:05d}"
         if db.execute("SELECT 1 FROM inventory_items WHERE sku=? AND id<>?", (sku, int(item.get("id") or 0))).fetchone(): raise ValueError(f"Item code {sku} is already used")
         supplier = item.get("supplier_id")
         if not supplier and str(item.get("supplier_name") or "").strip():
@@ -964,25 +965,47 @@ def _opening_value(database, year):
     return (value + sum((_d(r["quantity"]) * _d(r["unit_cost"]) for r in rows), ZERO)).quantize(Decimal("0.01"))
 
 
-def carry_forward(source, target, year, user_id):
-    """New fiscal-year file: copy items and warehouses, and post the closing stock of year-1 as its Opening Stock."""
-    year = int(year); method = settings(source)["method"]; state = run_costing(source, f"{year - 1}-12-31", method)
+def carry_forward(source, target, year, user_id, party_ids=None, notes=None):
+    """New fiscal-year file: copy items and warehouses, and post the closing stock of year-1 as its Opening Stock.
+    2.9.160: an item is matched by what it is (year_carry.matcher), not by its internal number: the first new item of each year had the same one."""
+    import year_carry
+    year = int(year); method = settings(source)["method"]; state = run_costing(source, f"{year - 1}-12-31", method); notes = notes if notes is not None else []
     with source.connect() as src: items = [dict(r) for r in src.execute("SELECT * FROM inventory_items")]; warehouses = [dict(r) for r in src.execute("SELECT * FROM warehouses")]
+    places, goods = {}, {}  # id in the year before -> id in this year
     with target.connect() as db:
-        for w in warehouses: db.execute("INSERT OR IGNORE INTO warehouses(id,code,name,active) VALUES(?,?,?,?)", (w["id"], w["code"], w["name"], w["active"]))
+        for w in warehouses:
+            now = db.execute("SELECT id FROM warehouses WHERE code=?", (w["code"],)).fetchone()
+            if now is None:
+                free = not db.execute("SELECT 1 FROM warehouses WHERE id=?", (w["id"],)).fetchone()
+                now = {"id": db.execute("INSERT INTO warehouses(id,code,name,active) VALUES(?,?,?,?)", (w["id"] if free else None, w["code"], w["name"], w["active"])).lastrowid}
+            places[w["id"]] = now["id"]
+        find = year_carry.matcher([dict(r) for r in db.execute("SELECT * FROM inventory_items")], "sku", "name")
+        target_columns = {row["name"] for row in db.execute("PRAGMA table_info(inventory_items)")}
         for i in items:
-            db.execute("""INSERT INTO inventory_items(id,sku,name,unit,quantity,average_cost,category,reorder_level,sales_price,active,notes,barcode,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
-                ON CONFLICT(id) DO UPDATE SET sku=excluded.sku,name=excluded.name,unit=excluded.unit,category=excluded.category,reorder_level=excluded.reorder_level,sales_price=excluded.sales_price,active=excluded.active""",
-                (i["id"], i["sku"], i["name"], i["unit"], "0", "0", i.get("category"), i.get("reorder_level") or "0", i.get("sales_price") or "0",
-                        i.get("active", 1), i.get("notes"), i.get("barcode"), i.get("created_at")))
+            now = find(i); taken = db.execute("SELECT id FROM inventory_items WHERE sku=?", (i["sku"],)).fetchone()
+            sku = i["sku"]
+            if taken and (now is None or taken["id"] != now["id"]):  # the code is another item's in the new year
+                if now is not None: sku = now["sku"]
+                else:
+                    numbers = [int(r["sku"][4:]) for r in db.execute("SELECT sku FROM inventory_items WHERE sku LIKE 'ITM-%'") if r["sku"][4:].isdigit()]
+                    sku = f"ITM-{max(numbers, default=0) + 1:05d}"
+                    notes.append(f"{i['name']}: item code {i['sku']} is another item in the new year; its code there is {sku}")
+            shared = (sku, i["name"], i["unit"], i.get("category"), i.get("reorder_level") or "0", i.get("sales_price") or "0", i.get("active", 1))
+            if now is not None:
+                item_id = now["id"]; db.execute("UPDATE inventory_items SET sku=?,name=?,unit=?,category=?,reorder_level=?,sales_price=?,active=? WHERE id=?", (*shared, item_id))
+            else:
+                free = not db.execute("SELECT 1 FROM inventory_items WHERE id=?", (i["id"],)).fetchone()
+                item_id = db.execute("""INSERT INTO inventory_items(id,sku,name,unit,category,reorder_level,sales_price,active,quantity,average_cost,notes,barcode,created_at)
+                    VALUES(?,?,?,?,?,?,?,?,'0','0',?,?,?)""", (i["id"] if free else None, *shared, i.get("notes"), i.get("barcode"), i.get("created_at"))).lastrowid
+            goods[i["id"]] = item_id
             # 2.9.79: the item keeps its stock and cost accounts in the new year
-            target_columns = {row["name"] for row in db.execute("PRAGMA table_info(inventory_items)")}
             for column in ("stock_account", "cost_account"):
-                if column in target_columns and i.get(column): db.execute(f"UPDATE inventory_items SET {column}=? WHERE id=?", (i[column], i["id"]))
+                if column in target_columns and i.get(column): db.execute(f"UPDATE inventory_items SET {column}=? WHERE id=?", (i[column], item_id))
+            if party_ids and str(i.get("supplier_id") or "").isdigit(): i["supplier_id"] = str(party_ids.get(int(i["supplier_id"])) or "")
             # 2.9.150: and its other details (they were lost: customs group, sales account, brand, supplier ...); a value typed in the new year stays
             for column in ("subcategory", "brand", "supplier_id", "location", "default_vat", "sales_account", "customs_group"):
                 if column in target_columns and i.get(column) not in (None, ""):
-                    db.execute(f"UPDATE inventory_items SET {column}=? WHERE id=? AND COALESCE({column},'')=''", (i[column], i["id"]))
+                    db.execute(f"UPDATE inventory_items SET {column}=? WHERE id=? AND COALESCE({column},'')=''", (i[column], item_id))
         for old in db.execute("SELECT id FROM stock_documents WHERE doc_type='opening' AND number LIKE ?", (f"OPN-{year}-%",)).fetchall():
             db.execute("DELETE FROM stock_movements WHERE document_id=?", (old["id"],)); db.execute("DELETE FROM stock_documents WHERE id=?", (old["id"],))
     created = []
@@ -992,9 +1015,9 @@ def carry_forward(source, target, year, user_id):
             if qty <= 0: continue
             if method == "fifo":
                 for layer in data["warehouse_layers"].get(warehouse_id, []):
-                    by_warehouse.setdefault(warehouse_id, []).append({"item_id": item_id, "quantity": layer[0], "unit_cost": layer[1]})
+                    by_warehouse.setdefault(places[warehouse_id], []).append({"item_id": goods[item_id], "quantity": layer[0], "unit_cost": layer[1]})
             else:
-                by_warehouse.setdefault(warehouse_id, []).append({"item_id": item_id, "quantity": qty, "unit_cost": data["avg"]})
+                by_warehouse.setdefault(places[warehouse_id], []).append({"item_id": goods[item_id], "quantity": qty, "unit_cost": data["avg"]})
     for warehouse_id, lines in by_warehouse.items():
         doc = save_document(target, {"doc_type": "opening", "doc_date": f"01-01-{year}", "warehouse_id": warehouse_id, "notes": f"Closing stock of {year - 1}"}, lines, user_id)
         created.append(doc["number"])

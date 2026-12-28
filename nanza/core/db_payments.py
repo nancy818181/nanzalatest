@@ -58,7 +58,8 @@ class PaymentsStore:
                 prefix=requested_account
                 last=db.execute("SELECT account_number FROM parties WHERE account_number LIKE ? AND length(account_number)=9 ORDER BY CAST(account_number AS INTEGER) DESC LIMIT 1",
                         (prefix+"%",)).fetchone()
-                next_suffix=(int(last["account_number"][4:])+1) if last else 1
+                import year_carry
+                next_suffix=max(int(last["account_number"][4:]) if last else 0,year_carry.highest_elsewhere(self.other_years(),"parties","account_number",prefix))+1
                 if next_suffix>99999: raise ValueError(f"No account numbers remain under prefix {prefix}")
                 requested_account=f"{prefix}{next_suffix:05d}"
             party_id=item.get("id")

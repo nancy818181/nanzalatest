@@ -187,8 +187,15 @@ class CompanyManager:
             # Bring files made by an older version up to date (new tables and columns); existing data is kept.
             if self.prepare and Path(path).exists() and Path(path)!=self.master_path: database.initialize_if_needed(secrets.token_urlsafe(24))
             database.selected_fiscal_year = int(selected["year"])
+            database.other_years = lambda company_id=company["id"],path=path: self._other_files(company_id,path)  # 2.9.160
             self._cache[path]=database
         return self._cache[path]
+
+    def _other_files(self,company_id,path):
+        """The files of the other years of the company: a new customer, item or employee takes a number that none of them uses."""
+        company=next((c for c in self._read()["companies"] if c["id"]==company_id),None) or {}
+        files=[self._database_path(fiscal["database"]) for fiscal in company.get("years",[])]
+        return [file for file in files if str(file)!=str(path)]
 
     def year_databases(self,company_id):
         """2.9.83: {year: database} of every fiscal year of a company (for what is entered once for all years)."""
@@ -433,6 +440,8 @@ class CompanyManager:
         fixed_assets.check_carry_forward(source,year)
         path=self.year_file(company,year,data); path.parent.mkdir(parents=True,
                 exist_ok=True); target=Database(path); target.initialize(secrets.token_urlsafe(24)); self._copy_master_data(source,target)
+        import year_carry
+        year_carry.remember_copied(target)
         import inventory
         inventory.carry_forward(source,target,year,user_id)
         fixed_assets.carry_forward(source,target,year)
@@ -536,10 +545,10 @@ class CompanyManager:
         with target.connect() as db:
             db.execute("INSERT INTO audit_log(user_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?)",
                 (user_id,"refresh_opening","fiscal_year",target_year,json.dumps({"source_year":source_year,"replaced":replaced}),utcnow()))
-        vouchers=self._opening_balances(source,target,target_year,user_id)
+        vouchers,party_ids,notes=self._opening_balances(source,target,target_year,user_id)
         import inventory
-        inventory.carry_forward(source,target,target_year,user_id)
-        return {"source_year":source_year,"target_year":target_year,"opening_vouchers":vouchers,"replaced":replaced,
+        inventory.carry_forward(source,target,target_year,user_id,party_ids,notes)
+        return {"notes":notes,"source_year":source_year,"target_year":target_year,"opening_vouchers":vouchers,"replaced":replaced,
                 "reversed_opening_entries":replaced,"provisional":source_record.get("status")!="closed"}
 
     def close_and_open_year(self,company_id,year,user_id):
@@ -568,17 +577,16 @@ class CompanyManager:
             else:
                 path=self.year_file(company,next_year,data); path.parent.mkdir(parents=True,exist_ok=True)
                 target=Database(path); target.initialize(secrets.token_urlsafe(24)); self._copy_master_data(source,target)
-            opening_vouchers=self._opening_balances(source,target,next_year,user_id)
+                import year_carry
+                year_carry.remember_copied(target)
+            opening_vouchers,party_ids,notes=self._opening_balances(source,target,next_year,user_id)
             import inventory
-            stock_openings=inventory.carry_forward(source,target,next_year,user_id)
+            stock_openings=inventory.carry_forward(source,target,next_year,user_id,party_ids,notes)
             # 2.9.84: Close & Open used to leave the new year without employees, fixed-asset register, asset accounts,
             # exchange rates, departments / projects and the payroll posting accounts
             import fixed_assets
-            with target.connect() as db: has_assets=db.execute("SELECT 1 FROM fixed_assets LIMIT 1").fetchone()
-            if not has_assets:
-                try: fixed_assets.carry_forward(source,target,next_year)
-                except ValueError: logging.getLogger("saber.company").warning("Fixed assets not carried (depreciation not posted)",exc_info=True)
-            self._carry_year_data(source,target,next_year)
+            notes+=fixed_assets.carry_late(source,target,next_year)
+            self._carry_year_data(source,target,next_year,party_ids,notes)
             if not next_record: company["years"].append({"year":next_year,"database":str(path.resolve()),"status":"open"})
             company["years"].sort(key=lambda item:int(item["year"]))
             self._write(data)
@@ -588,9 +596,9 @@ class CompanyManager:
             if target_backup:
                 with closing(sqlite3.connect(target_backup)) as old,closing(sqlite3.connect(next_path)) as live: old.backup(live)
             raise
-        return {**close_result,"company":company,"opening_vouchers":opening_vouchers,"stock_openings":stock_openings,"vat_closed":vat_closed}
+        return {**close_result,"notes":notes,"company":company,"opening_vouchers":opening_vouchers,"stock_openings":stock_openings,"vat_closed":vat_closed}
 
-    def _carry_year_data(self,source,target,year):
+    def _carry_year_data(self,source,target,year,party_ids=None,notes=None):
         """2.9.84: what the next fiscal year needs from the previous one besides the accounts and the parties:
         employees (their leave balance and end-of-service contributions carried), asset accounts, exchange rates,
         departments, projects and the payroll settings. Rows already in the new year are kept."""
@@ -599,12 +607,15 @@ class CompanyManager:
         import fixed_assets
         with target.connect() as dst: fixed_assets._migrate_categories(dst)  # the asset accounts table is made when first used
         with source.connect() as src, target.connect() as dst:
-            for table in ("asset_categories","exchange_rates","exchange_rate_samples","departments","projects","employees"):
+            people=self._carry_records(src,dst,columns,year,party_ids or {},notes if notes is not None else [])
+            for table in ("asset_categories","exchange_rates","exchange_rate_samples"):
                 try: rows=src.execute(f'SELECT * FROM "{table}"').fetchall()
                 except sqlite3.OperationalError: continue
                 if not rows: continue
-                wanted=[c for c in rows[0].keys() if c in set(columns(dst,table))]
+                wanted=[c for c in rows[0].keys() if c in set(columns(dst,table)) and c!="id"]  # 2.9.160: a rate is its date and currencies
                 if not wanted: continue
+                if table=="exchange_rate_samples":  # no key of its own
+                    there={tuple(r) for r in dst.execute(f'SELECT {",".join(wanted)} FROM "{table}"')}; rows=[row for row in rows if tuple(row[c] for c in wanted) not in there]
                 dst.executemany(f'INSERT OR IGNORE INTO "{table}"({",".join(wanted)}) VALUES({",".join("?"*len(wanted))})',[tuple(row[c] for c in wanted) for row in rows])
             # payroll settings with the company's own posting accounts (the new file starts with the program's)
             settings=src.execute("SELECT * FROM payroll_settings").fetchall()
@@ -623,10 +634,46 @@ class CompanyManager:
             with target.connect() as dst:
                 for employee_id,amount in paid.items():
                     total=payroll_extras._d(before.get(employee_id))+amount
-                    dst.execute("UPDATE employees SET eos_paid_before=? WHERE id=?",(str(total.quantize(payroll_extras.Decimal("1"))),employee_id))
+                    if employee_id not in people: continue
+                    dst.execute("UPDATE employees SET eos_paid_before=? WHERE id=?",(str(total.quantize(payroll_extras.Decimal("1"))),people[employee_id]))
                 for employee_id,balance in balances.items():
-                    dst.execute("UPDATE employees SET leave_carried=? WHERE id=?",(str(balance),employee_id))
+                    if employee_id in people: dst.execute("UPDATE employees SET leave_carried=? WHERE id=?",(str(balance),people[employee_id]))
         except Exception: logging.getLogger("saber.company").warning("End-of-service / leave balances not carried",exc_info=True)
+
+    def _carry_records(self,src,dst,columns,year,party_ids,notes):
+        """2.9.160: departments, projects and employees the new year does not have, each under a number of its own there. Before, a record of the
+        old year with the internal number of another one of the new year was left out. {employee id before: employee id now}"""
+        import year_carry
+        branches={r["id"]:r["name"] for r in src.execute("SELECT id,name FROM branches")}; there={r["name"]:r["id"] for r in dst.execute("SELECT id,name FROM branches")}
+        people={}
+        for table,key,name in (("departments","code","name"),("projects","code","name"),("employees","employee_number","full_name")):
+            fields=set(columns(dst,table)); find=year_carry.matcher([dict(r) for r in dst.execute(f"SELECT * FROM {table}")],key,name)
+            for row in [dict(r) for r in src.execute(f"SELECT * FROM {table} ORDER BY id")]:
+                now=find(row)
+                if now is None:
+                    values={k:v for k,v in row.items() if k in fields}
+                    if dst.execute(f"SELECT 1 FROM {table} WHERE id=?",(row["id"],)).fetchone(): values.pop("id")
+                    if values.get("party_id"): values["party_id"]=party_ids.get(row["party_id"]) or (row["party_id"] if not party_ids else None)
+                    if values.get("branch_id"): values["branch_id"]=there.get(branches.get(row["branch_id"]))
+                    if dst.execute(f"SELECT 1 FROM {table} WHERE {key}=?",(row[key],)).fetchone():
+                        values[key]=self._free_code(dst,table,key,str(row[key]),year)
+                        notes.append(f"{row[name]}: number {row[key]} is used by another one in the new year; the number there is {values[key]}")
+                    new_id=dst.execute(f"INSERT INTO {table}({','.join(values)}) VALUES({','.join('?'*len(values))})",tuple(values.values())).lastrowid
+                    now={"id":new_id}
+                if table=="employees": people[row["id"]]=now["id"]
+        return people
+
+    @staticmethod
+    def _free_code(db,table,key,code,year):
+        """The next free number of the same kind (100000008), or the code with the year for a code chosen by hand (SITE-2026)."""
+        prefix=code.rstrip("0123456789"); digits=code[len(prefix):]
+        if not prefix and len(digits)==9: prefix,digits=digits[:4],digits[4:]
+        if digits:
+            used=[int(str(r[0])[len(prefix):]) for r in db.execute(f"SELECT {key} FROM {table} WHERE {key} LIKE ?",(prefix+"%",)) if str(r[0])[len(prefix):].isdigit()]
+            return f"{prefix}{max(used,default=0)+1:0{len(digits)}d}"
+        free,count=f"{code}-{int(year)-1}",1
+        while db.execute(f"SELECT 1 FROM {table} WHERE {key}=?",(free,)).fetchone(): count+=1; free=f"{code}-{int(year)-1}-{count}"
+        return free
 
     def _copy_master_data(self,source,target,tables=("users","accounts","parties","branches","app_settings")):
         with source.connect() as src, target.connect() as dst:
@@ -653,5 +700,7 @@ class CompanyManager:
             dst.executemany("INSERT OR IGNORE INTO currencies(code,name) VALUES(?,?)",[(row["code"],row["name"]) for row in src.execute("SELECT code,name FROM currencies")])
 
     def _opening_balances(self,source,target,year,user_id):
+        import year_carry
         import year_end
-        return year_end.post_opening(source,target,year,user_id)
+        ids,codes,notes=year_carry.parties(source,target)  # 2.9.160
+        return year_end.post_opening(source,target,year,user_id,codes),ids,notes

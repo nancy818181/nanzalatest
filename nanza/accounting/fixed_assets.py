@@ -404,26 +404,55 @@ def carry_forward(source, target, target_year):
     """Continue active asset schedules in the next fiscal-year database."""
     assets=check_carry_forward(source,target_year)
     with target.connect() as db:
-        for asset in assets:
-            with source.connect() as source_db:
-                attachments=[dict(row) for row in source_db.execute(
-                    "SELECT file_name,mime_type,content,sha256,uploaded_by,uploaded_at FROM fixed_asset_attachments WHERE asset_id=?",
-                    (asset["id"],))]
-            values=(asset["asset_code"],asset["name"],asset["acquired_on"],asset["start_on"],asset["currency"],
-                    asset["cost"],asset["residual"],asset["useful_months"],asset["frequency"],asset["asset_account"],
-                    asset["depreciation_account"],asset["accumulated_account"],None,asset["annual_rate"],asset["created_at"])
-            new_id=db.execute("""INSERT INTO fixed_assets(asset_code,name,acquired_on,start_on,currency,cost,residual,useful_months,frequency,
-                asset_account,depreciation_account,accumulated_account,invoice_id,annual_rate,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",values).lastrowid
-            db.execute("UPDATE fixed_assets SET opening_date=? WHERE id=?",(asset.get("opening_date"),new_id))
-            for attachment in attachments:
-                db.execute("""INSERT OR IGNORE INTO fixed_asset_attachments
-                    (asset_id,file_name,mime_type,content,sha256,uploaded_by,uploaded_at) VALUES(?,?,?,?,?,?,?)""",
-                    (new_id,attachment["file_name"],attachment["mime_type"],attachment["content"],attachment["sha256"],
-                     attachment["uploaded_by"],attachment["uploaded_at"]))
-            for row in schedule(source,asset["id"]):
-                if row["posted"] and row["period_end"][:4]<str(target_year):
-                    db.execute("INSERT INTO fixed_asset_postings(asset_id,period_end,amount,entry_id) VALUES(?,?,?,NULL)",
-                               (new_id,row["period_end"],row["amount"]))
+        for asset in assets: _carry_asset(source,db,asset,target_year)
+
+
+def _carry_asset(source,db,asset,target_year):
+    with source.connect() as source_db:
+        attachments=[dict(row) for row in source_db.execute(
+            "SELECT file_name,mime_type,content,sha256,uploaded_by,uploaded_at FROM fixed_asset_attachments WHERE asset_id=?",
+            (asset["id"],))]
+    values=(asset["asset_code"],asset["name"],asset["acquired_on"],asset["start_on"],asset["currency"],
+            asset["cost"],asset["residual"],asset["useful_months"],asset["frequency"],asset["asset_account"],
+            asset["depreciation_account"],asset["accumulated_account"],None,asset["annual_rate"],asset["created_at"])
+    new_id=db.execute("""INSERT INTO fixed_assets(asset_code,name,acquired_on,start_on,currency,cost,residual,useful_months,frequency,
+        asset_account,depreciation_account,accumulated_account,invoice_id,annual_rate,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",values).lastrowid
+    db.execute("UPDATE fixed_assets SET opening_date=? WHERE id=?",(asset.get("opening_date"),new_id))
+    for attachment in attachments:
+        db.execute("""INSERT OR IGNORE INTO fixed_asset_attachments
+            (asset_id,file_name,mime_type,content,sha256,uploaded_by,uploaded_at) VALUES(?,?,?,?,?,?,?)""",
+            (new_id,attachment["file_name"],attachment["mime_type"],attachment["content"],attachment["sha256"],
+             attachment["uploaded_by"],attachment["uploaded_at"]))
+    for row in schedule(source,asset["id"]):
+        if row["posted"] and row["period_end"][:4]<str(target_year):
+            db.execute("INSERT INTO fixed_asset_postings(asset_id,period_end,amount,entry_id) VALUES(?,?,?,NULL)",
+                       (new_id,row["period_end"],row["amount"]))
+
+
+def carry_late(source,target,target_year):
+    """2.9.160: closing a year whose next year is already open. The assets bought, depreciated or disposed of since are brought too (only an empty
+    register was filled before), and an asset left behind is said. Returns the notes for the user."""
+    notes=[]
+    with source.connect() as db: gone={r["asset_code"]:dict(r) for r in db.execute("SELECT asset_code,disposed_on FROM fixed_assets WHERE status='disposed'")}
+    with target.connect() as db:
+        there={r["asset_code"]:dict(r) for r in db.execute("SELECT * FROM fixed_assets WHERE status<>'deleted'")}
+        for asset in list_assets(source):
+            prior=[row for row in schedule(source,asset["id"]) if row["period_end"][:4]<str(target_year)]; code=asset["asset_code"]
+            if any(not row["posted"] and Decimal(row["amount"])>0 for row in prior):
+                notes.append(f"Fixed asset {code}: its depreciation of {int(target_year)-1} is not complete, so it was "+("not updated" if code in there else "not brought")
+                             +f". Reopen {int(target_year)-1}, post the months and close again")
+            elif code not in there: _carry_asset(source,db,asset,target_year)
+            else:
+                for row in prior:
+                    if row["posted"]: db.execute("INSERT OR IGNORE INTO fixed_asset_postings(asset_id,period_end,amount,entry_id) VALUES(?,?,?,NULL)",
+                                                 (there[code]["id"],row["period_end"],row["amount"]))
+        for code,asset in gone.items():
+            now=there.get(code)
+            if not now or now["status"]!="active": continue
+            if db.execute("SELECT 1 FROM fixed_asset_postings WHERE asset_id=? AND entry_id IS NOT NULL",(now["id"],)).fetchone():
+                notes.append(f"Fixed asset {code} was disposed of on {asset['disposed_on']}, but it already has depreciation in {target_year}: correct it there")
+            else: db.execute("UPDATE fixed_assets SET status='disposed',disposed_on=? WHERE id=?",(asset["disposed_on"],now["id"]))
+    return notes
 
 
 # ---------------------------------------------------------------- asset accounts (categories) with depreciation %

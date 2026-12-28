@@ -64,7 +64,7 @@ class PayrollMixin:
         card,form=design.card(run,"Monthly Payroll","one employee, one salary month"); card.pack(fill="x",padx=10,pady=8)
         C=design.CARD
         self.payroll_extra_allowances={}; self.payroll_allowance_accounts={}
-        self.payroll_employee=tk.StringVar(); self.payroll_period=tk.StringVar(value=datetime.now().strftime("%d-%m-%Y"))
+        self.payroll_employee=tk.StringVar(); self.payroll_period=tk.StringVar(value=self.fiscal_today())
         self.payroll_vars={name:tk.StringVar(value="0") for name in ("salary","transport","overtime","commission","retro_salary","schooling","bonus","thirteenth_month","director_remuneration")}
         self.payroll_family_override=tk.StringVar()
         self.payroll_retro_from=tk.StringVar(); self.payroll_retro_to=tk.StringVar()

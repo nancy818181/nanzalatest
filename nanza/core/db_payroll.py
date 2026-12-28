@@ -98,7 +98,8 @@ class PayrollStore:
             row=db.execute("""SELECT employee_number FROM employees
                 WHERE employee_number LIKE ? AND length(employee_number)=9
                 ORDER BY CAST(employee_number AS INTEGER) DESC LIMIT 1""",(prefix+"%",)).fetchone()
-        suffix=int(row["employee_number"][4:])+1 if row else 1
+        import year_carry
+        suffix=max(int(row["employee_number"][4:]) if row else 0,year_carry.highest_elsewhere(self.other_years(),"employees","employee_number",prefix))+1
         if suffix>99999: raise ValueError(f"No employee numbers remain under prefix {prefix}")
         return f"{prefix}{suffix:05d}"
 

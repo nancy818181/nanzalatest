@@ -220,8 +220,14 @@ def opening_differences(source, target, year):
     for row in rows:
         if row["amount"] not in (None, "") and Decimal(str(row["amount"])) == 0: continue  # an exchange revaluation line
         key = (row["currency"], row["code"]); booked[key] = booked.get(key, ZERO) + Decimal(str(row["debit"] or 0)) - Decimal(str(row["credit"] or 0))
-    wanted = opening_lines(source, year - 1); wanted.pop("_revaluations", None)
-    current = {(currency, code): amount.quantize(CENT) for currency, lines in wanted.items() for code, amount, _lbp, _usd in lines}
+    wanted = opening_lines(source, year - 1); wanted.pop("_revaluations", None); current = {}
+    from year_carry import account_map, opened_on_another
+    with target.connect() as db: moved = account_map(db)  # 2.9.160: a customer can have another number in the new year
+    moved.update({code: f"{code} - {name}" for code, name in opened_on_another(source, target).items()})  # shown as a difference: refresh the opening
+    for currency, lines in wanted.items():
+        for code, amount, _lbp, _usd in lines:
+            key = (currency, moved.get(code, code)); current[key] = current.get(key, ZERO) + amount
+    current = {key: amount.quantize(CENT) for key, amount in current.items()}
     return [{"currency": key[0], "account": key[1], "opening": float(booked.get(key, ZERO)), "balance": float(current.get(key, ZERO))}
             for key in sorted(set(booked) | set(current)) if abs(booked.get(key, ZERO) - current.get(key, ZERO)) >= CENT]
 
@@ -248,10 +254,13 @@ def _bring_accounts(source, db, codes):
                 db.execute(f"INSERT OR IGNORE INTO parties({','.join(pvalues)}) VALUES({','.join('?' * len(pvalues))})", tuple(pvalues.values()))
 
 
-def post_opening(source, target, year, user_id):
-    """Replace the opening vouchers of `year` in the target database with the balances of year-1."""
+def post_opening(source, target, year, user_id, codes=None):
+    """Replace the opening vouchers of `year` in the target database with the balances of year-1. codes: the accounts that have another
+    number in the new year (year_carry.parties)."""
     year = int(year); lines = opening_lines(source, year - 1); vouchers = []
-    revaluations = lines.pop("_revaluations", [])
+    revaluations = lines.pop("_revaluations", []); codes = codes or {}
+    lines = {currency: [(codes.get(code, code), *rest) for code, *rest in items] for currency, items in lines.items()}
+    revaluations = [(c, codes.get(code, code), line_currency, item) for c, code, line_currency, item in revaluations]
     reverse_or_remove_openings(target,year,user_id)
     with target.connect() as db:
         _bring_accounts(source, db, sorted({code for items in lines.values() for code, *_rest in items} | {code for _c, code, _l, _i in revaluations}))
