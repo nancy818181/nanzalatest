@@ -320,11 +320,14 @@ def query_accountant(database, question, user=None, today=None):
     parsed = parse_question(question, today=today)
     intent = parsed["intent"]
     if intent == "order":
-        return books_answers.refused(intent, "I only read the books: I do not enter, change, delete or post anything. Use the screen of this document; it asks you before it saves.")
+        return books_answers.refused(intent,
+            "I only read the books: I do not enter, change, delete or post anything. Use the screen of this document; it asks you before it saves.")
     if intent == "income_tax":
-        return books_answers.refused(intent, "I do not calculate the income tax here. The net profit is in my answers; the tax itself is in the income tax report, with the expenses that are not deductible.")
+        return books_answers.refused(intent,
+            "I do not calculate the income tax here. The net profit is in my answers; the tax itself is in the income tax report, with the expenses that are not deductible.")
     if intent == "future":
-        return books_answers.refused(intent, "I do not know: this time has not come and nothing is posted for it. Financial Projection and Cash Budget calculate an estimate from your own percentages.")
+        return books_answers.refused(intent,
+            "I do not know: this time has not come and nothing is posted for it. Financial Projection and Cash Budget calculate an estimate from your own percentages.")
     if parsed["entities"].get("account") and not any(contains_word(_normalize(question), word) for word in INTENT_KEYWORDS["expense_report"]):
         if books_answers.named_party(database, question):  # "balance of Cedar Insurance": a supplier, not the insurance expense
             parsed = {**parsed, "intent": "account_balance", "entities": {k: v for k, v in parsed["entities"].items() if k != "account"}}; intent = "account_balance"

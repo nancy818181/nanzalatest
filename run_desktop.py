@@ -36,7 +36,7 @@ def _ask_initial_password():
     root = tk.Tk(); root.withdraw()
     try:
         while True:
-            password = simpledialog.askstring("Nanza Accounting", "Create the initial admin password (at least 10 characters):", show="*", parent=root)
+            password = simpledialog.askstring(app_runtime.PRODUCT_NAME, "Create the initial admin password (at least 10 characters):", show="*", parent=root)
             if password is None: return None
             if len(password) >= 10: return password
     finally: root.destroy()
@@ -74,8 +74,8 @@ def start_local_server(database=None):
     if "port" not in chosen:
         reason = chosen.get("error") or "the data service did not answer"
         hint = ("\n\nAnother Nanza program is using the data (the background backup or a second window): restart the computer, "
-                "or end 'NanzaAccountingBackup' in the Task Manager, then open Nanza Accounting again.") if "locked" in reason.lower() else ""
-        raise RuntimeError(f"Nanza Accounting could not start its local data service ({reason}).{hint}")
+                f"or end 'NanzaAccountingBackup' in the Task Manager, then open {app_runtime.PRODUCT_NAME} again.") if "locked" in reason.lower() else ""
+        raise RuntimeError(f"{app_runtime.PRODUCT_NAME} could not start its local data service ({reason}).{hint}")
     app_runtime.LOCAL_URL = f"http://127.0.0.1:{chosen['port']}"; app_runtime.LOCAL_KEY = key
     if initial_password:
         from backup_service import backup_all
@@ -90,7 +90,7 @@ def _wait_for_service(ready, thread, limit=1800):
     if ready.wait(5) or not thread.is_alive(): return
     root = None
     try:
-        root = tk.Tk(); root.title("Nanza Accounting"); root.resizable(False, False)
+        root = tk.Tk(); root.title(app_runtime.PRODUCT_NAME); root.resizable(False, False)
         tk.Label(root, text="Preparing your company files...", font=("Segoe UI", 11, "bold"), padx=24, pady=(14)).pack()
         tk.Label(root, text="The first start after an update brings every company and year up to date.\nThis can take a few minutes on large books - please wait.",
                  justify="left", padx=24).pack(pady=(0, 14))
@@ -111,25 +111,25 @@ def _wait_for_service(ready, thread, limit=1800):
 
 def _tell(message, error=False):
     root = tk.Tk(); root.withdraw()
-    try: (messagebox.showerror if error else messagebox.showinfo)("Nanza Accounting", message, parent=root)
+    try: (messagebox.showerror if error else messagebox.showinfo)(app_runtime.PRODUCT_NAME, message, parent=root)
     finally: root.destroy()
 
 
-def run():
+def run(window=None):
     app_runtime.setup_logging()
     instance = app_runtime.SingleInstance()
     if not instance.acquire():
         if not instance.bring_existing_to_front():
-            _tell("Nanza Accounting is already open on this computer.")
+            _tell(f"{app_runtime.PRODUCT_NAME} is already open on this computer.")
         return 0
     app_runtime.INSTANCE = instance
     try:
         if not start_local_server(): return 0
-        main()
+        (window or main)()  # 2.9.157: run_payroll.py gives the window of Nanza Payroll
         return 0
     except Exception as exc:
-        log.exception("Nanza Accounting stopped")
-        _tell(f"Nanza Accounting could not continue:\n{exc}\n\nThe details are in the log file ({app_runtime.log_file()}).", error=True)
+        log.exception("%s stopped", app_runtime.PRODUCT_NAME)
+        _tell(f"{app_runtime.PRODUCT_NAME} could not continue:\n{exc}\n\nThe details are in the log file ({app_runtime.log_file()}).", error=True)
         return 1
     finally:
         instance.release()

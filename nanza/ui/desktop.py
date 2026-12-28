@@ -595,7 +595,7 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, CfoReportsMixin,
             tk.Label(top,image=self.header_logo,bg=NAVY).pack(side="left",padx=(18,8),pady=2)
         except Exception:
             log.warning("Header logo could not be shown", exc_info=True)
-        tk.Label(top,text=tr(lang,"title"),bg=NAVY,fg="white",font=("Segoe UI",14,"bold")).pack(side="left",padx=6,pady=12)
+        tk.Label(top,text=getattr(self,"PRODUCT_NAME","") or tr(lang,"title"),bg=NAVY,fg="white",font=("Segoe UI",14,"bold")).pack(side="left",padx=6,pady=12)
         currency_caption=tk.Label(top,text="11% VAT",bg=NAVY,fg=GOLD,font=("Segoe UI",9,"bold"))
         currency_caption.pack(side="right",padx=10)
         from desktop_workbench import tooltip
@@ -683,6 +683,7 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, CfoReportsMixin,
         from desktop_common import hidden_view
         hidden=hidden_view(self)
         hidden_pages={spec[2] for key,spec in setup_rules.MODULES.items() if spec[1]=="page" and key in hidden}-set(setup_rules.ALWAYS_SHOWN)
+        hidden_pages|=set(getattr(self,"OFF_PAGES",()))  # 2.9.157: Nanza Payroll has no accounting pages
         self._hidden_pages_holder=tk.Frame(host,bg=LIGHT)  # never packed
         shown=[]
         for attribute,name in pages:
@@ -763,6 +764,7 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, CfoReportsMixin,
         if self.can_use("payroll"): builders.append(self.build_payroll)
         if self.can_use("vat"): builders.append(self.build_vat_return)
         builders+=[self.build_journal,self.build_trial,self.build_profit_loss,self.build_financial_reports,self.build_statement,self.build_accounts,self.build_unposted,self.build_settings]
+        if getattr(self,"OFF_PAGES",()): builders=[build for build in (getattr(self,"build_payroll"),getattr(self,"build_settings")) if build in builders]
         # Build the Dashboard now. Other pages wait until selected or explicitly needed;
         # expensive hidden reports must not compete with the first screen for the UI thread.
         self._page_generation=getattr(self,"_page_generation",0)+1

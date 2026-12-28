@@ -3937,6 +3937,28 @@ AR.update({  # 2.9.157: Custom reports
 PATTERNS = PATTERNS + (
     (r"Total - (.+)", "مجموع {1}"), (r"(.+) - previous", "{1} - السابق"), (r"Change in (.+)", "التغيّر في {1}"), (r"Custom report - (.+)", "تقرير مخصص - {1}"),
 )
+AR.update({  # 2.9.157: Nanza Payroll
+    'Approve Selected':
+        'الموافقة على المحدد',
+    'approved':
+        'تمت الموافقة',
+    'PAYROLL, INCOME TAX & NSSF':
+        'الرواتب وضريبة الدخل والضمان',
+    'Tax (MOF) Number':
+        'الرقم المالي',
+    'First Year':
+        'السنة الأولى',
+    'Nanza Payroll':
+        'نانزا للرواتب',
+    'The NSSF employer number and the Arabic names are entered in Settings > General Settings.':
+        'يُدخل رقم المؤسسة في الضمان والأسماء العربية في الإعدادات > الإعدادات العامة.',
+    'Approve the payroll before recording its payment':
+        'وافق على الراتب قبل تسجيل دفعه',
+    'End of service: last salary x years of service, less the end-of-service contributions paid (approved payroll + contributions paid '
+        'before, on the employee). Annual leave: 15 days a year unless set on the employee; the value is the balance x monthly salary / 30.':
+        'نهاية الخدمة: آخر راتب × سنوات الخدمة ناقص اشتراكات نهاية الخدمة المدفوعة (الرواتب الموافق عليها + الاشتراكات المدفوعة سابقاً '
+        'في ملف الموظف). الإجازة السنوية: 15 يوماً في السنة إلا إذا حُدد غير ذلك؛ القيمة = الرصيد × الراتب الشهري / 30.',
+})
 # 2.9.138 review: labels added or renamed in 2.9.138 (purchase lookup, "Paid from A/C", sales Department and Project)
 AR.update({
     'Find purchase': 'البحث عن مشتريات',

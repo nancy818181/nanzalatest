@@ -52,7 +52,7 @@ def suggested_folder():
     """OneDrive (business first) when it is on this computer, else empty."""
     for name in ("OneDriveCommercial", "OneDrive", "OneDriveConsumer"):
         base = os.environ.get(name)
-        if base and Path(base).is_dir(): return str(Path(base) / "Nanza Accounting Backups")  # 2.9.114: only the suggestion; a folder already chosen is kept
+        if base and Path(base).is_dir(): return str(Path(base) / f"{app_runtime.PRODUCT_NAME} Backups")  # 2.9.114: only the suggestion; a folder already chosen is kept
     return ""
 
 
