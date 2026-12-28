@@ -39,6 +39,15 @@ class OcrPageTests(unittest.TestCase):
         self.assertEqual(_line_items("Total 2 x 50.00 = 100.00"), [])
 
     def test_ocr_uses_selected_pages_and_both_installed_languages(self):
+        # on a small computer the readings follow each other: their order and their number are fixed
+        with patch("pdf_import.os.cpu_count", return_value=2): self.check_selected_page([[("eng+ara", "--psm 6"), ("eng", "--psm 4")]])
+
+    def test_a_one_page_scan_is_read_by_engines_side_by_side(self):
+        """2.9.157: with four cores the second look and the header lines start with the first reading, in any order; the text is the same."""
+        with patch("pdf_import.os.cpu_count", return_value=8), patch("pdf_import._ocr_header_lines", return_value=""):
+            self.check_selected_page([[("eng+ara", "--psm 6"), ("eng", "--psm 4")], [("eng", "--psm 4"), ("eng+ara", "--psm 6")]])
+
+    def check_selected_page(self, orders):
         class FakeImage:
             def __init__(self):
                 self.closed = False
@@ -85,7 +94,7 @@ class OcrPageTests(unittest.TestCase):
 
         document = FakeDocument()
         alternate_text = "Invoice No: 25\nDate: 15/03/2026\nTotal USD 100.00"
-        image_to_string = Mock(side_effect=["فاتورة Invoice No 25", alternate_text])
+        image_to_string = Mock(side_effect=lambda _image, **options: {"eng+ara": "فاتورة Invoice No 25", "eng": alternate_text}[options["lang"]])
         pytess = types.SimpleNamespace(tesseract_cmd="")
         pypdfium = types.ModuleType("pypdfium2")
         pypdfium.PdfDocument = Mock(return_value=document)
@@ -100,10 +109,7 @@ class OcrPageTests(unittest.TestCase):
         self.assertEqual(result, [alternate_text])
         self.assertEqual(document.pages[0].render_calls, [])
         self.assertEqual(document.pages[1].render_calls, [{"scale": 3.0}])  # 2.9.97: drawn at 3x (small table digits read better)
-        self.assertEqual(image_to_string.call_args_list[0].kwargs["lang"], "eng+ara")
-        self.assertEqual(image_to_string.call_args_list[0].kwargs["config"], "--psm 6")
-        self.assertEqual(image_to_string.call_args_list[1].kwargs["lang"], "eng")
-        self.assertEqual(image_to_string.call_args_list[1].kwargs["config"], "--psm 4")
+        self.assertIn([(call.kwargs["lang"], call.kwargs["config"]) for call in image_to_string.call_args_list], orders)
         self.assertEqual(image_to_string.call_count, 2)
         self.assertTrue(all(call.kwargs["timeout"] == 30 for call in image_to_string.call_args_list))
         self.assertTrue(document.pages[1].bitmap.image.closed)

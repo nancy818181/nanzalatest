@@ -208,7 +208,7 @@ def _ocr_pdf_pages(path, page_numbers=None, progress=None, cancel=None):
     os.environ.setdefault("OMP_THREAD_LIMIT", "1")  # one core per engine: OpenMP spinning on all cores made OCR many times slower
     with PDFIUM: document = pdfium.PdfDocument(str(path))
     selected = list(range(len(document)) if page_numbers is None else page_numbers)
-    texts = [""] * len(selected); pending = {}; done = 0
+    texts = [""] * len(selected); pending = {}; done = 0; left_open = []
     extra = ThreadPoolExecutor(max_workers=2) if len(selected) == 1 and workers >= 3 and "eng" in languages else None
     try:
         with ThreadPoolExecutor(max_workers=workers) as pool:
@@ -223,6 +223,7 @@ def _ocr_pdf_pages(path, page_numbers=None, progress=None, cancel=None):
                         bitmap = page.render(scale=3.0); image = bitmap.to_pil(); bitmap.close()  # 2.9.97: 3x reads small table digits better
                     finally:
                         page.close()
+                if extra: left_open.append(image)
                 pending[index] = pool.submit(lambda img: (read_image(img), None if extra else img.close())[0], image)
             if progress and not done: progress(0, len(selected))
             for index in sorted(pending):
@@ -230,6 +231,7 @@ def _ocr_pdf_pages(path, page_numbers=None, progress=None, cancel=None):
                 if progress: progress(done, len(selected))
     finally:
         if extra: extra.shutdown(wait=True, cancel_futures=True)  # still reading the page image: never closed under them
+        for image in left_open: image.close()
         with PDFIUM: document.close()
     return texts
 

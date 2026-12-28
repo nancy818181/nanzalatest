@@ -53,3 +53,4 @@
 - `test_ai_everyday_questions_2_9_150`: the VAT answer is now the quarterly return, rounded up as the return is. The expected amount is calculated by hand in the test.
 - `test_expense_pdf_recognition_2_9_150`, `test_pdf_ocr`, `test_purchase_coverage`, `test_supplier_from_pdf_2_9_156`: only the stand-in for the check window takes one more argument (`direct`). What they check is the same.
 - `test_v2_9_55`: three programs carry the icon now, not two (Nanza Payroll).
+- `test_pdf_ocr`: the two readings of a one-page scan start together on a computer with four cores, so their order is no longer fixed. The order is checked on a small computer, and a new test checks the four-core way. The page image is closed in both (it stayed open).
