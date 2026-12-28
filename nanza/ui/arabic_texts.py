@@ -3901,6 +3901,64 @@ AR.update({  # 2.9.135 (custom report controls)
     'Excel': 'إكسل',
     'PDF': 'ملف PDF',
 })
+AR.update({  # 2.9.157: Custom reports
+    'January': 'كانون الثاني', 'February': 'شباط', 'March': 'آذار', 'April': 'نيسان', 'June': 'حزيران', 'July': 'تموز',
+    'August': 'آب', 'September': 'أيلول', 'October': 'تشرين الأول', 'November': 'تشرين الثاني', 'December': 'كانون الأول', 'Opening balance': 'الرصيد الافتتاحي',
+    'Compare with': 'قارن مع',
+    'Show amounts in': 'عملة المبالغ',
+    'Accounts (blank = all)': 'الحسابات (فارغ = الكل)',
+    'Group by': 'التجميع حسب',
+    'Sort by': 'الترتيب حسب',
+    'Largest / latest first': 'الأكبر / الأحدث أولاً',
+    'Subtotals for the first group': 'مجموع فرعي للتجميع الأول',
+    'As grouped': 'حسب التجميع',
+    'No comparison': 'بلا مقارنة',
+    'Previous period': 'الفترة السابقة',
+    'Same period last year': 'الفترة نفسها من السنة الماضية',
+    'Original currency': 'العملة الأصلية',
+    'Month to date': 'من أول الشهر حتى اليوم',
+    'Quarter 1': 'الفصل الأول',
+    'Quarter 2': 'الفصل الثاني',
+    'Quarter 3': 'الفصل الثالث',
+    'Quarter 4': 'الفصل الرابع',
+    'Whole year': 'السنة كاملة',
+    'Other dates': 'تواريخ أخرى',
+    'Account group': 'مجموعة الحسابات',
+    'Account movement': 'حركة الحسابات',
+    'Account balances': 'أرصدة الحسابات',
+    'Change %': 'التغيّر %',
+    'Net (income - expenses)': 'الصافي (الإيرادات - المصاريف)',
+    'NET RESULT (income - expenses)': 'النتيجة الصافية (الإيرادات - المصاريف)',
+    'Open a saved report': 'افتح تقريراً محفوظاً',
+    'Custom report - Sales': 'تقرير مخصص - المبيعات',
+    'Click to choose or remove; drag a line up or down to change the order': 'انقر للاختيار أو الإلغاء؛ اسحب السطر لتغيير الترتيب',
+    'Account numbers separated by commas: 6 = all of class 6, 4111, 601-609, 626340001': 'أرقام الحسابات مفصولة بفواصل: 6 = كل الصنف السادس، 4111، 601-609، 626340001',
+})
+PATTERNS = PATTERNS + (
+    (r"Total - (.+)", "مجموع {1}"), (r"(.+) - previous", "{1} - السابق"), (r"Change in (.+)", "التغيّر في {1}"), (r"Custom report - (.+)", "تقرير مخصص - {1}"),
+)
+AR.update({  # 2.9.157: Nanza Payroll
+    'Approve Selected':
+        'الموافقة على المحدد',
+    'approved':
+        'تمت الموافقة',
+    'PAYROLL, INCOME TAX & NSSF':
+        'الرواتب وضريبة الدخل والضمان',
+    'Tax (MOF) Number':
+        'الرقم المالي',
+    'First Year':
+        'السنة الأولى',
+    'Nanza Payroll':
+        'نانزا للرواتب',
+    'The NSSF employer number and the Arabic names are entered in Settings > General Settings.':
+        'يُدخل رقم المؤسسة في الضمان والأسماء العربية في الإعدادات > الإعدادات العامة.',
+    'Approve the payroll before recording its payment':
+        'وافق على الراتب قبل تسجيل دفعه',
+    'End of service: last salary x years of service, less the end-of-service contributions paid (approved payroll + contributions paid '
+        'before, on the employee). Annual leave: 15 days a year unless set on the employee; the value is the balance x monthly salary / 30.':
+        'نهاية الخدمة: آخر راتب × سنوات الخدمة ناقص اشتراكات نهاية الخدمة المدفوعة (الرواتب الموافق عليها + الاشتراكات المدفوعة سابقاً '
+        'في ملف الموظف). الإجازة السنوية: 15 يوماً في السنة إلا إذا حُدد غير ذلك؛ القيمة = الرصيد × الراتب الشهري / 30.',
+})
 # 2.9.138 review: labels added or renamed in 2.9.138 (purchase lookup, "Paid from A/C", sales Department and Project)
 AR.update({
     'Find purchase': 'البحث عن مشتريات',

@@ -126,7 +126,17 @@ def learn_invoice(db, invoice_id, allow_imported=False):
     return keys
 
 
-def learn_expense(db, expense_id, supplier=None):
+def reading_key(text, lines=()):
+    """2.9.157: what the words of a bill say it is ('' = nothing). A correction is remembered for it: the next bill of the supplier with
+    the same words goes to the account the accountant chose, a bill about something else is still asked."""
+    import pdf_import
+    found = pdf_import.expense_classification("\n".join([text or "", *lines]))
+    if found["category"]: return found["category"][1]
+    best = [item for item in found["candidates"] if item["score"] == found["candidates"][0]["score"]]
+    return "|".join(sorted(item["category"][1] for item in best))
+
+
+def learn_expense(db, expense_id, supplier=None, read_as=""):
     """An expense saved: remember its accounts for its supplier (read on its PDF). Without a supplier only the words of its description
     are remembered (for the classification), no rule."""
     with db.connect() as connection:
@@ -144,6 +154,9 @@ def learn_expense(db, expense_id, supplier=None):
                 "vat_use": row["vat_use"] if "vat_use" in row.keys() else "mixed",
                 "department": _code(connection, "departments", row["department_id"] if "department_id" in row.keys() else None),
                 "project": _code(connection, "projects", row["project_id"] if "project_id" in row.keys() else None), "currency": row["currency"]}
+        before = connection.execute("SELECT data FROM posting_rules WHERE scope='expense' AND key=?", (keys[0],)).fetchone()
+        data["chosen"] = {**(json.loads(before[0]).get("chosen") or {} if before else {}),
+                          **({read_as: row["expense_account"] or row["expense_without_vat_account"]} if read_as else {})}
         _store(connection, "expense", keys, supplier, data, row["expense_number"] or row["reference"], row["expense_date"])
         _remember_lines(connection, [row["description"]], row["expense_account"] or row["expense_without_vat_account"])
     return keys
@@ -250,7 +263,11 @@ def _suggest(db, scope="purchase", name=None, number=None, text="", lines=()):
             category = current["category"]
             digits = lambda value: re.sub(r"\D", "", str(value))
             differs = category and not digits(code).startswith(digits(category[1]))
-            if current["status"] == "ambiguous" or differs:
+            chosen = (rule["data"].get("chosen") or {}).get(reading_key(text, lines))
+            if chosen:  # 2.9.157: he already chose the account for a bill of this supplier with the same words
+                if chosen != code: rule["data"].update(expense_account=chosen, expense_without_vat_account=chosen)
+                code = chosen
+            elif current["status"] == "ambiguous" or differs:
                 return {"rule": None, "account": None, "lines": classified, "review_required": True,
                         "conflicting_rule": rule,
                         "review_warnings": ["The current expense description conflicts with the supplier's saved posting rule; choose the accounts manually"]}

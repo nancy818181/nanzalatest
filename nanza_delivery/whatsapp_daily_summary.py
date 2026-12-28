@@ -1,8 +1,8 @@
 """Local WhatsApp text preparation. This module never sends messages."""
 
-from datetime import date as Date
+from datetime import date as Date  # noqa: F401
 from decimal import Decimal
-from database_common import iso_date
+from database_common import display_date, iso_date
 from nanza_delivery.ageing_report import get_ageing_buckets
 
 
@@ -31,6 +31,10 @@ def daily_metrics(database, day, currency="USD"):
             and iso_date(row["invoice_date"]) == day
         ):
             sales += Decimal(str(row["total"] or 0)) * (-1 if row.get("doc_subtype") == "credit_note" else 1)
+    import voucher_sales  # 2.9.157: sales booked by journal voucher too, as on the dashboard
+
+    for row in voucher_sales.voucher_documents(database, "sale", day, day, currency):
+        sales += row["total"] * row["sign"]
     expenses = sum(
         (
             Decimal(str(r["amount"]))
@@ -58,6 +62,7 @@ def generate_whatsapp_summary(date, database=None, *, currency="USD", language="
         raise ValueError("Select a company database first")
     m = daily_metrics(database, date, currency)
     ar = language == "ar"
+    company = database.settings().get("company_name") or ""
     labels = (
         [
             "ملخص نانزا",
@@ -76,7 +81,8 @@ def generate_whatsapp_summary(date, database=None, *, currency="USD", language="
         ]
     )
     lines = [
-        f"📊 *{labels[0]} — {m['date']}*",
+        f"📊 *{labels[0]} — {display_date(m['date'])}*",
+        f"🏢 {company}",
         f"💱 {currency}",
         f"💰 {labels[1]}: {m['sales']:,.2f}",
         f"🧾 {labels[2]}: {m['expenses']:,.2f}",

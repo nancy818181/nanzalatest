@@ -291,6 +291,53 @@ class PayrollStore:
             if upper is not None: previous=upper
         return tax
 
+    def _month_deduction(self,employee,month_end,settings=None):
+        """2.9.157: (days worked on a 30-day month, family deduction of the month in LBP), counted by days as in the employer guide of the
+        Ministry of Finance (2019, p. 49-51 and 77-83: a child born on 6 June gives 25 of the 30 days of June; before: the whole year)."""
+        D=Decimal; settings=settings or self.payroll_settings_for(month_end); keys=employee.keys()
+        value=lambda name: (employee[name] if name in keys else None) or ""
+        amount=lambda name: D(str(settings.get(name) or 0))
+        month_start=month_end[:8]+"01"
+        hired=iso_date(value("hire_date")) if value("hire_date") else month_start; left=iso_date(value("leave_date")) if value("leave_date") else month_end
+        def days(since=""):
+            first,last=max(month_start,hired,since),min(month_end,left)
+            return max(0,(30 if last==month_end else min(int(last[-2:]),30))-min(int(first[-2:]),30)+1) if first<=last else 0
+        worked=days(); total=amount("single_allowance")*worked
+        married,children,_notes=self.family_on(employee,month_end); spouse_works=married and bool(int(value("spouse_works") or 0))
+        if married and not spouse_works:
+            total+=amount("spouse_allowance")*days(iso_date(str(value("marriage_date"))) if str(value("marriage_date")).strip() else "")
+        births=[b for b in self.parse_birth_dates(value("children_birth_dates")) if b<=month_end] if str(value("children_birth_dates")).strip() else []
+        counted=([worked]*(children-len(births))+[days(b) for b in births])[:int(settings.get("max_children_deduction") or 5)]
+        total+=amount("child_allowance")*sum(counted)/(2 if spouse_works else 1)
+        return worked,total/360
+
+    def _taxable_pay_lbp(self,record):
+        """What a saved payroll adds to the income taxed this year, in LBP (retroactive salary apart)."""
+        gross=sum((Decimal(str(record[key] or 0)) for key in ("salary","transport","overtime","commission","schooling","bonus","thirteenth_month")),Decimal("0"))
+        exempt=Decimal(str(record["exempt_transport"] or 0))+Decimal(str(record["exempt_schooling"] or 0))
+        return self._converted_amount(max(Decimal("0"),gross+self._record_taxable_allowances(record)-exempt),record["currency"],"LBP",record["period_date"])
+
+    def yearly_tax_check(self,year,records):
+        """2.9.157: the salary tax of the year computed again from the year's income, against the tax withheld month by month.
+        [{employee_id, months, income, deduction, taxable, due, withheld, difference}] in LBP; retroactive salary keeps its own tax."""
+        with self.connect() as db: employees={row["id"]:row for row in db.execute("SELECT * FROM employees")}
+        result={}
+        for record in sorted(records,key=lambda r:r["period_date"]):
+            if record["period_date"][:4]!=str(year): continue
+            month=self.month_end(record["period_date"]); settings=self.payroll_settings_for(month)
+            days,deduction=self._month_deduction(employees[record["employee_id"]],month,settings)
+            item=result.setdefault(record["employee_id"],{"employee_id":record["employee_id"],"months":0,"days":0,"income":Decimal("0"),"deduction":Decimal("0"),
+                "withheld":Decimal("0"),"rounding":Decimal("0")})
+            item["months"]+=1; item["days"]+=days; item["income"]+=self._taxable_pay_lbp(record); item["deduction"]+=deduction
+            retro=self._converted_amount(Decimal(str(record["retro_tax"] or 0)),record["currency"],"LBP",record["period_date"])
+            item["withheld"]+=max(Decimal("0"),Decimal(str(record["income_tax_lbp"] or 0))-retro)
+            item["brackets"]=settings["tax_brackets"]; item["rounding"]=Decimal(str(settings.get("tax_rounding") or 0))
+        for item in result.values():
+            part=Decimal(item["days"])/360; bands=[[Decimal(str(c))*part if c is not None else None,rate] for c,rate in item.pop("brackets")]
+            item["taxable"]=max(Decimal("0"),item["income"]-item["deduction"]); item["due"]=self._progressive_tax(item["taxable"],bands)
+            item["difference"]=item["withheld"]-item["due"]
+        return list(result.values())
+
     def calculate_payroll(self,item):
         """Monthly payroll under the Lebanese rules effective on the payroll date.
 
@@ -399,7 +446,8 @@ class PayrollStore:
         allowance+=dependent_spouse_deduction+child_deduction
         if children>int(setting("max_children_deduction","5")): notes.append(f"Family deduction limited to {int(setting('max_children_deduction','5'))} children")
         regular_lbp=to_lbp(money["salary"]+money["overtime"]+money["commission"]+allowance_parts["taxable_recurring"])+taxable_transport_lbp+taxable_schooling_lbp
-        tax=lambda annual: self._progressive_tax(max(D("0"),annual-allowance),brackets)
+        _days,month_deduction=self._month_deduction(employee,rules_date,settings)  # 2.9.157: by days when the family changed during the month
+        tax=lambda annual: self._progressive_tax(max(D("0"),annual-month_deduction*12/tax_fraction),brackets)
         annual_regular=regular_lbp*12/tax_fraction
         regular_tax=tax(annual_regular)*tax_fraction/12
         one_off_lbp=to_lbp(money["bonus"]+money["thirteenth_month"]+allowance_parts["taxable_one_off"])
@@ -449,42 +497,44 @@ class PayrollStore:
             previous=db.execute("""SELECT * FROM payroll_records
                 WHERE employee_id=? AND period_date>=? AND period_date<? ORDER BY period_date""",
                 (employee_id,period[:4]+"-01-01",month_start)).fetchall()
-        if previous:
-            prior_base=D("0"); prior_withheld=D("0"); elapsed=tax_fraction
+        # The whole employment of the year inside this month (hired in December, or left in January): the bands of that month only.
+        only_month=max(iso_date(employee["hire_date"]) if employee["hire_date"] else "",period[:4]+"-01-01")>=month_start and \
+            min(iso_date(employee["leave_date"]) if employee["leave_date"] else "9999",period[:4]+"-12-31")<=rules_date
+        prior_base=D("0"); prior_deduction=D("0")
+        if previous or only_month:
+            prior_withheld=D("0"); elapsed=tax_fraction
             for record in previous:
-                gross=sum((D(str(record[key] or 0)) for key in
-                    ("salary","transport","overtime","commission","schooling","bonus","thirteenth_month")),D("0"))
-                exempt=D(str(record["exempt_transport"] or 0))+D(str(record["exempt_schooling"] or 0))
-                gross+=self._record_taxable_allowances(record)
-                prior_base+=self._converted_amount(max(D("0"),gross-exempt),record["currency"],"LBP",record["period_date"])
+                prior_base+=self._taxable_pay_lbp(record)
                 # Retro tax belongs to its own periods, outside this cumulative base.
                 prior_retro=self._converted_amount(D(str(record["retro_tax"] or 0)),record["currency"],"LBP",record["period_date"])
                 prior_withheld+=max(D("0"),D(str(record["income_tax_lbp"] or 0))-prior_retro)
-                prior_end=self.month_end(record["period_date"])
-                prior_start=prior_end[:8]+"01"
-                active_from=max(prior_start,iso_date(employee["hire_date"]) if employee["hire_date"] else prior_start)
-                active_to=min(prior_end,iso_date(employee["leave_date"]) if employee["leave_date"] else prior_end)
-                prior_days=max(0,(30 if active_to==prior_end else min(int(active_to[-2:]),30))-min(int(active_from[-2:]),30)+1)
-                elapsed+=D(prior_days)/30
+                prior_days,deduction=self._month_deduction(employee,self.month_end(record["period_date"]))
+                prior_deduction+=deduction; elapsed+=D(prior_days)/30
             bands=[[D(str(ceiling))*elapsed/12 if ceiling is not None else None,rate] for ceiling,rate in brackets]
             def cumulative(base):
-                return self._progressive_tax(max(D("0"),prior_base+base-allowance*elapsed/12),bands)
+                return self._progressive_tax(max(D("0"),prior_base+base-prior_deduction-month_deduction),bands)
             base_due=cumulative(regular_lbp)
             full_due=cumulative(regular_lbp+one_off_lbp)
             regular_tax=max(D("0"),base_due-prior_withheld)
             one_off_tax=max(D("0"),full_due-prior_withheld)-regular_tax
+            over=prior_withheld-full_due
+            if over>D("0.01") and (period[5:7]=="12" or (employee["leave_date"] and iso_date(employee["leave_date"])<=rules_date)):
+                notes.append(f"Tax withheld this year is above the yearly tax by {over:,.0f} LBP: return it to the employee and correct it with the yearly declaration (R5), "
+                             "after your accountant confirms")
             notes.append(f"Cumulative tax: {len(previous)+1} payroll months; total due {full_due:,.2f} LBP "
                          f"less {prior_withheld:,.2f} LBP already withheld = "
                          f"{regular_tax+one_off_tax:,.2f} LBP this month before rounding (retro tax separate)")
         rounding=setting("tax_rounding")
         def rounded(value):
-            value=max(D("0"),value)
+            value=max(D("0"),value).quantize(D("0.01"))  # 2.9.157: 45,900,000.0000...1 left by a division is 45,900,000, not 45,910,000
             if rounding>0 and value>0: return ((value/rounding).to_integral_value(rounding="ROUND_CEILING"))*rounding
             return value.quantize(D("0.01"))
         income_tax_lbp=rounded(regular_tax+one_off_tax+retro_tax)
         retro_tax_lbp=min(income_tax_lbp,max(D("0"),retro_tax).quantize(D("0.01")))
         income_tax=from_lbp(income_tax_lbp).quantize(D("0.01")); retro_tax_value=from_lbp(retro_tax_lbp).quantize(D("0.01"))
-        taxable_lbp=max(D("0"),annual_regular-allowance)*tax_fraction/12+one_off_lbp
+        # 2.9.157: what this month adds to the taxable income of the year, so that 12 months = the year (R6 line 350). Below zero when the
+        # deduction of a small month is used against an earlier large one.
+        taxable_lbp=max(D("0"),prior_base+regular_lbp+one_off_lbp-prior_deduction-month_deduction)-max(D("0"),prior_base-prior_deduction)+to_lbp(money["retro_salary"])
         # NSSF: salary, overtime, commission, bonus and 13th this month; retroactive salary in its own months.
         base_lbp=to_lbp(money["salary"]+money["overtime"]+money["commission"]+money["bonus"]+money["thirteenth_month"]+allowance_parts["nssf"])
         def contribution(ceiling_name,rate_name,base,month_settings):
@@ -718,6 +768,54 @@ class PayrollStore:
             db.execute("INSERT INTO audit_log(user_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?)",
                 (user_id,"post","payroll",record["id"],json.dumps({"payroll_number":record["payroll_number"],"journal_entry":number}),utcnow()))
         return next(row for row in self.list_payroll() if row["id"]==int(payroll_id))
+
+    @atomic
+    def correct_payroll(self,payroll_id,item,user_id):
+        """2.9.157: Edit (item given), Delete (item None) or late entry (payroll_id None: a month before saved ones) of a payroll month, in the General Journal or not. The salary tax is
+        cumulative, so the later months of the same employee and year are calculated again and saved again, with their own amounts.
+        Nothing changes when one of the months is in a closed period. The audit log keeps every journal line that was replaced."""
+        import payroll_payments
+        new=payroll_id is None
+        with self.connect() as db:
+            if new: record={"id":-1,"employee_id":int(item["employee_id"]),"period_date":iso_date(item["period_date"],"Payroll period"),"payroll_number":""}
+            else: record=db.execute("SELECT * FROM payroll_records WHERE id=?",(int(payroll_id),)).fetchone()
+            if not record: raise KeyError("Payroll record not found")
+            later=[dict(row) for row in db.execute("SELECT * FROM payroll_records WHERE employee_id=? AND period_date>? AND substr(period_date,1,4)=? ORDER BY period_date",
+                (record["employee_id"],record["period_date"],record["period_date"][:4]))]
+            for row in (record,*later): self._assert_period_open(row["period_date"])
+            if item is None and any(p["status"]=="active" for p in payroll_payments.history(self,record["id"])):
+                raise ValueError("This salary is paid: reverse its salary payment first, then delete the payroll")
+            removed=[dict(row) for row in db.execute(f"""SELECT e.entry_number,e.entry_date,a.code account,j.debit,j.credit,e.currency,j.amount_lbp,j.amount_usd
+                FROM journal_entries e JOIN journal_lines j ON j.entry_id=e.id JOIN accounts a ON a.id=j.account_id
+                WHERE e.source_type='payroll' AND e.source_id IN ({','.join('?' for _ in range(len(later)+1))}) ORDER BY e.id,j.id""",(record["id"],*(r["id"] for r in later)))]
+            for row in (record,*later):
+                db.execute("UPDATE payroll_records SET status='draft',journal_entry_id=NULL WHERE id=?",(row["id"],))
+                db.execute("DELETE FROM journal_entries WHERE source_type='payroll' AND source_id=?",(row["id"],))
+            if item is None:
+                db.execute("DELETE FROM salary_payments WHERE payroll_id=?",(record["id"],))  # reversed ones only: their two vouchers stay in the books
+                db.execute("DELETE FROM payroll_records WHERE id=?",(record["id"],))
+            db.execute("INSERT INTO audit_log(user_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?)",
+                (user_id,"insert" if new else "delete" if item is None else "correct","payroll",None if new else record["id"],
+                    json.dumps({"payroll_number":record["payroll_number"],"period":record["period_date"],
+                 "before":dict(record),"journal_lines_removed":removed},default=str),utcnow()))
+        changes=[]
+        def again(row,values):
+            saved=self.save_payroll({**values,"id":row["id"],"employee_id":row["employee_id"],"period_date":row["period_date"]},user_id)
+            if row["status"]=="posted": saved=self.post_payroll(row["id"],user_id)
+            paid=sum((Decimal(p["amount"]) for p in payroll_payments.history(self,row["id"]) if p["status"]=="active"),Decimal("0"))
+            changes.append({"payroll_number":saved["payroll_number"],"period":row["period_date"],"net_before":float(row["net_salary"]),"net":float(saved["net_salary"]),
+                "tax_before":float(row["income_tax"]),"tax":float(saved["income_tax"]),"paid":float(paid),"currency":saved["currency"]})
+        if new:
+            saved=self.save_payroll(item,user_id)
+            if item.get("post"): saved=self.post_payroll(saved["id"],user_id)
+            changes.append({"payroll_number":saved["payroll_number"],"period":saved["period_date"],"net_before":0.0,"net":float(saved["net_salary"]),"tax_before":0.0,
+                            "tax":float(saved["income_tax"]),"paid":0.0,"currency":saved["currency"]})
+        elif item is not None: again(dict(record),{**item,"reference":item.get("reference") or record["reference"],"notes":item.get("notes") or record["notes"]})
+        for row in later:
+            values={**row,"allowances":{k:str(v) for k,v in self._record_allowances(row).items()}}
+            if "entered manually" in str(row.get("compliance_notes") or ""): values["family_allowance_override"]=row["family_allowance"]
+            again(row,values)
+        return {"deleted":item is None,"months":changes}
 
     # ---------------------------------------------------------------- NSSF payment
     def record_nssf_payment(self, item, user_id):

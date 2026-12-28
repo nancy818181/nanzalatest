@@ -27,7 +27,8 @@ class IconTest(unittest.TestCase):
         self.assertEqual(installer.count('IconFilename: "{app}\\nanza.ico"'), 2)
         self.assertIn("AppId={{4C848D44-EF69-47C0-86F1-5A5AA3C34E8D}", installer)       # same product: updates keep working
         workflow = (HERE / ".github" / "workflows" / "build-windows-installer.yml").read_text(encoding="utf-8")
-        self.assertEqual(workflow.count("--icon Assets/nanza.ico"), 2); self.assertIn('--add-data "Assets/nanza.ico;assets"', workflow)
+        self.assertEqual(workflow.count("--icon Assets/nanza.ico"), 3)  # 2.9.157: three programs, Nanza Payroll too
+        self.assertIn('--add-data "Assets/nanza.ico;assets"', workflow)
 
 
 class SharpLogoTest(unittest.TestCase):

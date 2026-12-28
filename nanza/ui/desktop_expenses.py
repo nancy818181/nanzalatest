@@ -132,7 +132,8 @@ class ExpensesMixin:
 
     def new_expense(self):
         f = self.expense_form; v = f["vars"]; f["id"] = None; f["pdf"] = None; f["vat_typed"] = False; f["pdf_vat_review"] = False; f["pdf_suggested_type"] = ""
-        f["supplier_hint"] = ""  # 2.9.120: the supplier read on the PDF (the posting rule is learned for it)
+        f["read_as"] = ""; f["supplier_hint"] = ""  # 2.9.120: the supplier read on the PDF (the posting rule is learned for it)
+        f["use"].set("Mixed (partial deduction)"); f["utilities_answer"] = None  # 2.9.157: the VAT use of the expense before is not this one's
         f["carried_accounts"] = {key: v[key].get() for key in ("account", "no_vat_account")}  # kept for typing; a PDF brings its own
         f["org"].set("Yes")
         for key in ("description", "with_vat", "without_vat", "vat", "reference"): v[key].set("")
@@ -158,11 +159,11 @@ class ExpensesMixin:
     def fill_expense_from_reading(self, path, data):
         """The reading of the PDF (local, or 2.9.120 Azure) in the new expense."""
         from desktop_stage3_common import review_handwriting
-        data = review_handwriting(self, path, data, force=True)
+        data = review_handwriting(self, path, data, force=True, direct=True)  # 2.9.157: no window when the reading is sure
         if data is None: return
         f = self.expense_form; v = f["vars"]; f["pdf"] = path
         from desktop_document_pane import show_file_beside
-        show_file_beside(self, f.get("find_box"), "To save", path)
+        show_file_beside(self, f.get("find_box"), data.get("read_note") or "To save", path)
         f["pdf_suggested_type"] = data.get("suggested_type") or ""
         f["pdf_vat_review"] = True
         f["vat_typed"] = True
@@ -189,9 +190,13 @@ class ExpensesMixin:
             if not v["account"].get().strip(): v["account"].set(label)
             if amounts["without_vat"] and not v["no_vat_account"].get().strip(): v["no_vat_account"].set(label)
         f["supplier_hint"] = supplier
+        from posting_rules import reading_key
+        f["read_as"] = reading_key(data.get("text") or "", [v["description"].get()])
         rule_note = ExpensesMixin.apply_expense_rule(self, supplier, data.get("text") or "", [v["description"].get()]) if supplier else ""
         self.expense_amounts_changed("none")
         rule_note = rule_note or ExpensesMixin.expense_recognition_note(data)
+        from desktop_stage3_common import utilities_use
+        rule_note = "; ".join(note for note in (utilities_use(f, data), rule_note) if note)
         suggestion=f["pdf_suggested_type"]
         f["pdf_label"].config(text=f"{Path(path).name}: {data.get('notes', '')}" +
                               (f"; Suggested Type: {suggestion} (review before Save)" if suggestion else
@@ -281,7 +286,7 @@ class ExpensesMixin:
                 "vat_account": v["vat_account"].get().split(" - ", 1)[0].strip(), "payment_account": v["payment_account"].get().split(" - ", 1)[0].strip(),
                 "vat_recoverable": not f["non_deductible"].get(), "department": self.dimension_code(f["department"].get()), "project": self.dimension_code(f["project"].get()),
                 "vat_use": PURCHASE_USES.get(f["use"].get(), "mixed"), "tax_deductible": not f["tax_non_deductible"].get(),
-                "supplier": f.get("supplier_hint") or ""}  # 2.9.120: only to learn the posting rule of this supplier
+                "read_as": f.get("read_as") or "", "supplier": f.get("supplier_hint") or ""}  # 2.9.120: only to learn the posting rule of this supplier
 
     def non_deductible_report(self):
         """2.9.110: the expenses of the year marked not deductible for income tax - the amount to add back to the taxable profit."""
@@ -312,6 +317,8 @@ class ExpensesMixin:
 
     def save_expense(self):
         f = self.expense_form
+        from desktop_stage3_common import ask_utilities_use
+        if isinstance(self, tk.Misc) and not ask_utilities_use(self, f, f["vars"]["account"].get(), _num(f["vars"]["vat"].get()), f["vars"]["date"].get()): return  # 2.9.157
         try: payload = self.expense_payload()
         except ValueError as exc: return messagebox.showwarning("Expenses", str(exc))
         suggestion=f.get("pdf_suggested_type")
@@ -417,7 +424,7 @@ class ExpensesMixin:
     def edit_expense(self):
         f = self.expense_form; selected = f["tree"].selection()
         if not selected: return
-        r = f["rows"][selected[0]]; v = f["vars"]; f["id"] = r["id"]; f["pdf"] = None; f["supplier_hint"] = ""; f["vat_typed"] = True
+        r = f["rows"][selected[0]]; v = f["vars"]; f["id"] = r["id"]; f["pdf"] = None; f["supplier_hint"] = f["read_as"] = ""; f["vat_typed"] = True
         f["org"].set(r["org"])
         for key, value in (("date", _dd(r["expense_date"])), ("description", r["description"]), ("category", r.get("category") or ""), ("currency", r["currency"]),
                            ("with_vat", f'{r.get("with_vat_subtotal") or 0:.2f}'), ("without_vat", f'{r.get("without_vat_subtotal") or 0:.2f}'), ("vat", f'{r["vat"]:.2f}'),

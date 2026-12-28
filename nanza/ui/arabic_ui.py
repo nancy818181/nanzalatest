@@ -187,6 +187,8 @@ def _configure(self, cmd, cnf, kw):
     options = _widget_options(getattr(self, "widgetName", ""), _merged(cnf, kw))
     if getattr(self, "widgetName", "") == "ttk::treeview" and ("displaycolumns" in options or "columns" in options):
         wanted = options.pop("displaycolumns", "#all")
+        if "columns" in options:  # 2.9.157: the mirrored order names the columns of the table before - a report with fewer columns failed
+            _real["configure"](self, cmd, {"displaycolumns": "#all"}, {})
         result = _real["configure"](self, cmd, options, {}) if options else None
         _real["configure"](self, cmd, {"displaycolumns": _reversed_columns(self, wanted)}, {})
         return result

@@ -169,15 +169,26 @@ def _audit(db, year, include_drafts):
         diff = r6_sum[key] - r5[key]
         check.append([name, _money(r6_sum[key]), _money(r5[key]), _money(diff), "OK" if abs(diff) < 1 else "CHECK"])
     check.append(["Tax withheld in monthly payroll vs tax due", _money(withheld), _money(r5["tax"]), _money(withheld - r5["tax"]), "OK" if abs(withheld - r5["tax"]) < 1 else "CHECK"])
+    # 2.9.157: the tax of the year computed again from the income of the year (it was only the sum of the months compared with itself)
+    names = {r["employee_id"]: r for r in rows}; yearly = db.yearly_tax_check(year, rows); body_year = []
+    for item in yearly:
+        limit = max(Decimal("1"), item["rounding"]); diff = item["difference"]
+        result = "OK" if abs(diff) < 1 else "OK - rounding" if abs(diff) < limit else "OVER - to return" if diff > 0 else "SHORT - to withhold"
+        body_year.append([names[item["employee_id"]]["employee_number"], names[item["employee_id"]]["full_name"], item["months"], _money(item["income"]), _money(item["deduction"]),
+                          _money(item["taxable"]), _money(item["due"]), _money(item["withheld"]), _money(diff), result])
+    body_year.sort(); body_year.append(["TOTAL", f"{len(yearly)}",
+        ""] + [_money(sum((i[k] for i in yearly), ZERO)) for k in ("income", "deduction", "taxable", "due", "withheld", "difference")] + [""])
     summary = [["Employees", "إجمالي عدد الأجراء", len(people)],
                ["of which with no tax due", "غير الخاضعين للضريبة", sum(1 for i in people if i["tax"] == 0)]]
     sections = [{"heading": "For accounting audit only", "headers": ["Item", "البيان", "Value"], "rows": summary, "total_rows": [], "fixed": True},
                 {"heading": "Sum of all R6 statements by line", "headers": ["Line", "Item", "الشرح", "(1) Total", "(2) Not taxable", "(3) Taxable"],
                         "rows": body, "total_rows": [len(body) - 1], "fixed": True},
-                {"heading": "Reconciliation R6 vs R5", "headers": ["Check", "Sum of R6", "R5", "Difference", "Result"], "rows": check, "total_rows": [], "fixed": True}]
+                {"heading": "Reconciliation R6 vs R5", "headers": ["Check", "Sum of R6", "R5", "Difference", "Result"], "rows": check, "total_rows": [], "fixed": True},
+                {"heading": "Yearly tax calculated again from the income of the year", "headers": ["Reg. No.", "Name | الإسم", "Months", "Taxable income", "Family deduction",
+                 "Net taxable", "Tax of the year", "Withheld", "Difference", "Result"], "rows": body_year, "total_rows": [len(body_year) - 1], "fixed": True}]
     return {"report": "AUDIT", "title": OFFICIAL["AUDIT"], "period_label": label, "date_from": start, "date_to": end,
             "meta": _company_meta(db, label, start, end), "sections": sections, "record_count": len(rows),
-            "ok": all(row[-1] == "OK" for row in check)}
+            "ok": all(row[-1] == "OK" for row in check) and all(row[-1].startswith("OK") for row in body_year[:-1])}
 
 
 def _movement(db, year, month, include_drafts, period_type="monthly"):

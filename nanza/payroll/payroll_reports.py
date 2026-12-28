@@ -73,6 +73,9 @@ def _load_records(db, start, end, include_drafts):
         if key not in cache: cache[key] = db._converted_amount(Decimal("1"), row["currency"], "LBP", row["period_date"])
         rate = cache[key]; row["lbp_rate"] = rate
         lbp = {field: _lbp(Decimal(str(row.get(field) or 0)) * rate) for field in MONEY_FIELDS}
+        if row["currency"] != "LBP":  # 2.9.157: the NSSF amount is a round LBP amount: the cents of the payslip currency are not carried back into it
+            round_lbp = (lbp["family_allowance"] / 1000).quantize(Decimal("1"), rounding=ROUND_HALF_UP) * 1000
+            if abs(round_lbp - lbp["family_allowance"]) <= rate * Decimal("0.005"): lbp["family_allowance"] = round_lbp
         stored_tax_lbp = Decimal(str(row.get("income_tax_lbp") or 0))
         lbp["income_tax"] = _lbp(stored_tax_lbp if stored_tax_lbp or row["currency"] == "LBP" else Decimal(str(row.get("income_tax") or 0)) * rate)
         lbp["family_deductions"] = max(ZERO, lbp["gross_salary"] - lbp["taxable_salary"])
@@ -301,7 +304,7 @@ def build_nssf_statement(db, period_type="monthly", year=None, index=1, include_
     for row in records:
         settings = db.payroll_settings_for(_month_end(row["period_date"])); lbp = row["lbp"]
         rate = lambda name: Decimal(str(settings.get(name) or 0))
-        allowance = _lbp(Decimal(str(row.get("family_allowance") or 0)) * row["lbp_rate"])
+        allowance = lbp["family_allowance"]
         subject = lbp["nssf_base"]
         if Decimal(str(row.get("retro_salary") or 0)):
             # retroactive pay uses the ceilings of its own months: take the bases from the saved contributions
@@ -315,6 +318,12 @@ def build_nssf_statement(db, period_type="monthly", year=None, index=1, include_
             sick = capped("medical_ceiling"); employee_base = capped("employee_ceiling"); family = capped("family_ceiling"); eos = capped("end_service_ceiling")
             values = {"salary": subject, "sick_base": sick, "employee": _lbp(employee_base * rate("employee_nssf_rate")), "employer_sick": _lbp(sick * rate("medical_rate")),
                       "family_base": family, "family": _lbp(family * rate("family_rate")), "eos_base": eos, "eos": _lbp(eos * rate("end_service_rate")), "allowance": allowance}
+        # 2.9.157: a branch the employee is not subject to (register, or the end-of-service age / nationality rule) has no contribution in the
+        # payroll: its wages are not declared either (the statement charged it on the wages again)
+        for stored, base_key, parts in (("employer_medical", "sick_base", ("employee", "employer_sick")), ("employer_family", "family_base", ("family",)),
+                                        ("employer_end_service", "eos_base", ("eos",))):
+            if not lbp[stored]:
+                for key in (base_key, *parts): values[key] = ZERO
         values["total"] = values["employee"] + values["employer_sick"] + values["family"] + values["eos"]; values["net"] = values["total"] - allowance
         for key, value in values.items(): totals[key] += value
         rates_seen[_month_end(row["period_date"])[:7]] = (settings.get("medical_ceiling"), settings.get("family_ceiling"), settings.get("employee_nssf_rate"), settings.get("medical_rate"),

@@ -124,7 +124,7 @@ jobs:
           $v = "${{ steps.version.outputs.version }}"
           $parts = @($v.Split('.') | ForEach-Object { [int]$_ }); while ($parts.Count -lt 4) { $parts += 0 }
           $tuple = ($parts[0..3] -join ', ')
-          foreach ($item in @(@("version_main.txt", "Nanza Accounting", "NanzaAccounting.exe"), @("version_backup.txt", "Nanza Accounting Backups", "NanzaAccountingBackup.exe"))) {
+          foreach ($item in @(@("version_main.txt", "Nanza Accounting", "NanzaAccounting.exe"), @("version_backup.txt", "Nanza Accounting Backups", "NanzaAccountingBackup.exe"), @("version_payroll.txt", "Nanza Payroll", "NanzaPayroll.exe"))) {
             $text = @"
           VSVersionInfo(
             ffi=FixedFileInfo(filevers=($tuple), prodvers=($tuple), mask=0x3f, flags=0x0, OS=0x40004, fileType=0x1, subtype=0x0, date=(0, 0)),
@@ -215,6 +215,38 @@ jobs:
             --hidden-import nanza_paths --hidden-import inventory --hidden-import chart_extra --hidden-import lebanese_accounts --hidden-import lebanese_payroll --hidden-import app_runtime `
             --version-file version_backup.txt --name NanzaAccountingBackup backup_service.py
 
+      # 2.9.157: the second program (run_payroll.py). The same modules; no OCR reader and no charts, which it does not use.
+      - name: Build Nanza Payroll
+        shell: pwsh
+        run: |
+            $folders = Get-ChildItem -Path nanza -Directory | ForEach-Object { '--paths'; $_.FullName }
+            $modules = @(Get-ChildItem -Path nanza -Recurse -Filter *.py -File) + @(Get-Item nanza_paths.py, run_desktop.py, backup_service.py) | ForEach-Object { '--hidden-import'; $_.BaseName }
+            pyinstaller --noconfirm --clean --onedir --windowed --noupx --icon Assets/nanza.ico @folders @modules `
+            --add-data "nanza/translations.json;nanza" --add-data "nanza/locale;nanza/locale" --add-data "Assets/nanza.ico;assets" --add-data "Assets/nanza_logo.png;assets" --add-data "Assets/nanza_icon.png;assets" --add-data "Assets/user_guide.html;assets" --add-data "Assets/help;assets/help" --add-data "Assets/fonts;assets/fonts" `
+            --hidden-import nanza_delivery.complete_board_dashboard --hidden-import nanza_delivery.ageing_report --hidden-import nanza_delivery.whatsapp_daily_summary --hidden-import nanza_delivery.custom_report_builder --hidden-import nanza_delivery.ai_accountant `
+            --collect-all customtkinter --hidden-import arabic_reshaper --hidden-import bidi --hidden-import bidi.algorithm --collect-data arabic_reshaper --hidden-import pypdf --hidden-import pypdfium2 --collect-all pypdfium2 --collect-all pypdfium2_raw `
+            --exclude-module onnxruntime --exclude-module cv2 --exclude-module matplotlib `
+            --version-file version_payroll.txt --name NanzaPayroll run_payroll.py
+
+      - name: Smoke-test Nanza Payroll
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "dist\NanzaPayroll\NanzaPayroll.exe")) { throw "PyInstaller did not produce dist\NanzaPayroll\NanzaPayroll.exe." }
+          $env:NANZA_PAYROLL_DATA_DIR = Join-Path $env:RUNNER_TEMP "Nanza Payroll data"
+          $accounting = @("NanzaAccounting", "SaberAccounting") | ForEach-Object { Join-Path $env:USERPROFILE $_ } | Where-Object { Test-Path $_ }
+          $process = Start-Process -FilePath "$env:GITHUB_WORKSPACE\dist\NanzaPayroll\NanzaPayroll.exe" -PassThru
+          Start-Sleep -Seconds 12
+          if ($process.HasExited) {
+            Get-ChildItem $env:NANZA_PAYROLL_DATA_DIR -Recurse -Filter *.log -ErrorAction SilentlyContinue | Get-Content
+            throw "Nanza Payroll exited during startup with code $($process.ExitCode)."
+          }
+          $title = (Get-Process -Id $process.Id).MainWindowTitle
+          Write-Host "Window: $title"
+          Stop-Process -Id $process.Id -Force
+          if (-not (Test-Path (Join-Path $env:NANZA_PAYROLL_DATA_DIR "logs"))) { throw "Nanza Payroll did not use its own data folder." }
+          $after = @("NanzaAccounting", "SaberAccounting") | ForEach-Object { Join-Path $env:USERPROFILE $_ } | Where-Object { Test-Path $_ }
+          if ("$after" -ne "$accounting") { throw "Nanza Payroll touched the data folder of Nanza Accounting." }
+
       - name: Make sure Inno Setup is available
         shell: pwsh
         run: |
@@ -233,7 +265,7 @@ jobs:
           if (-not $signtool) { throw "signtool.exe was not found on the build machine." }
           "SIGNTOOL=$($signtool.FullName)" >> $env:GITHUB_ENV
           "SIGN_PFX=$pfx" >> $env:GITHUB_ENV
-          foreach ($file in @("dist\NanzaAccounting\NanzaAccounting.exe", "dist\NanzaAccountingBackup.exe")) {
+          foreach ($file in @("dist\NanzaAccounting\NanzaAccounting.exe", "dist\NanzaAccountingBackup.exe", "dist\NanzaPayroll\NanzaPayroll.exe")) {
             if (Test-Path $file) {
               & $signtool.FullName sign /f $pfx /p $env:SIGN_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 $file
               if ($LASTEXITCODE -ne 0) { throw "Signing $file failed." }
@@ -268,8 +300,27 @@ jobs:
           malware_block: false
           environment_name: PROD
 
+      - name: Sign Nanza Payroll (SSL.com eSigner, only when its secrets are set)
+        if: env.ESIGNER_USER != ''
+        uses: sslcom/esigner-codesign@develop
+        with:
+          command: sign
+          username: ${{ secrets.ES_USERNAME }}
+          password: ${{ secrets.ES_PASSWORD }}
+          credential_id: ${{ secrets.ES_CREDENTIAL_ID }}
+          totp_secret: ${{ secrets.ES_TOTP_SECRET }}
+          file_path: ${{ github.workspace }}/dist/NanzaPayroll/NanzaPayroll.exe
+          override: true
+          malware_block: false
+          environment_name: PROD
+
       - name: Create Windows installer
-        run: iscc installer.iss
+        shell: pwsh
+        run: |
+          iscc installer.iss
+          if ($LASTEXITCODE -ne 0) { throw "The Nanza Accounting installer was not made." }
+          iscc /DMyAppVersion=${{ steps.version.outputs.version }} installer_payroll.iss
+          if ($LASTEXITCODE -ne 0) { throw "The Nanza Payroll installer was not made." }
 
       - name: Sign the installer (SSL.com eSigner, only when its secrets are set)
         if: env.ESIGNER_USER != ''
@@ -285,11 +336,25 @@ jobs:
           malware_block: false
           environment_name: PROD
 
+      - name: Sign the Nanza Payroll installer (SSL.com eSigner, only when its secrets are set)
+        if: env.ESIGNER_USER != ''
+        uses: sslcom/esigner-codesign@develop
+        with:
+          command: sign
+          username: ${{ secrets.ES_USERNAME }}
+          password: ${{ secrets.ES_PASSWORD }}
+          credential_id: ${{ secrets.ES_CREDENTIAL_ID }}
+          totp_secret: ${{ secrets.ES_TOTP_SECRET }}
+          file_path: ${{ github.workspace }}/installer-output/NanzaPayrollSetup.exe
+          override: true
+          malware_block: false
+          environment_name: PROD
+
       - name: Sign the installer (only when a certificate is set)
         if: env.SIGN_CERT != ''
         shell: pwsh
         run: |
-          & $env:SIGNTOOL sign /f $env:SIGN_PFX /p $env:SIGN_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 installer-output\NanzaAccountingSetup.exe
+          & $env:SIGNTOOL sign /f $env:SIGN_PFX /p $env:SIGN_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 installer-output\NanzaAccountingSetup.exe installer-output\NanzaPayrollSetup.exe
           if ($LASTEXITCODE -ne 0) { throw "Signing the installer failed." }
           Remove-Item $env:SIGN_PFX -Force
 
@@ -314,6 +379,24 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Actual installer acceptance failed.' }
           Copy-Item -LiteralPath (Join-Path $qaRoot 'results/installer-acceptance.json') -Destination installer-output/installer-acceptance.json
 
+      - name: Accept the Nanza Payroll installer (installs beside, runs, uninstalls)
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          $setup = "installer-output\NanzaPayrollSetup.exe"; $folder = Join-Path $env:ProgramFiles "Nanza Payroll"
+          $env:NANZA_PAYROLL_DATA_DIR = Join-Path $env:RUNNER_TEMP "Nanza Payroll installed data"
+          $install = Start-Process $setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "The Nanza Payroll setup ended with code $($install.ExitCode)." }
+          $program = Join-Path $folder "NanzaPayroll.exe"
+          if (-not (Test-Path $program)) { throw "NanzaPayroll.exe was not installed." }
+          $process = Start-Process $program -PassThru; Start-Sleep -Seconds 12
+          if ($process.HasExited) { throw "The installed Nanza Payroll exited with code $($process.ExitCode)." }
+          Stop-Process -Id $process.Id -Force; Start-Sleep -Seconds 2
+          $remove = Start-Process (Join-Path $folder "unins000.exe") -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait -PassThru
+          Start-Sleep -Seconds 5
+          if ($remove.ExitCode -ne 0 -or (Test-Path $program)) { throw "Nanza Payroll was not removed cleanly." }
+          if (-not (Test-Path $env:NANZA_PAYROLL_DATA_DIR)) { throw "The data of Nanza Payroll was removed by the uninstall." }
+
       - name: Upload installer acceptance evidence
         if: always()
         uses: actions/upload-artifact@v6
@@ -332,7 +415,9 @@ jobs:
         uses: actions/upload-artifact@v6  # 2.9.73: v4 ran on the deprecated Node.js 20
         with:
           name: NanzaAccountingSetup-${{ steps.version.outputs.version }}
-          path: installer-output/NanzaAccountingSetup.exe
+          path: |
+            installer-output/NanzaAccountingSetup.exe
+            installer-output/NanzaPayrollSetup.exe
           if-no-files-found: error
           retention-days: 3
 
@@ -350,13 +435,15 @@ jobs:
           $installer = "installer-output/NanzaAccountingSetup.exe"
           $hash = (Get-FileHash $installer -Algorithm SHA256).Hash
           Set-Content -Path "installer-output/NanzaAccountingSetup.exe.sha256" -Value "$hash  NanzaAccountingSetup.exe"
+          $payroll = "installer-output/NanzaPayrollSetup.exe"
+          Set-Content -Path "$payroll.sha256" -Value "$((Get-FileHash $payroll -Algorithm SHA256).Hash)  NanzaPayrollSetup.exe"
           gh release view $tag *> $null
           if ($LASTEXITCODE -eq 0) {
             if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
-              gh release upload $tag $installer "installer-output/NanzaAccountingSetup.exe.sha256" "installer-output/installer-acceptance.json" --clobber
+              gh release upload $tag $installer $payroll "$payroll.sha256" "installer-output/NanzaAccountingSetup.exe.sha256" "installer-output/installer-acceptance.json" --clobber
             } else {
               Write-Host "Release $tag already exists; keep published assets unchanged."
             }
           } else {
-            gh release create $tag $installer "installer-output/NanzaAccountingSetup.exe.sha256" "installer-output/installer-acceptance.json" --target "$env:GITHUB_SHA" --title "Nanza Accounting $version" --notes "See README.md, section Version $version. SHA-256: $hash. Installer startup and upgrade evidence is attached; interactive accounting acceptance remains separate."
+            gh release create $tag $installer $payroll "$payroll.sha256" "installer-output/NanzaAccountingSetup.exe.sha256" "installer-output/installer-acceptance.json" --target "$env:GITHUB_SHA" --title "Nanza Accounting $version" --notes "See README.md, section Version $version. SHA-256: $hash. Installer startup and upgrade evidence is attached; interactive accounting acceptance remains separate."
           }

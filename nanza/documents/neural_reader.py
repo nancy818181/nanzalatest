@@ -339,13 +339,24 @@ def enhance(path, local, reader=None):
         selected["ocr_used"]=True
         selected["reader"]="light-local" if reader is not None else "paddle-local"
         selected["ocr_line_confidence"]=reading.get("scores",[])
+    if selected is not local and selected.get("reader"):  # 2.9.157: a name, number or date only the first reading has is kept (amounts are never mixed)
+        arabic=len(re.findall(r"[\u0621-\u064a]{3,}",local.get("text") or ""))>=8 and reader is not None  # the built-in reader does not know Arabic letters
+        for keys in (("party_name",),("party_tax_number",),("invoice_number",),("invoice_date",),("currency",),
+                     ("suggested_account","suggested_account_9","suggested_account_name","expense_category","expense_classification","suggested_type")):
+            if local.get(keys[0]) and (arabic or not selected.get(keys[0])):
+                for key in keys: selected[key]=local.get(key)
+        if arabic and local.get("items") and len(local["items"])>=len(selected.get("items") or []): selected["items"]=local["items"]
+        if arabic: selected["text"]="\n".join((local.get("text") or "",selected.get("text") or ""))
     warnings=selected.setdefault("review_warnings",[])
     if reader is not None:
         doubtful=reader.doubtful_fields(selected,reading.get("doubtful") or [])
         amounts=[selected.get(key) for key in ("subtotal","vat","total")]
         # Three figures read one by one that add up confirm each other; no digit is changed to make them add up.
         if all(value for value in amounts) and abs(amounts[0]+amounts[1]-amounts[2])<.011: doubtful=[key for key in doubtful if key not in ("subtotal","vat","total")]
-        if reading.get("arabic_digits"):  # recognised, but not read well enough: nothing goes into the form without the user
+        # 2.9.157: the first reading, whose three figures add up and hold no Arabic digit, is not blanked by the doubts of this reader (a turned page)
+        own=selected.get("reader")!="light-local" and len(re.findall(r"\d",local.get("text") or ""))>=20 and not re.search(r"[\u0660-\u0669\u06f0-\u06f9]",local.get("text") or "")
+        if own and invoice_amounts.adds_up(selected): doubtful=[]
+        elif reading.get("arabic_digits") and not own:  # recognised, but not read well enough: nothing goes into the form without the user
             confirmed="subtotal" not in doubtful and selected.get("reader")=="light-local" and all(amounts) and abs(amounts[0]+amounts[1]-amounts[2])<.011
             doubtful=[key for key in ("invoice_number","invoice_date",*(() if confirmed else ("subtotal","vat","total"))) if selected.get(key) not in (None,"")]
             warnings.append("The figures are written in Arabic digits: type them from the image")

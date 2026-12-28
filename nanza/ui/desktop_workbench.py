@@ -179,7 +179,7 @@ def show_rows(tree, rows):
         tree.insert("", "end", values=[f"{v:,.2f}" if isinstance(v, Decimal) else v for v in row])
 
 
-def write_export(path, title, headers, rows, extension, language):
+def write_export(path, title, headers, rows, extension, language, totals=(), note=""):
     from report_export import export_sections_excel, export_sections_pdf
 
     if extension == "xlsx":
@@ -195,14 +195,14 @@ def write_export(path, title, headers, rows, extension, language):
             for row in rows
         ]
     sections = [
-        {"heading": title, "headers": headers, "rows": rows, "total_rows": [], "report_language": language}
+        {"heading": title, "headers": headers, "rows": rows, "total_rows": list(totals), "report_language": language}
     ]
     writer = export_sections_excel if extension == "xlsx" else export_sections_pdf
-    writer(path, title, [], sections)
+    writer(path, title, [note] if note else [], sections)
     return path
 
 
-def export_current(owner, title, headers, rows, extension="xlsx"):
+def export_current(owner, title, headers, rows, extension="xlsx", totals=(), note=""):
     if not rows:
         return
     path = filedialog.asksaveasfilename(
@@ -232,7 +232,7 @@ def export_current(owner, title, headers, rows, extension="xlsx"):
     async_call(
         job,
         app,
-        lambda _client: write_export(path, title, headers, rows, extension, language),
+        lambda _client: write_export(path, title, headers, rows, extension, language, totals, note),
         completed,
         getattr(owner, "status", None),
     )
@@ -396,339 +396,261 @@ class AgeingWindow(WorkbenchWindow):
 
 
 class CustomReportWindow(WorkbenchWindow):
+    """2.9.157: one screen for every custom report - type, period, columns, accounts, filters, grouping, sorting, subtotals, comparison,
+    currency; saved under a name, reopened, exported. The figures come from custom_layout (posted entries and invoices only)."""
+
+    KINDS = (("sales", "Sales"), ("purchases", "Purchases"), ("pnl", "Profit and loss"), ("movement", "Account movement"), ("balance", "Account balances"))
+    COMPARES = (("none", "No comparison"), ("previous_period", "Previous period"), ("previous_year", "Same period last year"))
+    PERIODS = ("Month to date", *(date(2000, m, 1).strftime("%B") for m in range(1, 13)), "Quarter 1", "Quarter 2", "Quarter 3", "Quarter 4", "Whole year", "Other dates")
+    FILTERS = (("customer", "Customer / Supplier"), ("product", "Product"), ("warehouse", "Warehouse"), ("branch", "Branch"), ("department", "Department"),
+               ("project", "Project"), ("currency", "Currency"))
+
     def __init__(self, app):
         self.language = app.language.get()
         super().__init__(app, tr(self.language, "Custom reports"))
         self.after_idle(self._maximize_window)
-        self.pending = None
-        self.page = 0
-        self.result = None
-        self.matches = {}
-        self._applying = False
-        self._controls_resize_pending = False
-        screen_width = max(1, self.winfo_screenwidth())
-        screen_height = max(1, self.winfo_screenheight())
-        self.minsize(min(780, screen_width), min(500, screen_height))
-        self.vars = {
-            k: tk.StringVar()
-            for k in ("date_from", "date_to", "customer", "product", "warehouse", "currency")
-        }
-        today = app.fiscal_today()
+        self.pending = None; self.page = 0; self.result = None; self.matches = {}; self.account_matches = {}; self.templates = {}
+        self._applying = True
+        self.minsize(min(780, max(1, self.winfo_screenwidth())), min(500, max(1, self.winfo_screenheight())))
+        self.vars = {k: tk.StringVar() for k in ("date_from", "date_to", *(name for name, _label in self.FILTERS))}
         from desktop_common import parse_user_date
-
-        day = parse_user_date(today).date()
-        self.vars["date_from"].set(day.replace(day=1).isoformat())
-        self.vars["date_to"].set(day.isoformat())
-        self.controls_viewport = tk.Frame(self, bg=LIGHT)
-        self.controls_viewport.pack(side="top", fill="x", padx=8, pady=(6, 0))
-        self.controls_canvas = tk.Canvas(self.controls_viewport, bg=LIGHT, highlightthickness=0)
-        self.controls_scrollbar = ttk.Scrollbar(
-            self.controls_viewport, orient="vertical", command=self.controls_canvas.yview
-        )
-        self.controls_canvas.configure(yscrollcommand=self.controls_scrollbar.set)
-        self.controls_canvas.pack(side="left", fill="both", expand=True)
-        self.controls_scrollbar.pack(side="right", fill="y")
-        self.controls_inner = tk.Frame(self.controls_canvas, bg=LIGHT)
-        self.controls_window = self.controls_canvas.create_window(
-            (0, 0), window=self.controls_inner, anchor="nw"
-        )
-        self.controls_inner.bind("<Configure>", self._controls_content_changed, add="+")
-        self.controls_canvas.bind("<Configure>", self._controls_canvas_resized, add="+")
-        self.bind("<Configure>", self._schedule_controls_resize, add="+")
-        self.filters_bar = tk.Frame(self.controls_inner, bg=LIGHT)
-        self.filters_bar.pack(fill="x", padx=0, pady=(0, 4))
-        self.filters_bar.bind("<Configure>", self.arrange_filter_cards, add="+")
-        self.cards = []
-        self.boxes = {}
-        self.dragging = None
-        labels = {
-            "date_from": tr(self.language, "Date From"),
-            "date_to": tr(self.language, "Date To"),
-            "customer": tr(self.language, "Customer"),
-            "product": tr(self.language, "Product"),
-            "warehouse": tr(self.language, "Warehouse"),
-            "currency": tr(self.language, "Currency"),
-        }
-        self.all_products_label = tr(self.language, "All products")
-        for k, var in self.vars.items():
-            card = tk.Frame(
-                self.filters_bar,
-                bg="white",
-                padx=6,
-                pady=5,
-                highlightthickness=1,
-                highlightbackground="#dce2eb",
-            )
-            card.grid(row=0, column=len(self.cards), sticky="ew", padx=3)
-            grip = tk.Label(card, text="⋮⋮ " + labels[k], bg="white", fg=NAVY, cursor="fleur")
-            grip.pack(anchor="w")
-            grip.bind("<ButtonPress-1>", lambda _e, c=card: setattr(self, "dragging", c))
-            grip.bind("<ButtonRelease-1>", self.drop_filter)
-            tooltip(grip, tr(self.language, "Drag a filter heading to reorder it; type to search choices"))
-            entry = (
-                ttk.Entry(card, textvariable=var, width=12)
-                if k.startswith("date_")
-                else ttk.Combobox(card, textvariable=var, width=17)
-            )
-            entry.pack(fill="x")
-            self.boxes[k] = entry
-            self.cards.append(card)
-            if not k.startswith("date_"):
-                entry.bind("<KeyRelease>", lambda _e, field=k: self.search_choices(field))
-            var.trace_add("write", self.changed)
-        self.ledger_controls()
-        self.arrange_filter_cards()
-        actions = tk.Frame(self, bg=LIGHT)
-        self.actions = actions
-        actions.pack(fill="x", padx=8)
-        button(actions, tr(self.language, "Excel"), lambda: self.export("xlsx"), tr(self.language, "Export all matching results — Ctrl+E"))
-        button(actions, tr(self.language, "PDF"), lambda: self.export("pdf"), tr(self.language, "Export all matching results to PDF"))
-        button(actions, tr(self.language, "Save template"), self.save_template, tr(self.language, "Save these filters as a reusable template"))
-        self.template = tk.StringVar()
-        self.template_box = ttk.Combobox(actions, textvariable=self.template, state="readonly", width=24)
-        self.template_box.pack(side="left", padx=4)
-        self.template_box.bind("<<ComboboxSelected>>", self.apply_template)
-        button(actions, "←", lambda: self.change_page(-1), "الصفحة السابقة")
-        button(actions, "→", lambda: self.change_page(1), "الصفحة التالية")
-        flow_toolbar(actions)
+        day = parse_user_date(app.fiscal_today()).date(); self.fiscal_year = day.year; self.today = day
+        self.vars["date_from"].set(day.replace(day=1).strftime("%d-%m-%Y")); self.vars["date_to"].set(day.strftime("%d-%m-%Y"))
+        self.report_kind = tk.StringVar(value="sales"); self.kind_shown = tk.StringVar(); self.period = tk.StringVar(value=self.word("Month to date"))
+        self.compare = tk.StringVar(value=self.word("No comparison")); self.reporting_currencies = tk.StringVar(value=self.word("Original currency"))
+        self.report_accounts = tk.StringVar(); self.account_choice = tk.StringVar(); self.sort_by = tk.StringVar(value=self.word("As grouped"))
+        self.descending = tk.BooleanVar(); self.subtotals = tk.BooleanVar()
+        self._build_controls(); self._build_actions()
         from nanza_delivery.custom_report_builder import HEADERS
-
         self.tree = table(self, HEADERS)
-        self._schedule_controls_resize()
+        for mark, colour in (("total", "#dfe7f2"), ("subtotal", "#f1f4f9")): self.tree.tag_configure(mark, background=colour, font=("Segoe UI", 9, "bold"))
+        self.kind_changed(); self._applying = False
+        for var in (*self.vars.values(), self.compare, self.reporting_currencies, self.report_accounts, self.sort_by, self.descending, self.subtotals):
+            var.trace_add("write", self.changed)
         self.bind("<Control-e>", lambda _e: self.export("xlsx"))
         # Metadata owner is separate: preview requests must not cancel dropdown population.
         self.meta_owner = tk.Frame(self)
-        async_call(
-            self.meta_owner,
-            app,
-            lambda c: {
-                "customers": c.parties(),
-                "products": c.inventory_items(),
-                "warehouses": c.warehouses(),
-                "currencies": c.currencies(),
-                "accounts": c.accounts(),
-                "templates": c.workbench("templates")["items"],
-            },
-            self.metadata,
-            self.status,
-        )
+        async_call(self.meta_owner, app, lambda c: {
+            "customers": c.parties(), "products": c.inventory_items(), "warehouses": c.warehouses(), "currencies": c.currencies(), "accounts": c.accounts(),
+            "branches": c.branches(), "departments": c.departments(), "projects": c.projects(), "templates": c.workbench("templates")["items"],
+        }, self.metadata, self.status)
         self.changed()
 
+    # ------------------------------------------------------------ words
+    def word(self, text):
+        if self.language != "ar": return tr(self.language, text)
+        import arabic_ui
+        return arabic_ui.translate(text)
+
+    def label_of(self, key):
+        from custom_layout import LABELS
+        return self.word("Date" if key == "date" else "Change" if key == "change" else LABELS[key])
+
+    def key_of(self, shown, pairs): return next((key for key, text in pairs if self.word(text) == shown), pairs[0][0])
+
+    # ------------------------------------------------------------ the controls
+    def card(self, parent, label):
+        frame = tk.Frame(parent, bg="white", padx=6, pady=4, highlightthickness=1, highlightbackground="#dce2eb")
+        head = tk.Label(frame, text=self.word(label), bg="white", fg=NAVY); head.pack(anchor="w")
+        return frame, head
+
+    def _build_controls(self):
+        self.controls = tk.Frame(self, bg=LIGHT); self.controls.pack(side="top", fill="x", padx=8, pady=(6, 0))
+        first = tk.Frame(self.controls, bg=LIGHT); first.pack(fill="x"); self.cards = []; self.boxes = {}; self.dragging = None
+        def choice(label, variable, values, command=None, width=16, state="readonly"):
+            frame, _head = self.card(first, label); box = ttk.Combobox(frame, textvariable=variable, values=values, state=state, width=width); box.pack(fill="x")
+            if command: box.bind("<<ComboboxSelected>>", command)
+            return frame, box
+        top = [choice("Report type", self.kind_shown, [self.word(text) for _k, text in self.KINDS], self.kind_picked)[0],
+               choice("Period", self.period, [self.word(p) for p in self.PERIODS], self.period_picked)[0]]
+        for key, label in (("date_from", "Date From"), ("date_to", "Date To")):
+            frame, _head = self.card(first, label); entry = ttk.Entry(frame, textvariable=self.vars[key], width=12); entry.pack(fill="x"); top.append(frame)
+            entry.bind("<KeyRelease>", lambda _e: self.period.set(self.word("Other dates"))); self.boxes[key] = entry
+        top.append(choice("Compare with", self.compare, [self.word(text) for _k, text in self.COMPARES], width=20)[0])
+        frame, self.currencies_box = choice("Show amounts in", self.reporting_currencies, [self.word("Original currency"), "USD", "LBP", "USD,LBP"], state="normal"); top.append(frame)
+        for index, frame in enumerate(top): frame.grid(row=0, column=index, sticky="nsew", padx=3, pady=3); first.grid_columnconfigure(index, weight=1, uniform="top")
+        self.filters_bar = tk.Frame(self.controls, bg=LIGHT); self.filters_bar.pack(fill="x")
+        for key, label in self.FILTERS:
+            frame, head = self.card(self.filters_bar, label); head.configure(text="⋮⋮ " + head["text"], cursor="fleur"); frame.field = key
+            head.bind("<ButtonPress-1>", lambda _e, c=frame: setattr(self, "dragging", c)); head.bind("<ButtonRelease-1>", self.drop_filter)
+            tooltip(head, self.word("Drag a filter heading to reorder it; type to search choices"))
+            box = ttk.Combobox(frame, textvariable=self.vars[key], width=15); box.pack(fill="x"); box.bind("<KeyRelease>", lambda _e, field=key: self.search_choices(field))
+            self.boxes[key] = box; self.cards.append(frame)
+        frame, _head = self.card(self.filters_bar, "Accounts (blank = all)"); frame.field = "accounts"; self.cards.append(frame)
+        entry = ttk.Entry(frame, textvariable=self.report_accounts, width=18); entry.pack(side="left", fill="x", expand=True)
+        tooltip(entry, self.word("Account numbers separated by commas: 6 = all of class 6, 4111, 601-609, 626340001"))
+        self.account_box = ttk.Combobox(frame, textvariable=self.account_choice, width=22); self.account_box.pack(side="left", fill="x", expand=True, padx=(4, 0))
+        self.account_box.bind("<KeyRelease>", self.search_accounts); self.account_box.bind("<<ComboboxSelected>>", lambda _e: self.add_selected_account())
+        self.account_box.bind("<Return>", lambda _e: (self.add_selected_account(), "break")[1])
+        tooltip(self.account_box, self.word("Select account"))
+        layout = tk.Frame(self.controls, bg=LIGHT); layout.pack(fill="x"); self.layout_boxes = {}
+        for index, (field, label) in enumerate((("group_by", "Group by"), ("columns", "Columns"))):
+            frame, _head = self.card(layout, label); frame.grid(row=0, column=index, sticky="nsew", padx=3, pady=3); layout.grid_columnconfigure(index, weight=2, uniform="layout")
+            box = tk.Listbox(frame, height=5, width=24, selectmode="multiple", exportselection=False, activestyle="none"); box.pack(side="left", fill="both", expand=True)
+            bar = ttk.Scrollbar(frame, orient="vertical", command=box.yview); bar.pack(side="right", fill="y"); box.configure(yscrollcommand=bar.set)
+            box.bind("<<ListboxSelect>>", self.layout_changed); box.bind("<ButtonPress-1>", lambda e, b=box: setattr(b, "_drag_index", b.nearest(e.y)), add="+")
+            box.bind("<ButtonRelease-1>", lambda e, b=box: self.drop_layout(e, b)); self.layout_boxes[field] = box
+            tooltip(box, self.word("Click to choose or remove; drag a line up or down to change the order"))
+        frame, _head = self.card(layout, "Sort by"); frame.grid(row=0, column=2, sticky="nsew", padx=3, pady=3); layout.grid_columnconfigure(2, weight=2, uniform="layout")
+        self.sort_box = ttk.Combobox(frame, textvariable=self.sort_by, state="readonly", width=22); self.sort_box.pack(fill="x")
+        for text, variable in (("Largest / latest first", self.descending), ("Subtotals for the first group", self.subtotals)):
+            tk.Checkbutton(frame, text=self.word(text), variable=variable, bg="white", anchor="w").pack(fill="x")
+
+    def _build_actions(self):
+        actions = tk.Frame(self, bg=LIGHT); self.actions = actions; actions.pack(fill="x", padx=8)
+        button(actions, tr(self.language, "Excel"), lambda: self.export("xlsx"), tr(self.language, "Export all matching results — Ctrl+E"))
+        button(actions, tr(self.language, "PDF"), lambda: self.export("pdf"), tr(self.language, "Export all matching results to PDF"))
+        button(actions, tr(self.language, "Save template"), self.save_template, tr(self.language, "Save these filters as a reusable template"))
+        self.template = tk.StringVar(); self.template_box = ttk.Combobox(actions, textvariable=self.template, state="readonly", width=28); self.template_box.pack(side="left", padx=4)
+        self.template_box.bind("<<ComboboxSelected>>", self.apply_template); tooltip(self.template_box, self.word("Open a saved report"))
+        button(actions, "←", lambda: self.change_page(-1), "الصفحة السابقة"); button(actions, "→", lambda: self.change_page(1), "الصفحة التالية"); flow_toolbar(actions)
+
     def _maximize_window(self):
-        try:
-            self.state("zoomed")
-        except tk.TclError:
-            # Window managers without a zoomed state still get the full display bounds.
-            self.update_idletasks()
-            self.geometry(f"{self.winfo_screenwidth()}x{self.winfo_screenheight()}+0+0")
+        try: self.state("zoomed")
+        except tk.TclError:  # window managers without a zoomed state still get the full display bounds
+            self.update_idletasks(); self.geometry(f"{self.winfo_screenwidth()}x{self.winfo_screenheight()}+0+0")
 
-    def _controls_canvas_resized(self, event):
-        self.controls_canvas.itemconfigure(self.controls_window, width=event.width)
-        self._schedule_controls_resize()
+    # ------------------------------------------------------------ type and period
+    def kind_picked(self, _event=None): self.report_kind.set(self.key_of(self.kind_shown.get(), self.KINDS)); self.kind_changed(); self.changed()
 
-    def _controls_content_changed(self, _event=None):
-        self.controls_canvas.configure(scrollregion=self.controls_canvas.bbox("all"))
-        self._schedule_controls_resize()
+    def fill_layout(self, field, chosen, choices):
+        """The list shows words; the names used by the report are kept beside it in the same order."""
+        box = self.layout_boxes[field]; box.keys = [*chosen, *(c for c in choices if c not in chosen)]; box.delete(0, "end")
+        box.insert("end", *(self.label_of(key) for key in box.keys))
+        if chosen: box.selection_set(0, len(chosen) - 1)
 
-    def _schedule_controls_resize(self, _event=None):
-        if self._controls_resize_pending:
-            return
-        self._controls_resize_pending = True
-        self.after_idle(self._resize_controls_viewport)
+    def chosen(self, field): box = self.layout_boxes[field]; return [box.keys[i] for i in box.curselection()]
 
-    def _resize_controls_viewport(self):
-        self._controls_resize_pending = False
-        if not self.winfo_exists():
-            return
-        self.update_idletasks()
-        content_height = self.controls_inner.winfo_reqheight()
-        available = (
-            self.winfo_height()
-            - self.status.winfo_height()
-            - self.actions.winfo_height()
-            - 156
-        )
-        # Keep a usable results area while allowing the filter/options panel to scroll.
-        viewport_height = min(content_height, max(120, available))
-        self.controls_canvas.configure(height=viewport_height)
-        self.controls_canvas.configure(scrollregion=self.controls_canvas.bbox("all"))
+    def kind_changed(self):
+        import custom_layout as engine
+        kind = self.report_kind.get(); self.kind_shown.set(self.word(dict(self.KINDS)[kind])); invoices = kind in engine.INVOICE_KINDS
+        self.fill_layout("group_by", engine.default_groups(kind), engine.dimensions_of(kind)); self.fill_layout("columns", engine.default_columns(kind), engine.measures_of(kind))
+        self.hidden = {"department", "project", "accounts"} if invoices else {"product", "warehouse"}
+        self.arrange_filter_cards(); self.sort_choices(); self.fill_parties()
 
     def arrange_filter_cards(self, _event=None):
-        width=max(1,self.filters_bar.winfo_width())
-        columns=3 if width>=900 else 2 if width>=560 else 1
-        for column in range(6): self.filters_bar.grid_columnconfigure(column,weight=1 if column<columns else 0)
-        for index,card in enumerate(self.cards):
-            card.grid_configure(row=index//columns,column=index%columns,sticky="ew")
+        for card in self.cards: card.grid_forget()
+        for column in range(9): self.filters_bar.grid_columnconfigure(column, weight=0, uniform="")
+        shown = [card for card in self.cards if card.field not in self.hidden]
+        for index, card in enumerate(shown):
+            card.grid(row=0, column=index, sticky="nsew", padx=3, pady=3); self.filters_bar.grid_columnconfigure(index, weight=2 if card.field == "accounts" else 1)
 
-    def ledger_controls(self):
-        from nanza_delivery.custom_report_builder import LEDGER_DIMENSIONS, LEDGER_MEASURES
-        panel=tk.Frame(self.controls_inner,bg=LIGHT); panel.pack(fill="x")
-        self.ledger_panel=panel; self.ledger_cards=[]
-        self.report_kind=tk.StringVar(value="sales")
-        self.reporting_currencies=tk.StringVar(value="native")
-        self.report_accounts=tk.StringVar()
-        self.account_choice=tk.StringVar()
-        self.account_matches={}
-        specifications=(
-            (tr(self.language,"Report type"),self.report_kind,("sales","pnl","balance")),
-            (tr(self.language,"Reporting currencies"),self.reporting_currencies,None),
-            (tr(self.language,"Exact 9-digit accounts"),self.report_accounts,None),
-        )
-        for label,variable,choices in specifications:
-            frame=tk.Frame(panel,bg="white",padx=6,pady=4,highlightthickness=1,highlightbackground="#dce2eb")
-            self.ledger_cards.append(frame)
-            tk.Label(frame,text=label,bg="white",fg=NAVY).pack(anchor="w")
-            widget=ttk.Combobox(frame,textvariable=variable,values=choices,state="readonly",width=16) if choices else ttk.Entry(frame,textvariable=variable,width=24)
-            widget.pack(fill="x",expand=True)
-            variable.trace_add("write",self.changed)
-        account_picker=tk.Frame(panel,bg="white",padx=6,pady=4,highlightthickness=1,highlightbackground="#dce2eb")
-        self.ledger_cards.append(account_picker)
-        tk.Label(account_picker,text=tr(self.language,"Select account"),bg="white",fg=NAVY).pack(anchor="w")
-        self.account_box=ttk.Combobox(account_picker,textvariable=self.account_choice,width=30)
-        self.account_box.pack(fill="x",expand=True)
-        self.account_box.bind("<KeyRelease>",self.search_accounts)
-        self.account_box.bind("<<ComboboxSelected>>",lambda _e:self.add_selected_account())
-        self.account_box.bind("<Return>",lambda _e:(self.add_selected_account(),"break")[1])
-        self.add_account_button=button(account_picker,tr(self.language,"Add account"),self.add_selected_account)
-        self.layout_boxes={}
-        for field,values,label in (
-            ("group_by",LEDGER_DIMENSIONS,tr(self.language,"Dimensions")),
-            ("columns",LEDGER_MEASURES,tr(self.language,"Columns")),
-        ):
-            frame=tk.Frame(panel,bg="white",padx=6,pady=4,highlightthickness=1,highlightbackground="#dce2eb")
-            self.ledger_cards.append(frame)
-            tk.Label(frame,text=label,bg="white",fg=NAVY).pack(anchor="w")
-            box=tk.Listbox(frame,height=3,width=24,selectmode="extended",exportselection=False)
-            box.insert("end",*values)
-            box.selection_set(0 if field=="group_by" else len(values)-1)
-            box.pack(fill="x",expand=True)
-            if field=="group_by":
-                tk.Label(frame,text=tr(self.language,"dimension_selection_hint"),
-                         bg="white",fg="#5f6b76",justify="left",wraplength=260).pack(anchor="w",pady=(3,0))
-            box.bind("<<ListboxSelect>>",self.changed)
-            box.bind("<ButtonPress-1>",lambda e,b=box:setattr(b,"_drag_index",b.nearest(e.y)),add="+")
-            box.bind("<ButtonRelease-1>",lambda e,b=box:self.drop_layout(e,b))
-            self.layout_boxes[field]=box
-        panel.bind("<Configure>",self.arrange_ledger_controls,add="+")
-        self.arrange_ledger_controls()
+    def sort_choices(self):
+        self.sort_keys = {self.word("As grouped"): "", **{self.label_of(k): k for k in (*self.chosen("group_by"), *self.chosen("columns"))}}
+        if self.key_of(self.compare.get(), self.COMPARES) != "none": self.sort_keys[self.label_of("change")] = "change"
+        self.sort_box.configure(values=list(self.sort_keys))
+        if self.sort_by.get() not in self.sort_keys: self.sort_by.set(self.word("As grouped"))
 
-    def arrange_ledger_controls(self,_event=None):
-        width=max(1,self.ledger_panel.winfo_width())
-        columns=5 if width>=1450 else 3 if width>=800 else 1
-        for column in range(5): self.ledger_panel.grid_columnconfigure(column,weight=1 if column<columns else 0)
-        for index,card in enumerate(self.ledger_cards):
-            card.grid_configure(row=index//columns,column=index%columns,sticky="nsew",padx=3,pady=3)
+    def layout_changed(self, _event=None): self.changed()
 
-    def search_accounts(self,event=None):
-        if event is not None and event.keysym in ("Up","Down","Return","Escape","Tab"): return
-        query=self.account_choice.get().strip().casefold()
+    def period_picked(self, _event=None):
+        import calendar
+        index = [self.word(p) for p in self.PERIODS].index(self.period.get()); year = self.fiscal_year
+        if index == len(self.PERIODS) - 1: return
+        if index == 0: start, end = self.today.replace(day=1), self.today
+        elif index <= 12: start = date(year, index, 1); end = date(year, index, calendar.monthrange(year, index)[1])
+        elif index <= 16: last = (index - 12) * 3; start = date(year, last - 2, 1); end = date(year, last, calendar.monthrange(year, last)[1])
+        else: start, end = date(year, 1, 1), date(year, 12, 31)
+        self.vars["date_from"].set(start.strftime("%d-%m-%Y")); self.vars["date_to"].set(end.strftime("%d-%m-%Y"))
+
+    # ------------------------------------------------------------ accounts, lists and dragging
+    def search_accounts(self, event=None):
+        if event is not None and event.keysym in ("Up", "Down", "Return", "Escape", "Tab"): return
+        query = self.account_choice.get().strip().casefold()
         self.account_box.configure(values=[label for label in self.account_matches if not query or query in label.casefold()])
 
     def add_selected_account(self):
-        value=self.account_choice.get().strip()
-        code=self.account_matches.get(value)
+        value = self.account_choice.get().strip(); code = self.account_matches.get(value)
         if code is None:
-            code=value.split(" - ",1)[0].strip()
+            code = value.split(" · ", 1)[0].split(" - ", 1)[0].strip()
             if code not in set(self.account_matches.values()):
-                self.status.configure(text=tr(self.language,"Select an account from the list"),fg="#a32032")
-                return
-        codes=[item.strip() for item in self.report_accounts.get().split(",") if item.strip()]
+                self.status.configure(text=tr(self.language, "Select an account from the list"), fg="#a32032"); return
+        codes = [item.strip() for item in self.report_accounts.get().split(",") if item.strip()]
         if code not in codes: codes.append(code)
-        self.report_accounts.set(",".join(codes)); self.account_choice.set("")
-        self.status.configure(text="")
+        self.report_accounts.set(",".join(codes)); self.account_choice.set(""); self.status.configure(text="")
 
     def drop_layout(self, event, box):
-        source = getattr(box, "_drag_index", None)
-        target = box.nearest(event.y)
-        if source is None or source == target:
-            return
-        selected = {box.get(i) for i in box.curselection()}
-        values = list(box.get(0, "end"))
-        values.insert(target, values.pop(source))
-        box.delete(0, "end")
-        box.insert("end", *values)
-        for i, value in enumerate(values):
-            if value in selected:
-                box.selection_set(i)
+        source = getattr(box, "_drag_index", None); target = box.nearest(event.y)
+        if source is None or source == target: return
+        selected = {box.keys[i] for i in box.curselection()}; keys = list(box.keys); keys.insert(target, keys.pop(source)); box.keys = keys
+        box.delete(0, "end"); box.insert("end", *(self.label_of(key) for key in keys))
+        for index, key in enumerate(keys):
+            if key in selected: box.selection_set(index)
         self.changed()
-
-    def report_rows(self, result):
-        start = len(result["headers"]) - len(result["definition"]["columns"]) if result.get("definition") else 6
-        return [[*row[:start], *(Decimal(str(v)) for v in row[start:])] for row in result["rows"]]
 
     def drop_filter(self, event):
-        dragged = self.dragging
-        target = self.winfo_containing(event.x_root, event.y_root)
-        while target is not None and target not in self.cards:
-            target = getattr(target, "master", None)
+        dragged = self.dragging; target = self.winfo_containing(event.x_root, event.y_root)
+        while target is not None and target not in self.cards: target = getattr(target, "master", None)
         if dragged is not None and target is not None and dragged is not target:
-            self.cards.remove(dragged)
-            self.cards.insert(self.cards.index(target), dragged)
-            self.arrange_filter_cards()
+            self.cards.remove(dragged); self.cards.insert(self.cards.index(target), dragged); self.arrange_filter_cards()
         self.dragging = None
 
+    def fill_parties(self):
+        kinds = {"sales": ("customer", "both"), "purchases": ("supplier", "both")}.get(self.report_kind.get())
+        rows = [r for r in getattr(self, "parties", []) if kinds is None or r.get("kind") in kinds]
+        self.matches["customer"] = {f"{r['name']} · {r['id']}": str(r["id"]) for r in rows}; self.boxes["customer"].configure(values=["", *self.matches["customer"]])
+
     def metadata(self, data):
-        self.matches = {
-            "customer": {
-                f"{r['name']} · {r['id']}": str(r["id"])
-                for r in data["customers"]
-                if r.get("kind") in ("customer", "both")
-            },
-            "product": {f"{r['sku']} · {r['name']}": r["sku"] for r in data["products"]},
-            "warehouse": {f"{r['code']} · {r['name']}": str(r["id"]) for r in data["warehouses"]},
-            "currency": {r["code"]: r["code"] for r in data["currencies"]},
-        }
-        self.account_matches={}
-        for account in data.get("accounts",[]):
-            code=str(account.get("code") or "")
-            if len(code)!=9 or not code.isdigit(): continue
-            name=account.get("name_ar") if self.language=="ar" else account.get("name_en")
-            self.account_matches[f"{code} · {name or ''}"]=code
-        self.account_box.configure(values=list(self.account_matches))
-        for field, choices in self.matches.items():
-            extra=[self.all_products_label] if field=="product" else []
-            self.boxes[field].configure(values=["",*extra,*choices])
-        self.templates = {r["name"]: r["filters"] for r in data["templates"]}
-        self.template_box.configure(values=list(self.templates))
-        self.changed()
+        self.parties = data["customers"]
+        coded = lambda rows: {f"{r['code']} · {r['name']}": str(r["id"]) for r in rows}
+        self.matches = {"product": {f"{r['sku']} · {r['name']}": r["sku"] for r in data["products"]}, "warehouse": coded(data["warehouses"]),
+                        "currency": {r["code"]: r["code"] for r in data["currencies"]}, "department": coded(data["departments"]), "project": coded(data["projects"]),
+                        "branch": {r["name"]: str(r["id"]) for r in data["branches"]}}
+        self.account_matches = {}
+        for account in data.get("accounts", []):
+            code = str(account.get("code") or ""); name = (account.get("name_ar") if self.language == "ar" else "") or account.get("name_en")
+            if code: self.account_matches[f"{code} · {name or ''}"] = code
+        self.account_box.configure(values=list(self.account_matches)); self.fill_parties()
+        self.currencies_box.configure(values=[self.word("Original currency"), *self.matches["currency"], "USD,LBP"])
+        for field, choices in self.matches.items(): self.boxes[field].configure(values=["", *choices])
+        self.templates = {r["name"]: r["filters"] for r in data["templates"]}; self.template_box.configure(values=list(self.templates)); self.changed()
 
     def search_choices(self, field):
-        text = self.vars[field].get().casefold()
-        extra=[self.all_products_label] if field=="product" else []
-        self.boxes[field].configure(
-            values=["",*extra,*(label for label in self.matches.get(field,{}) if text in label.casefold())]
-        )
+        text = self.vars[field].get().casefold(); self.boxes[field].configure(values=["", *(label for label in self.matches.get(field, {}) if text in label.casefold())])
 
+    # ------------------------------------------------------------ the report
     def filters(self):
-        if self.report_kind.get() != "sales":
-            import json
-            from nanza_delivery.custom_report_builder import validate_definition
-            dates = {k: self.vars[k].get().strip() for k in ("date_from", "date_to")}
-            layout = {"version": 1, "kind": self.report_kind.get(), **dates,
-                      "currencies": [c.strip() for c in self.reporting_currencies.get().split(",") if c.strip()],
-                      "account_codes": [c.strip() for c in self.report_accounts.get().split(",") if c.strip()]}
-            for field, box in self.layout_boxes.items():
-                layout[field] = [box.get(i) for i in box.curselection()]
-            layout = validate_definition(layout)
-            return {**dates, "definition": json.dumps(layout, ensure_ascii=False)}
-        filters = {}
-        for k,var in self.vars.items():
-            value=var.get().strip()
-            if k=="product" and value==self.all_products_label: continue
-            if value and k in self.matches:
-                if value not in self.matches[k]:
-                    raise ValueError("Select a matching " + k + " / اختر قيمة من القائمة")
-                value=self.matches[k][value]
-            if value: filters[k]=value
-        return filters
+        import json
+        import custom_layout as engine
+        from database_common import iso_date
+        kind = self.report_kind.get(); chosen = {}
+        for key, _label in self.FILTERS:
+            value = self.vars[key].get().strip()
+            if not value or key in self.hidden: continue
+            if key in self.matches and value not in self.matches[key]: raise ValueError("Select a matching " + key + " / اختر قيمة من القائمة")
+            chosen[key] = self.matches.get(key, {}).get(value, value)
+        try: dates = {k: iso_date(self.vars[k].get().strip()) for k in ("date_from", "date_to")}
+        except ValueError: raise ValueError("Write the dates as day-month-year, for example 31-03-2026") from None
+        shown = self.reporting_currencies.get().strip(); sort = self.sort_keys.get(self.sort_by.get(), "")
+        groups, columns = self.chosen("group_by"), self.chosen("columns")
+        if not groups or not columns: raise ValueError("Choose at least one group and one column")
+        layout = {"version": 2, "kind": kind, **dates, "group_by": groups, "columns": columns,
+                  "currencies": ["native"] if shown in ("", "native", self.word("Original currency")) else [c.strip().upper() for c in shown.split(",") if c.strip()],
+                  "accounts": [] if "accounts" in self.hidden else [c.strip() for c in self.report_accounts.get().split(",") if c.strip()],
+                  "filters": {("party" if key == "customer" else key): value for key, value in chosen.items()},
+                  "sort_by": sort, "descending": self.descending.get(), "compare": self.key_of(self.compare.get(), self.COMPARES), "subtotals": self.subtotals.get()}
+        layout = engine.validate(layout)
+        plain = (kind == "sales" and groups == engine.default_groups(kind) and columns == engine.default_columns(kind) and layout["currencies"] == ["native"]
+                 and not sort and layout["compare"] == "none" and not layout["subtotals"] and "branch" not in chosen)
+        return {**dates, **chosen} if plain else {**dates, "definition": json.dumps(layout, ensure_ascii=False)}
+
+    def report_rows(self, result):
+        wide = result.get("number_columns") or (len(result["definition"]["columns"]) if result.get("definition") else 4)
+        start = len(result["headers"]) - wide
+        if len(result["rows"]) > 1 and result.get("summary_rows"):  # the plain sales list: its total under more than one line
+            result["row_kinds"] = ["line"] * len(result["rows"]) + ["total"] * len(result["summary_rows"]); result["rows"] = [*result["rows"], *result.pop("summary_rows")]
+        return [[*row[:start], *("" if v in ("", None) else Decimal(str(v)) for v in row[start:])] for row in result["rows"]]
+
+    def named_totals(self, rows, kinds):
+        return [[self.word(row[0]), *row[1:]] if kinds[index:index + 1] not in ([], ["line"]) else row for index, row in enumerate(rows)]
 
     def changed(self, *_):
-        if self._applying:
-            return
-        self.page = 0
-        self.result = None
-        if self.pending:
-            self.after_cancel(self.pending)
+        if self._applying: return
+        self._applying = True
+        try: self.sort_choices()
+        finally: self._applying = False
+        self.page = 0; self.result = None
+        if self.pending: self.after_cancel(self.pending)
         # Invalidate the active request immediately, before debounce elapses.
         self._wb_generation = getattr(self, "_wb_generation", 0) + 1
         self.pending = self.after(350, self.refresh)
@@ -738,99 +660,72 @@ class CustomReportWindow(WorkbenchWindow):
         try:
             filters = self.filters()
             from nanza_delivery.custom_report_builder import validate_filters
-
             validate_filters(filters)
         except ValueError as exc:
-            self.result = None
-            self.tree.delete(*self.tree.get_children())
-            self.status.configure(text=str(exc))
-            return
-        self.status.configure(text="Updating preview")
-        page = self.page
-        async_call(
-            self,
-            self.app,
-            lambda c: c.workbench("report", **filters, limit=500, offset=page * 500),
-            self.loaded,
-            self.status,
-        )
+            self.result = None; self.tree.delete(*self.tree.get_children()); self.status.configure(text=str(exc), fg="#a32032"); return
+        self.status.configure(text="Updating preview"); page = self.page
+        async_call(self, self.app, lambda c: c.workbench("report", **filters, limit=500, offset=page * 500), self.loaded, self.status)
 
     def loaded(self, result):
-        self.result = result
-        result["rows"] = self.report_rows(result)
-        self.tree.configure(columns=list(range(len(result["headers"]))))
-        for i, header in enumerate(result["headers"]):
-            self.tree.heading(i, text=header)
-            self.tree.column(i, width=125, minwidth=60)
-        show_rows(self.tree, result["rows"])
+        self.result = result; result["rows"] = self.report_rows(result); headers = [self.word(h) for h in result["headers"]]; kinds = result.get("row_kinds") or []
+        self.tree.configure(columns=list(range(len(headers)))); numbers = result.get("number_columns") or 4
+        for index, header in enumerate(headers):
+            right = index >= len(headers) - numbers
+            self.tree.heading(index, text=header, anchor="e" if right else "w"); self.tree.column(index, width=125, minwidth=60, anchor="e" if right else "w")
+        self.tree.delete(*self.tree.get_children())
+        for index, row in enumerate(self.named_totals(result["rows"], kinds)):
+            mark = kinds[index] if index < len(kinds) else "line"
+            self.tree.insert("", "end", values=[f"{v:,.2f}" if isinstance(v, Decimal) else v for v in row], tags=(mark,))
         totals = "; ".join(f"{code}: {Decimal(str(value)):,.2f}" for code, value in result["totals"].items())
-        self.status.configure(
-            text=f"Page {self.page+1} • {len(result['rows'])} lines • {totals} • {result['note']}", fg=NAVY
-        )
+        self.status.configure(text=f"{self.word('Page')} {self.page + 1} • {totals} • {result['note']}", fg=NAVY)
 
     def change_page(self, direction):
         if direction < 0 and self.page > 0 or direction > 0 and self.result and self.result["has_more"]:
-            self.page += direction
-            self.result = None
-            self.refresh()
+            self.page += direction; self.result = None; self.refresh()
 
     def export(self, extension):
         self._wb_export_done = False
-        if not self.result:
-            return
-        filters = dict(self.result["filters"])
-        self.status.configure(text="Preparing complete export")
+        if not self.result: return
+        filters = dict(self.result["filters"]); self.status.configure(text="Preparing complete export")
 
         def done(result):
-            rows = self.report_rows(result)
-            export_current(self, result["title"], result["headers"], rows, extension)
+            rows = self.report_rows(result); kinds = result.get("row_kinds") or []
+            title = self.template.get() or f"Custom report - {result['title']}"
+            export_current(self, title, result["headers"], self.named_totals(rows, kinds), extension, totals=[i for i, mark in enumerate(kinds) if mark != "line"], note=result["note"])
             self.status.configure(text=f"Complete export: {len(rows)} lines / تصدير كامل")
-
         async_call(self, self.app, lambda c: c.workbench("report-export", **filters), done, self.status)
 
+    # ------------------------------------------------------------ saved reports
     def save_template(self):
-        try:
-            filters = self.filters()
-        except ValueError as exc:
-            self.status.configure(text=str(exc))
-            return
+        try: filters = self.filters()
+        except ValueError as exc: self.status.configure(text=str(exc), fg="#a32032"); return
         name = simpledialog.askstring("Template", "Name", parent=self)
-        if not name:
-            return
+        if not name: return
 
         def saved(result):
-            self.templates[result["name"]] = result["filters"]
-            self.template_box.configure(values=list(self.templates))
-            self.template.set(result["name"])
-            self.status.configure(text="تم حفظ القالب" if self.app.language.get()=='ar' else "Template saved")
-
-        async_call(
-            self.meta_owner, self.app, lambda c: c.save_custom_report(name, filters), saved, self.status
-        )
+            self.templates[result["name"]] = result["filters"]; self.template_box.configure(values=list(self.templates)); self.template.set(result["name"])
+            self.status.configure(text="تم حفظ القالب" if self.app.language.get() == 'ar' else "Template saved")
+        async_call(self.meta_owner, self.app, lambda c: c.save_custom_report(name, filters), saved, self.status)
 
     def apply_template(self, _event=None):
-        filters = getattr(self, "templates", {}).get(self.template.get(), {})
-        self._applying = True
         import json
-        layout = json.loads(filters["definition"]) if filters.get("definition") else None
-        self.report_kind.set(layout["kind"] if layout else "sales")
-        if layout:
-            self.reporting_currencies.set(",".join(layout["currencies"]))
-            self.report_accounts.set(",".join(layout.get("account_codes", [])))
-            for field, box in self.layout_boxes.items():
-                selected = layout[field]
-                values = [*selected, *(v for v in box.get(0, "end") if v not in selected)]
-                box.delete(0, "end")
-                box.insert("end", *values)
-                box.selection_set(0, len(selected) - 1)
-        for k,var in self.vars.items():
-            raw=str(filters.get(k,""))
-            if k=="product" and not raw:
-                var.set(self.all_products_label)
-            else:
-                var.set(next((label for label,value in self.matches.get(k,{}).items() if value==raw),raw))
-        self._applying = False
-        self.changed()
+        import custom_layout as engine
+        filters = getattr(self, "templates", {}).get(self.template.get(), {}); self._applying = True
+        layout = json.loads(filters["definition"]) if filters.get("definition") else {}
+        self.report_kind.set(layout.get("kind") or "sales"); self.kind_changed(); kind = self.report_kind.get()
+        for field, choices in (("group_by", engine.dimensions_of(kind)), ("columns", engine.measures_of(kind))):
+            if layout.get(field): self.fill_layout(field, [k for k in layout[field] if k in choices], choices)
+        self.reporting_currencies.set(self.word("Original currency") if layout.get("currencies", ["native"]) == ["native"] else ",".join(layout["currencies"]))
+        self.report_accounts.set(",".join(layout.get("accounts") or layout.get("account_codes") or []))
+        self.compare.set(self.word(dict(self.COMPARES)[layout.get("compare") or "none"])); self.sort_choices()
+        self.sort_by.set(self.label_of(layout["sort_by"]) if layout.get("sort_by") else self.word("As grouped"))
+        self.descending.set(bool(layout.get("descending"))); self.subtotals.set(bool(layout.get("subtotals"))); self.period.set(self.word("Other dates"))
+        saved = {**filters, **{("customer" if k == "party" else k): v for k, v in (layout.get("filters") or {}).items()}}
+        for key, var in self.vars.items():
+            raw = str(saved.get(key, ""))
+            if key.startswith("date_"): raw = "-".join(reversed(raw.split("-"))) if raw[4:5] == "-" else raw
+            var.set(next((label for label, value in self.matches.get(key, {}).items() if value == raw), raw))
+        self._applying = False; self.changed()
 
 
 class WhatsAppWindow(WorkbenchWindow):
@@ -840,7 +735,9 @@ class WhatsAppWindow(WorkbenchWindow):
         self.ready = False
         controls = tk.Frame(self, bg=LIGHT)
         controls.pack(fill="x", padx=8)
-        self.day = tk.StringVar(value=app.fiscal_today())
+        year = int(getattr(app, "current_fiscal_year", date.today().year))
+        # 2.9.157: a past year opens on its last day (it opened on 1 January: nothing but zeros)
+        self.day = tk.StringVar(value=f"31-12-{year}" if year < date.today().year else app.fiscal_today())
         self.currency = tk.StringVar(value="USD")
         ttk.Entry(controls, textvariable=self.day, width=13).pack(side="left", padx=4)
         currency_box = ttk.Combobox(
@@ -852,11 +749,15 @@ class WhatsAppWindow(WorkbenchWindow):
             controls, "Copy / نسخ", self.copy, "نسخ النص المعروض للمشاركة يدوياً — Ctrl+W"
         )
         self.copy_button.configure(state="disabled")
-        self.text = tk.Text(self, wrap="word", font=("Segoe UI", 12), padx=18, pady=15, bg="white", fg=NAVY)
-        self.text.pack(fill="both", expand=True, padx=12, pady=8)
+        self.open_button = button(
+            controls, "Open WhatsApp / فتح واتساب", self.open_whatsapp, "ينسخ النص ويفتح واتساب: اختر الشخص ثم الصق Ctrl+V — لا يُرسل شيء تلقائياً"
+        )
+        self.open_button.configure(state="disabled")
         self.reminder = tk.BooleanVar(value=getattr(app, "_wb_reminder", False))
         bar = tk.Frame(self, bg=LIGHT)
-        bar.pack(fill="x", padx=12)
+        bar.pack(side="bottom", fill="x", padx=12)  # 2.9.157: under the text it was cut off on a small screen
+        self.text = tk.Text(self, wrap="word", font=("Segoe UI", 12), padx=18, pady=15, bg="white", fg=NAVY, height=8)
+        self.text.pack(fill="both", expand=True, padx=12, pady=8)
         ttk.Checkbutton(
             bar,
             text="6pm local reminder",
@@ -878,6 +779,7 @@ class WhatsAppWindow(WorkbenchWindow):
     def invalidate(self):
         self.ready = False
         self.copy_button.configure(state="disabled")
+        self.open_button.configure(state="disabled")
         self._wb_generation = getattr(self, "_wb_generation", 0) + 1
 
     def load(self):
@@ -899,6 +801,7 @@ class WhatsAppWindow(WorkbenchWindow):
         self.text.configure(state="disabled")
         self.ready = True
         self.copy_button.configure(state="normal")
+        self.open_button.configure(state="normal")
         self.status.configure(
             text="Review then copy. Nothing is sent automatically.", fg=NAVY
         )
@@ -908,6 +811,20 @@ class WhatsAppWindow(WorkbenchWindow):
             self.clipboard_clear()
             self.clipboard_append(self.text.get("1.0", "end-1c"))
             self.status.configure(text="Copied")
+
+    def open_whatsapp(self):
+        """2.9.157: the text is copied and WhatsApp opened; the person chooses the contact, pastes and sends. No figure is put in the link."""
+        if not self.ready:
+            return
+        import os
+        import webbrowser
+
+        self.copy()
+        try:
+            os.startfile("whatsapp:")  # WhatsApp Desktop on Windows
+        except (AttributeError, OSError):
+            webbrowser.open("https://web.whatsapp.com")
+        self.status.configure(text="Copied. In WhatsApp choose the contact, press Ctrl+V, then send.")
 
     def save_reminder(self):
         enabled = self.reminder.get()

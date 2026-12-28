@@ -43,6 +43,13 @@ LAWS = [
      "text_ar": "أعلن مجلس إدارة الضمان أنه يسعى للبدء مطلع 2027. لم يُنشر تاريخ بدء، وحصص الأجير وصاحب العمل والدولة تنتظر مرسوماً. "
                 "حتى ذلك الحين يبقى اشتراك نهاية الخدمة 8.5% على صاحب العمل. لا تغيّر الرواتب قبل صدور المرسوم.",
      "source": "IMLebanon, 24-08-2026", "url": "https://www.imlebanon.org/2026/08/24/pension-law/", "values": {}},
+    {"id": "vat-art30", "date": "2026-02-10", "status": "in_force", "area": "VAT", "title": "Law 40 (Budget 2026), Art. 30 - VAT not recovered on utilities",
+     "title_ar": "القانون 40 (موازنة 2026)، المادة 30 - ضريبة غير قابلة للحسم",
+     "text": "The VAT on water, electricity, telephone, internet and gasoline is not deducted. Passenger cars: deducted on a price up to USD 30,000 only. The program chooses "
+             "Utilities for these bills. The decree with the details was not found: check it with the tax adviser.",
+     "text_ar": "لا تُحسم الضريبة على المياه والكهرباء والهاتف والإنترنت والبنزين. السيارات السياحية: تُحسم حتى سعر 30,000 دولار فقط. "
+                "يختار البرنامج Utilities لهذه الفواتير. لم نجد المرسوم التطبيقي: راجع المستشار الضريبي.",
+     "source": "ALDIC, March 2026", "url": "https://www.aldic.net/wp-content/uploads/2026/03/Summary-of-the-Law-40-Budget-2026-Tax-amendments.pdf", "values": {}},
     {"id": "vat-12", "date": "", "status": "announced", "area": "VAT", "title": "VAT from 11% to 12%", "title_ar": "رفع الضريبة على القيمة المضافة من 11% إلى 12%",
      "text": "Approved by the Council of Ministers on 16-02-2026. The rate changes only by a law of Parliament (Article 25 of the VAT law). The rate stays 11% until "
              "that law is published.",

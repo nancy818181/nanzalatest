@@ -525,7 +525,12 @@ class InvoicesStore(InvoiceReturnsStore, InvoiceAttachmentsStore, InvoiceNumbers
             if invoice["status"] in ("deleted", "void"): raise ValueError("Invoice is already deleted or void")
             if invoice["status"] == "cancelled": raise ValueError("Cancelled invoice history cannot be deleted")
             posted = invoice["status"] == "posted"
-            void_date = iso_date(void_date) if void_date else self._default_reversal_date(invoice["invoice_date"])
+            given_date = void_date; void_date = iso_date(void_date) if void_date else self._default_reversal_date(invoice["invoice_date"])
+            original = iso_date(invoice["invoice_date"]); quarter = lambda day: (day[:4], (int(day[5:7]) - 1) // 3)
+            if posted and not given_date and quarter(void_date) != quarter(original):
+                # 2.9.157: the invoice leaves the VAT return of its own quarter (still open, checked below), so its entry is reversed in that
+                # quarter too: dated today, the books kept VAT that the return no longer had, in both quarters
+                void_date = original
             if posted:
                 if role != "admin": raise PermissionError("Only an administrator can void a posted invoice")
                 reason = str(reason or "").strip()

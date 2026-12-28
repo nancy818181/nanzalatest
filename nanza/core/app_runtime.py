@@ -32,12 +32,16 @@ LOCAL_KEY: str | None = None
 
 
 DATA_FOLDER_NAME = "NanzaAccounting"      # 2.9.114: the data folder on a computer that never had the program
+PRODUCT_NAME = "Nanza Accounting"         # 2.9.157: "Nanza Payroll" in the second program (payroll_product.use)
+PRODUCT_FOLDER = ""                       # its own data folder; empty = Nanza Accounting, exactly as before
 OLD_DATA_FOLDER_NAME = "SaberAccounting"  # kept for every computer that already has it - nothing is moved or renamed
 
 
 def data_dir() -> Path:
     """C:\\Users\\<name>\\NanzaAccounting on a new computer; SaberAccounting where that folder already exists
     (an installed copy keeps its companies, backups, licence and log exactly where they are)."""
+    if PRODUCT_FOLDER:  # the payroll program never looks at the folder (or the setting) of the accounting
+        return Path(os.environ.get("NANZA_PAYROLL_DATA_DIR") or Path.home() / PRODUCT_FOLDER)
     override = os.environ.get("SABER_DATA_DIR")
     if override: return Path(override)
     home = Path.home()
@@ -220,7 +224,7 @@ INSTANCE: SingleInstance | None = None
 
 
 # ------------------------------------------------------------------ update check (2.9.42)
-APP_VERSION = "2.9.156"
+APP_VERSION = "2.9.157"
 # Newest GitHub Release of the program. Another address can be put in <data folder>/update_url.txt
 # (one line), for example when the repository is private and the installers are shared elsewhere.
 DEFAULT_UPDATE_URL = "https://api.github.com/repos/nancy818181/nanzalatest/releases/latest"

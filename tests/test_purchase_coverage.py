@@ -100,7 +100,7 @@ class PurchaseScreenShowsNoticeTest(unittest.TestCase):
             path = Path(folder) / "purchase.pdf"; path.write_bytes(b"%PDF-1.4\n")
             with patch("desktop_stage3.filedialog.askopenfilename", return_value=str(path)), \
                  patch("desktop_purchases.read_invoice_pdf", return_value=data), \
-                 patch("desktop_stage3_common.review_handwriting", side_effect=lambda _a, _p, value, force=False: {**value, "intake_reviewed": True}), \
+                 patch("desktop_stage3_common.review_handwriting", side_effect=lambda _a, _p, value, force=False,direct=False: {**value, "intake_reviewed": True}), \
                  patch("desktop_stage3.simpledialog.askstring", return_value=None):
                 Stage3Mixin.choose_purchase_pdf(purchase)
         text = purchase.purchase_form["pdf_label"].config.call_args.kwargs["text"]

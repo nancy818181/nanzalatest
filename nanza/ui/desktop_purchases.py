@@ -822,7 +822,7 @@ class PurchasesMixin:
         f["select_discount"]("percent"); f["discount_mode"]="percent"; f["discount_percent"].set("0"); f["discount_amount"].set("0")
         if "doc" in f: f["doc"].set("Invoice")
         if "paid_by" in f: f["paid_amount"].set(""); f["paid_account"].set(""); f["paid_by"].set(PAID_BY[0])
-        f["pdf_label"].config(text="No PDF", fg=MUTED); f["selected_id"] = None; f["pdf_mof"] = None
+        f["pdf_label"].config(text="No PDF", fg=MUTED); f["selected_id"] = None; f["pdf_mof"] = None; f["utilities_answer"] = None
         from desktop_document_pane import nothing_beside
         nothing_beside(self, f.get("find_box"))
         if "status_label" in f: f["status_label"].config(text="DRAFT")
@@ -859,14 +859,14 @@ class PurchasesMixin:
     def _apply_purchase_pdf(self, path, data):
         from desktop_stage3_common import review_handwriting
         if data is not None:
-            data = review_handwriting(self, path, data, force=True)
+            data = review_handwriting(self, path, data, force=True, direct=not self.purchase_form.get("id"))  # 2.9.157: no window when the reading is sure
             if data is None: return
         f = self.purchase_form; v = f["vars"]
         if data and data.get("intake_reviewed") and "doc" in f:
             f["doc"].set({"credit_note":"Credit Note","debit_note":"Debit Note"}.get(data.get("document_type"),"Invoice"))
         f["pdf"] = path; f["pdf_suggested_type"] = ""
         from desktop_document_pane import show_file_beside
-        show_file_beside(self, f.get("find_box"), "To save", path)
+        show_file_beside(self, f.get("find_box"), (data or {}).get("read_note") or "To save", path)
         f["pdf_review_warnings"] = list((data or {}).get("review_warnings") or [])
         if data is not None:
             f["pdf_suggested_type"] = data.get("suggested_type") or ""
@@ -900,6 +900,9 @@ class PurchasesMixin:
                                                      data.get("text") or "", [i.get("description") for i in data.get("items") or []])
                 if rule_note: item_note = f"{item_note}; {rule_note}"
                 if supplier_note: item_note = f"{supplier_note}; {item_note}"
+                from desktop_stage3_common import utilities_use
+                utilities_note = utilities_use(f, data)
+                if utilities_note: item_note = f"{utilities_note}; {item_note}"
             suggestion=f["pdf_suggested_type"]
             label_text=(f"{Path(path).name}: {data.get('notes', '')}" +
                         (f"; Suggested Type: {suggestion} (review before Save)" if suggestion else
@@ -1204,6 +1207,9 @@ class PurchasesMixin:
                 raise ValueError("PDF must be non-empty and smaller than 15 MB")
         except (OSError, ValueError) as exc:
             return messagebox.showerror("Purchases", f"PDF cannot be read; purchase not saved: {exc}")
+        if isinstance(self, tk.Misc):  # 2.9.157
+            from desktop_stage3_common import ask_utilities_use
+            if not ask_utilities_use(self, f, f["vars"]["account"].get(), _num(f["vars"]["vat"].get()), f["vars"]["date"].get()): return
         try: invoice, lines = self.purchase_payload()
         except ValueError as exc: return messagebox.showwarning("Purchases", str(exc))
         suggestion=f.get("pdf_suggested_type")

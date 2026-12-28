@@ -471,15 +471,18 @@ def _recorded_conversion_rate(database, source, target, date):
     except ValueError as exc: raise ValueError("A valid invoice date is required for inventory currency conversion") from exc
     sortable="""CASE WHEN rate_date GLOB '??-??-????' THEN substr(rate_date,7,4)||substr(rate_date,4,2)||substr(rate_date,1,2)
         ELSE replace(rate_date,'-','') END"""
+    from db_rates import right_way  # 2.9.157: "LBP to USD = 89,500" is 1 USD = 89,500 LBP
+    def turned(frm,to,value):
+        return value if right_way(frm,to,value)[0]==frm or not value else Decimal("1")/value
     def rate(frm,to):
         with database.connect() as db:
             row=db.execute(f"SELECT rate FROM exchange_rates WHERE from_currency=? AND to_currency=? AND {sortable}<=? ORDER BY {sortable} DESC,id DESC LIMIT 1",
                            (frm,to,date_key)).fetchone()
-            if row: return Decimal(str(row["rate"]))
+            if row: return turned(frm,to,Decimal(str(row["rate"])))
             row=db.execute(f"SELECT rate FROM exchange_rates WHERE from_currency=? AND to_currency=? AND {sortable}<=? ORDER BY {sortable} DESC,id DESC LIMIT 1",
                            (to,frm,date_key)).fetchone()
             if row:
-                value=Decimal(str(row["rate"]))
+                value=turned(to,frm,Decimal(str(row["rate"])))
                 return Decimal("1")/value if value else None
         return None
     direct=rate(source,target)

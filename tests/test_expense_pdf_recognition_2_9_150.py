@@ -61,7 +61,7 @@ class ExpenseScreenTest(unittest.TestCase):
     def test_each_document_brings_its_own_account(self):
         app = self.open(); app.purchase_notebook.select(3); app.update()
         from desktop_invoice_intake import annotate  # what the review window does to the reading; the window itself waits for the user
-        review = mock.patch("desktop_stage3_common.review_handwriting", side_effect=lambda window, _path, data, force=False: annotate(window, data))
+        review = mock.patch("desktop_stage3_common.review_handwriting", side_effect=lambda window, _path, data, force=False,direct=False: annotate(window, data))
         review.start(); self.addCleanup(review.stop)
         with tempfile.TemporaryDirectory() as folder:
             form = app.expense_form

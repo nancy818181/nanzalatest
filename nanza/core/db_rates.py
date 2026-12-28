@@ -14,6 +14,17 @@ from fractions import Fraction
 # 2.9.119: a EUR rate written offline by versions before 2.9.119 (1 EUR = 1 USD, so 1 EUR = 89,500 LBP)
 BAD_EURO_RATE = "(to_currency='USD' AND CAST(rate AS REAL)=1) OR (to_currency='LBP' AND CAST(rate AS REAL)=89500)"
 
+STRONGER_THAN_LBP = {"USD", "EUR", "GBP", "CHF", "AED", "SAR", "QAR", "KWD", "BHD", "OMR", "JOD", "EGP", "TRY", "CAD", "AUD"}
+
+
+def right_way(source, target, rate):
+    """2.9.157: (from, to, rate) the way it was meant. "LBP to USD = 89,500" is 1 USD = 89,500 LBP typed upside down: used as it was,
+    an amount in LBP became 89,500 times itself in USD (e.g. 100,000,000 LBP shown as 8,950,000,000,000 USD on the VAT return)."""
+    if source == "LBP" and target in STRONGER_THAN_LBP and Decimal(str(rate)) > 1: return target, source, rate
+    if target == "LBP" and source in STRONGER_THAN_LBP and 0 < Decimal(str(rate)) < 1: return target, source, rate
+    return source, target, rate
+
+
 class RatesStore:
     @staticmethod
     def _reverse_equivalent_values(values):
@@ -71,6 +82,7 @@ class RatesStore:
         rate=Decimal(str(item.get("rate") or 0))
         if source not in self.currency_codes() or target not in self.currency_codes() or source==target or not rate.is_finite() or rate<=0:
             raise ValueError("Enter two different currencies and a positive rate")
+        source,target,rate=right_way(source,target,rate)
         with self.connect() as db:
             rows=[]; current=start
             while current<=end:
@@ -114,11 +126,13 @@ class RatesStore:
             if (loaded!=datetime.now().date().isoformat() or eur_days<expected) and self._may_download_rates("history"): self.sync_historical_exchange_rates()
             self._ensure_automatic_rates()
         with self.connect() as db:
-            return [dict(row) for row in db.execute("""SELECT r.id,r.rate_date,r.from_currency,r.to_currency,CAST(r.rate AS REAL) rate,r.created_at,
+            rows=[dict(row) for row in db.execute("""SELECT r.id,r.rate_date,r.from_currency,r.to_currency,CAST(r.rate AS REAL) rate,r.created_at,
                 COALESCE(s.samples,0) samples FROM exchange_rates r
                 LEFT JOIN (SELECT rate_date,from_currency,to_currency,COUNT(*) samples FROM exchange_rate_samples GROUP BY rate_date,from_currency,to_currency) s
                   ON s.rate_date=r.rate_date AND s.from_currency=r.from_currency AND s.to_currency=r.to_currency
                 ORDER BY r.id DESC""")]  # 2.9.91: one pass instead of one count per rate
+        for row in rows: row["from_currency"],row["to_currency"],row["rate"]=right_way(row["from_currency"],row["to_currency"],row["rate"])
+        return rows
 
     _RATE_DOWNLOADS = {}
 
@@ -303,7 +317,10 @@ class RatesStore:
         table={}
         with self.connect() as db:
             for row in db.execute("SELECT id,from_currency,to_currency,rate_date,rate FROM exchange_rates WHERE rate_date IS NOT NULL"):
-                table.setdefault((row["from_currency"],row["to_currency"]),[]).append((sortable(row["rate_date"]),row["id"],row["rate"]))
+                try: source,target,rate=right_way(row["from_currency"],row["to_currency"],row["rate"])
+                except ArithmeticError: source,target,rate=row["from_currency"],row["to_currency"],row["rate"]
+                table.setdefault((source,target),[]).append((sortable(row["rate_date"]),row["id"] if source==row["from_currency"] else 0,
+                    rate))  # a turned one never replaces a right one of the same day
         for pair,rows in table.items():
             rows.sort(key=lambda r:(r[0],r[1])); table[pair]=([r[0] for r in rows],rows)
         state["table"]=table; state["table_signature"]=state["signature"]

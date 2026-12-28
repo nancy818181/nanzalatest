@@ -275,7 +275,7 @@ def _restricted_share(db, doc):
         # 2.9.119: a missing USD rate stops the return with its reason (before, the whole VAT of the car was deducted)
         base_usd = db._converted_amount(doc["base"] + doc["exempt"], doc["currency"], "USD", doc["date"])
         if base_usd <= PASSENGER_CAR_CAP_USD or base_usd <= 0: return ZERO
-        return ((base_usd - PASSENGER_CAR_CAP_USD) / base_usd).quantize(Decimal("0.000001"))
+        return (base_usd - PASSENGER_CAR_CAP_USD) / base_usd  # 2.9.157: exact (six decimals moved the VAT of a dear car by some hundred LBP)
     return ZERO
 
 
@@ -679,6 +679,7 @@ def _quarter_vat_lines(db, result):
                     ON (e.id=a.recognition_entry_id OR e.reversal_of=a.recognition_entry_id)"""):
                 sources[row['id']]=('payment_vat_advance',row['id'])
         for key,(kind,source_id) in list(sources.items()):
+            if kind in ("invoice_void", "invoice_reversal"): sources[key] = ("invoice", source_id)  # 2.9.157: a deleted or edited invoice and its reversal give 0 together
             if kind in ('payment_vat_apply','payment_vat_apply_reversal'): sources[key]=('payment_vat_apply',key)
     lines = []
     for row in rows:
@@ -715,6 +716,8 @@ def ledger_check(db, result):
         for key in ("sales", "reverse_output", "purchases", "assets", "expenses", "customs"):
             totals[key] = totals.get(key, ZERO) + values[key]["vat_lbp"]
     return_output = totals.get("sales", ZERO); return_input = sum((totals.get(k, ZERO) for k in ("purchases", "assets", "expenses", "customs")), ZERO)
+    # 2.9.157: the part of a passenger car or utility the 2026 rule does not allow is on the VAT accounts until the settlement moves it to the cost
+    pending = result["totals_lbp"].get("restricted", ZERO) - result["totals_lbp"].get("restricted_in_cost", ZERO); return_input += pending
     compare = [["Output VAT on sales (return B: sales VAT)", rnd(return_output), rnd(ledger_output), rnd(return_output - ledger_output)],
                ["Deductible VAT before the partial deduction (return C1-C4)", rnd(return_input), rnd(ledger_input), rnd(return_input - ledger_input)]]
     # documents: VAT on the document against the VAT lines of its journal entry
@@ -749,7 +752,10 @@ def ledger_check(db, result):
                  "rows": differences or [["Every document agrees with the books", "", "", "", "", "", ""]], "total_rows": []}]
     notes = [f"Vouchers and other entries on the VAT accounts (not invoices / expenses): {other:,.2f} {vc} net debit." if other else "",
              "Manual adjustments, the partial deduction (Art. 31) and the credit brought forward are on the return only: they are not differences."]
-    agreed = all(abs(Decimal(str(row[3]))) < tolerance for row in compare) and not differences
+    if pending: notes.append(f"Of the deductible VAT, {rnd(pending):,.2f} {vc} is not deducted (Law 40/2026, Art. 30): the settlement voucher moves it to the cost.")
+    # 2.9.157: each document is rounded to whole LBP on the return: over many documents the totals may differ by 1 LBP each, which is no error
+    whole = tolerance * max(1, len(result["documents"]))
+    agreed = all(abs(Decimal(str(row[3]))) < whole for row in compare) and not differences
     return {"sections": sections, "agreed": agreed, "notes": [n for n in notes if n], "ledger_output": ledger_output, "ledger_input": ledger_input,
             "return_output": return_output, "return_input": return_input, "documents_to_check": len(differences)}
 

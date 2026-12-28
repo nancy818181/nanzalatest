@@ -55,8 +55,11 @@ class RatesTest(unittest.TestCase):
                 for _ in range(250):
                     pair = rnd.choice([("EUR", "USD"), ("USD", "LBP"), ("LBP", "USD"), ("AED", "USD"), ("USD", "SAR")])
                     day = (date(2024, 1, 1) + timedelta(days=rnd.randint(0, 600))).strftime(rnd.choice(["%Y-%m-%d", "%d-%m-%Y"]))
+                    # a rate in LBP the right way round (2.9.157: one typed upside down is turned, see test_lebanese_bills_2_9_157)
+                    rate = {"LBP": str(rnd.randint(85000, 90000)), "USD": str(round(rnd.uniform(0.00001, 0.00002), 8))}[pair[1]] if "LBP" in pair else \
+                        str(round(rnd.uniform(0.5, 2), 4))
                     c.execute("INSERT OR IGNORE INTO exchange_rates(from_currency,to_currency,rate_date,rate,created_at) VALUES(?,?,?,?,?)",
-                              (*pair, day, rnd.choice([str(round(rnd.uniform(0.5, 2), 4)), str(rnd.randint(85000, 90000)), "0"]), "x"))
+                              (*pair, day, rnd.choice([rate, rate, "0"]), "x"))
             sortable = """CASE WHEN rate_date GLOB '??-??-????' THEN substr(rate_date,7,4)||substr(rate_date,4,2)||substr(rate_date,1,2) ELSE replace(rate_date,'-','') END"""
             def by_sql(frm, to, key):
                 with db.connect() as c:

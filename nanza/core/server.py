@@ -69,13 +69,13 @@ ADMIN_ONLY = {
             "/api/journal/admin-drafts"},
     "POST": {"/api/companies", "/api/companies/import", "/api/companies/year", "/api/accounting-setup", "/api/tax-adviser", "/api/vat-ledgers", "/api/vat-ledgers/create",
              "/api/vat-return/reopen", "/api/users", "/api/books-lock", "/api/backups/restore", "/api/settings", "/api/currencies",
-             "/api/payroll/delete-period", "/api/payroll/apply-lebanese-rules", "/api/payroll/periods", "/api/payroll/settings",
+             "/api/payroll/delete-period", "/api/payroll/apply-lebanese-rules", "/api/payroll/periods", "/api/payroll/settings", "/api/payroll-corrections/*",
              "/api/fiscal-years/close", "/api/fiscal-years/delete", "/api/fiscal-years/reopen", "/api/fiscal-years/refresh-opening",
              "/api/renumber", "/api/accounts/import", "/api/numbering", "/api/onboarding/import",
              "/api/journal/correct-date", "/api/journal/unpost-manual", "/api/journal/repost-manual",
              "/api/journal/unpost-period", "/api/documents/delete-permanently"},
     "PUT": {"/api/companies/*"},
-    "DELETE": {"/api/opening-vouchers/*"},
+    "DELETE": {"/api/opening-vouchers/*", "/api/payroll-corrections/*"},
 }
 
 
@@ -289,9 +289,10 @@ class ApiHandler(BaseHTTPRequestHandler):
                 elif action in ("report", "report-export"):
                     filters = {k: self._query(parsed, k) for k in custom_report_builder.FILTERS if self._query(parsed, k)}
                     if action == "report-export":
-                        result = custom_report_builder.export_report(self.db, filters)
+                        result = custom_report_builder.export_report(self.db, filters, previous_books=self._year_db)
                     else:
-                        result = custom_report_builder.build_report(self.db, filters, limit=self._query(parsed, "limit", "500"), offset=self._query(parsed, "offset", "0"))
+                        result = custom_report_builder.build_report(self.db, filters, limit=self._query(parsed, "limit", "500"),
+                                                                    offset=self._query(parsed, "offset", "0"), previous_books=self._year_db)
                 elif action == "templates":
                     result = {"items": custom_report_builder.list_templates(self.db, user["id"])}
                 elif action == "preferences":
@@ -1531,7 +1532,7 @@ class ApiHandler(BaseHTTPRequestHandler):
             try: expense_id,note=self._save_with_approval(user,"expenses",lambda:self.db.add_expense(
                 body,user["id"],defer_posting=defer_posting))
             except Exception as exc: return self._json(400,{"error":str(exc)})
-            if not note: _learn("learn_expense", self.db, expense_id, body.get("supplier"))
+            if not note: _learn("learn_expense", self.db, expense_id, body.get("supplier"), str(body.get("read_as") or ""))
             return self._json(201,{"expense_id":expense_id,**({"approval":note} if note else {})})
         if path == "/api/approvals/approve":  # 2.9.100: post the selected drafts (vouchers, payments, expenses, invoices)
             if not self.master_db.user_can(user, "approve"): return self._json(403,{"error":"You do not have permission to approve documents. Ask the administrator."})
@@ -1569,6 +1570,11 @@ class ApiHandler(BaseHTTPRequestHandler):
             except KeyError: return self._json(404,{"error":"Payroll record not found"})
             except Exception as exc: return self._json(400,{"error":str(exc)})
             return self._json(200,{"payroll":result})
+        if path.startswith("/api/payroll-corrections/"):  # 2.9.157: Edit of a saved month, with the later months
+            if user["role"]!="admin": return self._json(403,{"error":"Administrator permission required"})
+            try: return self._json(200,self.db.correct_payroll(int(path.rsplit("/",1)[-1]) or None,body,user["id"]))  # 0 = a month entered late
+            except KeyError: return self._json(404,{"error":"Payroll record not found"})
+            except (ValueError,TypeError,ArithmeticError,sqlite3.Error) as exc: return self._json(400,{"error":str(exc)})
         if path == "/api/payroll/nssf-filed":
             try: return self._json(201,{"item":self.db.save_nssf_filed_wages(body,user["id"])})
             except Exception as exc: return self._json(400,{"error":str(exc)})
@@ -1854,7 +1860,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 result=self.db.update_payment(record_id,body,user["id"]) if path.startswith("/api/payments/") else self.db.update_expense(record_id,body,user["id"])
             except KeyError as exc: return self._json(404,{"error":str(exc).strip("'")})
             except Exception as exc: return self._json(400,{"error":str(exc)})
-            if path.startswith("/api/expenses/"): _learn("learn_expense", self.db, result, body.get("supplier"))
+            if path.startswith("/api/expenses/"): _learn("learn_expense", self.db, result, body.get("supplier"), str(body.get("read_as") or ""))
             return self._json(200,{"id":result})
         if path.startswith("/api/journal-vouchers/"):
             try:
@@ -1905,6 +1911,9 @@ class ApiHandler(BaseHTTPRequestHandler):
             if path.startswith("/api/fixed-assets/"): result=fixed_assets.delete_asset(self.db,int(path.rsplit("/",1)[-1]),user["id"])
             elif path.startswith("/api/vat-return/adjustments/"): result=vat_return.delete_adjustment(self.db,int(path.rsplit("/",1)[-1]),user["id"])
             elif path.startswith("/api/payroll/leave/"): result=payroll_extras.delete_leave(self.db,int(path.rsplit("/",1)[-1]),user["id"])  # 2.9.82
+            elif path.startswith("/api/payroll-corrections/"):  # 2.9.157
+                if user["role"]!="admin": return self._json(403,{"error":"Administrator permission required"})
+                result=self.db.correct_payroll(int(path.rsplit("/",1)[-1]),None,user["id"])
             elif path.startswith("/api/inventory/documents/"): result=inventory.delete_document(self.db,int(path.rsplit("/",1)[-1]),user["id"])
             elif path.startswith("/api/production/recipes/"):
                 import production; from urllib.parse import unquote

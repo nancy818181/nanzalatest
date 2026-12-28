@@ -1,6 +1,8 @@
 """Answers with totals and source journal entries returned by the filtered query."""
 from __future__ import annotations
 
+from nanza.ai_accountant.books_answers import with_total, without
+
 
 def _day(value):
     text = str(value or "")[:10]
@@ -47,7 +49,7 @@ def respond(result):
                 "tables": [_table("Ageing by name", ["Name", "Currency", "Current", "1-30", "31-60", "61-90", "Over 90", "Balance"],
                     [[row["party"], row["currency"], *(round(row[key], 2) for key in ("current", "1_30", "31_60", "61_90", "over_90", "balance"))] for row in rows],
                     [["TOTAL", code, "", "", "", "", "", round(amount, 2)] for code, amount in sorted(totals.items())])],
-                "sources": [], "rows": rows, "reconciliation": reconciliation,
+                "where": "Ageing", "sources": [], "rows": rows, "reconciliation": reconciliation,
                 "totals": totals, "confidence": "Exact ledger query"}
     if intent == "cash_forecast":
         currencies = sorted({str(row.get("currency") or "") for row in rows})
@@ -73,7 +75,7 @@ def respond(result):
         return {"message": message, "filters_applied": result.get("filters_applied", []),
                 "tables": [_table("Income and expense accounts", ["Account", "Account Name", "Currency", "This month", "Last month", "Change"],
                     [[row["account_code"], row["account_name"], row["currency"], row["current_month"], row["previous_month"], row["change"]] for row in changes])],
-                "sources": [], "rows": rows, "totals": totals,
+                "where": "Profit & Loss", "sources": [], "rows": rows, "totals": totals,
                 "confidence": "Exact ledger query"}
     amounts = "; ".join(f"{currency} {amount:,.2f}" for currency, amount in sorted(totals.items()))
     if not amounts:
@@ -88,8 +90,9 @@ def respond(result):
     for row in rows:
         key = (row["account_code"], row["account_name"], row["currency"]); by_account[key] = round(by_account.get(key, 0.0) + row["amount"], 2)
     return {
-        "headline": f"Expenses: {amounts} ({len(rows)} line(s))" if rows else "No expenses are posted for this question.",
-        "period": _plain_filters(result),
+        "headline": without(result.get("unknown"), with_total(f"Expenses: {amounts} ({len(rows)} line(s))", result.get("together")) if rows
+                            else "No expenses are posted for this question."),
+        "period": _plain_filters(result), "where": "Trial Balance",
         "tables": [_table("Expenses by account", ["Account", "Account Name", "Currency", "Amount"],
                           [[*key, amount] for key, amount in sorted(by_account.items(), key=lambda item: -item[1])],
                           [["TOTAL", "", currency, amount] for currency, amount in sorted(totals.items())])] if rows else [],
