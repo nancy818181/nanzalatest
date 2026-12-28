@@ -3631,6 +3631,8 @@ AR.update({
     "Every entry balanced": "كل قيد متوازن",
     "Trial balance in each currency": "ميزان المراجعة بكل عملة",
     "Entries with amounts": "قيود فيها مبالغ",
+    "Exchange rate of the vouchers": "سعر صرف القيود",
+    "Every general voucher has the exchange rate of its date": "كل قيد عام مسجّل بسعر صرف تاريخه",
     "Every document in the books": "كل مستند مقيّد في الدفاتر",
     "No entry without its document": "لا قيد بدون مستنده",
     "Invoices: subtotal + VAT = total": "الفواتير: المجموع + الضريبة = الإجمالي",

@@ -66,13 +66,15 @@ class Screens(unittest.TestCase):
         app = self.open(); year = int(app.current_fiscal_year)
         for currency, amount in (("USD", "100"), ("LBP", "7000000")):
             app.client.save_journal_voucher({"entry_date": f"05-05-{year}", "description": "totals", "currency": currency, "voucher_type": "01"},
-                                            [{"account_code": "531", "side": "D", "amount": amount, "line_currency": currency}, {"account_code": "1013", "side": "C", "amount": amount, "line_currency": currency}])
+                                            [{"account_code": "531", "side": "D", "amount": amount, "line_currency": currency},
+                                             {"account_code": "1013", "side": "C", "amount": amount, "line_currency": currency}])
         app.go_to_main_tab(app.journal_tab); app.update(); app.load_journal(); text = str(app.journal_totals.cget("text"))
         self.assertRegex(text, r"USD  Debit: [\d,.]+  Credit: [\d,.]+   LBP  Debit: [\d,.]+  Credit: [\d,.]+")
         app.show_fiscal_year(year + 1); self.assertEqual((app.journal_view_year.get(), app.journal_from_date.get()), (str(year + 1), f"01-01-{year + 1}")); app.show_fiscal_year(year)
 
     def test_an_empty_trial_balance_says_that_the_opening_is_left_out(self):
-        app = self.open(); year = app.current_fiscal_year; base = {"date_from": f"03-02-{year}", "date_to": f"03-02-{year}", "first_column": "USD", "second_column": "LBP"}
+        app = self.open(); year = app.current_fiscal_year; base = {"date_from": f"03-02-{year}", "date_to": f"03-02-{year}", "first_column": "USD", "second_column": "LBP",
+                                                                    "account_from": "8", "account_to": "8"}
         said = lambda options: app.client.account_report(options)["sections"][0]["rows"][0][0]
         self.assertIn("Include opening vouchers", said({**base, "without_opening": True})); self.assertNotIn("Include opening", said({**base, "without_opening": False}))
 
