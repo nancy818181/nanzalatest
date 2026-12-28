@@ -318,6 +318,13 @@ class JournalStore(VoucherAttachmentsStore):
         if user["role"] != "admin": raise PermissionError("Administrator permission required")
         return self._delete_document(kind, record_id, user["id"])
 
+    def _assert_delete_open(self, db, day):
+        """A document typed with a date of another year (17-12-2028 in the file of 2025) could not be deleted. It is in no period of this file, so
+        only a year that this file has closed refuses it."""
+        if self._date_year(day) == getattr(self, "selected_fiscal_year", None): return self._assert_period_open(day)
+        if db.execute("SELECT 1 FROM fiscal_years WHERE year=? AND status='closed'", (self._date_year(day),)).fetchone():
+            raise ValueError(f"Fiscal year {self._date_year(day)} is closed")
+
     @atomic
     def _delete_document(self, kind, record_id, user_id, replaced_by=None):
         """replaced_by: the document is being edited, its new version is saved already (the links were checked and moved)."""
@@ -347,7 +354,7 @@ class JournalStore(VoucherAttachmentsStore):
             # an ordinary receipt / payment and a void document are in no VAT return: only what their entries move on a VAT account is checked
             by_entries = kind == "payment" or (row.get("status") in ("void", "cancelled", "deleted") if kind == "invoice" else len(entries) > 1)
             for day in {document_date, *(entry["entry_date"] for entry in entries)}:
-                self._assert_period_open(day); self._assert_books_unlocked(day)
+                self._assert_delete_open(db, day); self._assert_books_unlocked(day)
                 if not by_entries: self._assert_vat_open(day)
             for day in self._vat_days_moved(db, entries) if by_entries else (): self._assert_vat_open(day)
             snapshot = {"number": row.get("entry_number") or row.get("payment_number") or row.get("invoice_number"), "document": row}

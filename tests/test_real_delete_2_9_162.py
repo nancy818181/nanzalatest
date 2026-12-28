@@ -191,6 +191,16 @@ class RealDelete(unittest.TestCase):
         actions = [h["action"] for h in self.db.invoice_history(second)]; self.assertNotIn("delete_permanently", actions)
         self.assertEqual(self.db.delete_invoice(second, 1)["invoice_number"], "S-1"); self.assertEqual((self.entries(), self.db.list_invoices(), self.db.trial_balance()), ([], [], []))
 
+    def test_a_document_dated_in_another_year_can_be_deleted(self):
+        wrong = self.invoice("S-1", "sales", 100); self.db.release(); self.db.selected_fiscal_year = None  # as an old file, before the year was enforced
+        with self.db.connect() as c:
+            c.execute("UPDATE invoices SET invoice_date='10-02-2029' WHERE id=?", (wrong,)); c.execute("UPDATE journal_entries SET entry_date='10-02-2029'")
+            c.execute("INSERT INTO fiscal_years(year,status,opened_at) VALUES(2029,'closed','x')")
+        self.db.release(); self.db.selected_fiscal_year = 2026
+        with self.assertRaisesRegex(Exception, "(?i)closed"): self.db.delete_permanently("invoice", wrong, ADMIN)
+        with self.db.connect() as c: c.execute("DELETE FROM fiscal_years WHERE year=2029")
+        self.db.delete_permanently("invoice", wrong, ADMIN); self.assertEqual((self.entries(), self.db.list_invoices()), ([], []))
+
     def test_a_clerk_deletes_a_draft_only(self):
         posted = self.invoice("S-1", "sales", 100); draft = self.invoice("S-2", "sales", 100, status="review")
         with self.assertRaises(PermissionError): self.db.delete_invoice(posted, 1, role="accountant")
