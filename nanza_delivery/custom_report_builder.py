@@ -42,7 +42,11 @@ def validate_filters(filters):
         if len(result['definition']) > 32000 or set(result) - {'date_from', 'date_to', 'definition'}:
             raise ValueError('Ledger layouts cannot contain sales-only filters')
         try:
-            definition = validate_definition(json.loads(result['definition']))
+            definition = json.loads(result['definition'])
+            if isinstance(definition, dict) and definition.get('version') == 2:  # 2.9.157: every option of the Custom reports screen
+                import custom_layout
+                definition = custom_layout.validate(definition)
+            else: definition = validate_definition(definition)
         except (TypeError, json.JSONDecodeError):
             raise ValueError('Invalid ledger report definition') from None
         if any(result[k] != definition[k] for k in ('date_from', 'date_to')):
@@ -53,69 +57,32 @@ def validate_filters(filters):
     return result
 
 
-def build_report(database, filters, *, limit=500, offset=0):
+def _layout_report(database, filters, previous_books, **page):
+    import custom_layout
+    result = custom_layout.build(database, json.loads(filters['definition']), previous_books=previous_books, **page)
+    return {**result, 'filters': filters}
+
+
+def build_report(database, filters, *, limit=500, offset=0, previous_books=None):
     filters = validate_filters(filters)
+    if 'definition' in filters and json.loads(filters['definition'])['version'] == 2:
+        return _layout_report(database, filters, previous_books, limit=limit, offset=offset)
     if 'definition' in filters:
         return build_ledger_report(database, json.loads(filters['definition']), limit=limit, offset=offset)
-    limit, offset = int(limit), int(offset)
-    if not 1 <= limit <= 5000 or offset < 0:
-        raise ValueError("Invalid page size")
-    day = "CASE WHEN i.invoice_date GLOB '??-??-????' THEN substr(i.invoice_date,7,4)||'-'||substr(i.invoice_date,4,2)||'-'||substr(i.invoice_date,1,2) ELSE i.invoice_date END"
-    conditions = ["i.status='posted'", "i.kind='sale'", f"{day}>=?", f"{day}<=?"]
-    params = [filters["date_from"], filters["date_to"]]
-    for field, sql in (
-        ("customer", "i.party_id=?"),
-        ("product", "l.item_code=?"),
-        ("currency", "i.currency=?"),
-    ):
-        if filters.get(field):
-            conditions.append(sql)
-            params.append(filters[field])
-    if filters.get("warehouse"):
-        conditions.append(
-            "EXISTS (SELECT 1 FROM stock_movements m WHERE m.invoice_item_id=l.id AND m.warehouse_id=?)"
-        )
-        params.append(int(filters["warehouse"]))
-    with database.connect() as connection:
-        records = [
-            dict(r)
-            for r in connection.execute(
-                f"""SELECT {day} day,i.id invoice_id,i.invoice_number,
-            p.name customer,l.item_code,l.description,i.currency,l.quantity,l.subtotal,l.vat,l.total,
-            CASE WHEN i.doc_subtype='credit_note' THEN -1 ELSE 1 END sign
-            FROM invoices i JOIN invoice_items l ON l.invoice_id=i.id LEFT JOIN parties p ON p.id=i.party_id
-            WHERE {' AND '.join(conditions)} ORDER BY {day},i.id,l.id LIMIT ? OFFSET ?""",
-                [*params, limit + 1, offset],
-            )
-        ]
-    more = len(records) > limit
-    records = records[:limit]
-    rows, totals = [], {}
-    for r in records:
-        amounts = [Decimal(str(r[k] or 0)) * r["sign"] for k in ("quantity", "subtotal", "vat", "total")]
-        rows.append(
-            [
-                r["day"],
-                r["invoice_number"],
-                r["customer"] or "",
-                r["item_code"] or "",
-                r["description"],
-                r["currency"],
-                *amounts,
-            ]
-        )
-        totals[r["currency"]] = totals.get(r["currency"], Decimal(0)) + amounts[-1]
-    return {
-        "title": "Custom posted sales / المبيعات المرحّلة",
-        "headers": HEADERS,
-        "rows": rows,
-        "totals": totals,
-        "has_more": more,
-        "offset": offset,
-        "next_offset": offset + len(rows),
-        "filters": filters,
-        "note": "Line totals, native currencies, net of credit notes. Header-only invoices without lines are excluded. Totals cover this page only.",
-    }
+    return _sales_report(database, filters, previous_books, limit=limit, offset=offset)
+
+
+def _sales_report(database, filters, previous_books, **page):
+    """2.9.157: the plain sales list through the same engine: an invoice without lines and an invoice discount are in it, so its total is the
+    total of the posted sales invoices (they were left out, with only a note)."""
+    import custom_layout
+    layout = {'version': 2, 'kind': 'sales', 'date_from': filters['date_from'], 'date_to': filters['date_to'],
+              'filters': {('party' if key == 'customer' else key): filters[key] for key in ('customer', 'product', 'warehouse', 'currency') if filters.get(key)}}
+    result = custom_layout.build(database, layout, previous_books=previous_books, **page)
+    lines = [index for index, mark in enumerate(result['row_kinds']) if mark == 'line']
+    summary = [result['rows'][index] for index, mark in enumerate(result['row_kinds']) if mark == 'total']
+    result.pop('definition'); result.pop('row_kinds'); result.pop('number_columns')
+    return {**result, 'headers': HEADERS, 'rows': [result['rows'][index] for index in lines], 'summary_rows': summary, 'filters': filters}
 
 
 def migrate(connection):
@@ -162,9 +129,15 @@ def list_templates(database, user_id):
         ]
 
 
-def export_report(database, filters, *, max_rows=50000):
+def export_report(database, filters, *, max_rows=50000, previous_books=None):
     """Read a consistent snapshot; refuse oversized exports instead of silently truncating."""
     validated = validate_filters(filters)
+    if 'definition' in validated and json.loads(validated['definition'])['version'] == 2:
+        with database.connect() as connection:
+            if not connection.in_transaction: connection.execute('BEGIN')
+            result = _layout_report(database, validated, previous_books, everything=True)
+        if len(result['rows']) > max_rows: raise ValueError('Export exceeds its row limit; narrow the filters')
+        return result
     if 'definition' in validated:
         pages, records, offset = [], [], 0
         with database.connect() as connection:
@@ -181,30 +154,12 @@ def export_report(database, filters, *, max_rows=50000):
                 offset = page['next_offset']
         page.update(rows=pages, records=records, offset=0, has_more=False, next_offset=len(pages))
         return page
-    rows = []
     with database.connect() as connection:
-        if not connection.in_transaction:
-            connection.execute("BEGIN")
-        offset = 0
-        while True:
-            page = build_report(database, filters, limit=5000, offset=offset)
-            rows.extend(page["rows"])
-            if len(rows) > max_rows:
-                raise ValueError("Export exceeds 50,000 lines; narrow the filters")
-            if not page["has_more"]:
-                break
-            offset = page["next_offset"]
-    totals = {}
-    for row in rows:
-        totals[row[5]] = totals.get(row[5], Decimal(0)) + row[-1]
-    page.update(
-        rows=rows,
-        totals=totals,
-        offset=0,
-        has_more=False,
-        note="Complete filtered line report; native currencies, net of credit notes. Header-only invoices excluded.",
-    )
-    return page
+        if not connection.in_transaction: connection.execute("BEGIN")
+        result = _sales_report(database, validated, previous_books, everything=True)
+    if len(result['rows']) > max_rows: raise ValueError("Export exceeds 50,000 lines; narrow the filters")
+    return result
+
 
 LEDGER_DIMENSIONS = ('account', 'department', 'project', 'branch', 'month')
 LEDGER_MEASURES = ('debit', 'credit', 'balance', 'amount')

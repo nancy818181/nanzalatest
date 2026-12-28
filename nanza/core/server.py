@@ -290,9 +290,10 @@ class ApiHandler(BaseHTTPRequestHandler):
                 elif action in ("report", "report-export"):
                     filters = {k: self._query(parsed, k) for k in custom_report_builder.FILTERS if self._query(parsed, k)}
                     if action == "report-export":
-                        result = custom_report_builder.export_report(self.db, filters)
+                        result = custom_report_builder.export_report(self.db, filters, previous_books=self._year_db)
                     else:
-                        result = custom_report_builder.build_report(self.db, filters, limit=self._query(parsed, "limit", "500"), offset=self._query(parsed, "offset", "0"))
+                        result = custom_report_builder.build_report(self.db, filters, limit=self._query(parsed, "limit", "500"),
+                                                                    offset=self._query(parsed, "offset", "0"), previous_books=self._year_db)
                 elif action == "templates":
                     result = {"items": custom_report_builder.list_templates(self.db, user["id"])}
                 elif action == "preferences":

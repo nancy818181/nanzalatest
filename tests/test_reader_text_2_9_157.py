@@ -1,4 +1,4 @@
-"""2.9.157: rules found with 158 invented bills in English, French and Arabic (text, scan, photo, turned page). Here their texts only."""
+"""2.9.157: rules found with invented bills in English, French and Arabic (text, scan, photo, turned page). Here their texts only."""
 import tests_setup  # noqa: F401
 import tempfile
 import unittest
