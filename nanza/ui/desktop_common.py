@@ -599,6 +599,10 @@ def flow_toolbar(frame, gap=4):
             frame._flow_after=None
         frame.bind("<Destroy>",cancel_flow,add="+")
     widest = max((w.winfo_reqwidth() + l + r for w, _s, (l, r), _p in frame._flow_order if w.winfo_exists()), default=100)
+    if frame.winfo_manager() == "grid" and not {"e", "w"} <= set(str(frame.grid_info().get("sticky") or "")):
+        # 2.9.162: a row that does not follow its page keeps its own width, up to a laptop screen: it became as narrow as its widest button,
+        # and every button had a line of its own (Payroll Reports on a screen with large text)
+        widest = max(widest, min(1060, sum(w.winfo_reqwidth() + l + r for w, _s, (l, r), _p in frame._flow_order if w.winfo_exists())))
     frame.configure(width=widest)
     for widget, *_rest in order: widget.bind("<Configure>", lambda _e=None, f=frame: f._flow_schedule(), add="+")
     schedule()

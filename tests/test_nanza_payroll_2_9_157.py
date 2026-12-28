@@ -16,7 +16,9 @@ try:
     _probe = tk.Tk(); _probe.destroy(); HAVE_DISPLAY = True
 except Exception:
     HAVE_DISPLAY = False
-if HAVE_DISPLAY: import payroll_product as product
+if HAVE_DISPLAY:
+    import payroll_product as product
+    from desktop_common import flow_toolbar
 ROOT = Path(__file__).resolve().parent.parent
 ACCOUNTING = re.compile(r"(?i)journal|ledger|trial balance|chart of accounts|\bVAT\b|posting|\baccounting\b|\bDr \d|\bCr \d|invoice")
 
@@ -65,6 +67,12 @@ class NanzaPayroll(unittest.TestCase):
             row = next(r for r in client.payroll() if r["employee_id"] == employee["id"]); self.assertEqual(float(row["income_tax"]), 3190000.0, saved)
             self.assertEqual(app.payroll_tree.set(app.payroll_tree.get_children()[0], "status"), product._translated("approved"))
             self.assertEqual(len(app.main_tab_pages), 2); self.assertEqual(len(app.payroll_menu_buttons), len(app.payroll_notebook.tabs())); self.assertTrue(app.title().startswith("Nanza Payroll"))
+            # 2.9.162: another page opens from its top, and the buttons of the reports stay on one or two lines however narrow their row was made at first
+            outer = app.payroll_notebook
+            while not (isinstance(outer, tk.Canvas) and outer.cget("yscrollcommand")): outer = outer.master
+            app.payroll_notebook.select(1); app.update(); outer.yview_moveto(1); app.payroll_notebook.select(3); app.update(); self.assertEqual(outer.yview()[0], 0.0)
+            flow_toolbar(app.nssf_pay_button.master); app.update(); app.update()
+            places = [w.winfo_y() for w in app.nssf_pay_button.master.winfo_children()]; self.assertLess(max(places) - min(places), 60)
             app.payroll_notebook.select(1); app.payroll_tree.selection_set(str(row["id"])); app.salary_payment_dialog(); app.employee_dialog(employee); app.update()
             deadline = time.time() + 5
             while time.time() < deadline and not all(getattr(w, "_payroll_words", False) for w in app.winfo_children() if isinstance(w, tk.Toplevel)): app.update()

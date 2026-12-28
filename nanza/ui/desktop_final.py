@@ -316,7 +316,8 @@ class FinalFeaturesMixin:
         ttk.Combobox(controls, textvariable=self.pr_group, values=["Employees and Managers (separate)", "Employees only", "Managers only"], state="readonly",
                 width=31).grid(row=1, column=1, padx=4, pady=6)
         tk.Checkbutton(controls, text="Include draft payroll (preview only)", variable=self.pr_drafts, bg=LIGHT).grid(row=1, column=2, columnspan=3, sticky="w", padx=4)
-        buttons = tk.Frame(controls, bg=LIGHT); buttons.grid(row=3, column=0, columnspan=9, sticky="w", pady=(2, 0))  # 2.9.98: own row (it pushed the page off a laptop screen)
+        buttons = tk.Frame(controls, bg=LIGHT); buttons.grid(row=3, column=0, columnspan=9, sticky="ew", pady=(2, 0))
+        controls.columnconfigure(8, weight=1)  # 2.9.98: own row (it pushed the page off a laptop screen)
         tk.Button(buttons, text="Generate", command=self.generate_payroll_report, bg=GOLD, fg=NAVY, border=0, padx=16, pady=6, font=("Segoe UI", 9, "bold")).pack(side="left", padx=3)
         self.action_button(buttons, "Export Excel", lambda: self.export_payroll_report("xlsx")).pack(side="left", padx=3)
         self.action_button(buttons, "Export PDF", lambda: self.export_payroll_report("pdf")).pack(side="left", padx=3)
@@ -325,7 +326,7 @@ class FinalFeaturesMixin:
         self.action_button(buttons, "Filed NSSF Wages", self.edit_nssf_filed_wages).pack(side="left",padx=3)
         self.nssf_pay_button = tk.Button(buttons, text="Record NSSF Payment", command=self.record_nssf_payment, bg=GOLD, fg=NAVY, border=0, padx=12, pady=6, font=("Segoe UI", 9, "bold"))
         self.nssf_pay_button.pack(side="left", padx=3)
-        forms=tk.Frame(controls,bg=LIGHT); forms.grid(row=2,column=0,columnspan=9,sticky="w",pady=(0,5))
+        forms=tk.Frame(controls,bg=LIGHT); forms.grid(row=2,column=0,columnspan=9,sticky="ew",pady=(0,5))  # 2.9.162: the whole width (each button was on its own line)
         for label,code in (("CNSS Contributions Form","NSSF-DUE"),("CNSS Annual Settlement Form","NSSF-SETTLEMENT"),
                            ("CNSS Annual Employee Declaration","NSSF-ANNUAL")):
             self.action_button(forms,label,lambda key=code:self.download_payroll_form(key)).pack(side="left",padx=3)

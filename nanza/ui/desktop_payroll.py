@@ -21,6 +21,7 @@ def employee_visible_columns(column_keys, hidden_columns=None):
 class PayrollMixin:
     def build_payroll(self):
         nested=ttk.Notebook(self.payroll_tab); nested.pack(fill="both",expand=True,padx=8,pady=8); self.payroll_notebook=nested
+        nested.bind("<<NotebookTabChanged>>",lambda _e:self._page_from_its_top(nested),add="+")  # 2.9.162: a page opened in the middle, where the one before was
         employees=tk.Frame(nested,bg=LIGHT); run=tk.Frame(nested,
                 bg=LIGHT); settings_outer,settings_page=self.scrollable_page(nested); reports_page=tk.Frame(nested,bg=LIGHT); forms_page=tk.Frame(nested,
                 bg=LIGHT)

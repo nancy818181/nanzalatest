@@ -29,7 +29,7 @@ PAID_FROM = ("512 - Bank", "531 - Cash")
 # the sentences of the Payroll page that speak of the accounting -> what they say here (the longest first)
 WORDS = (
     ("Save the payroll to accounting before recording its payment", "Approve the payroll before recording its payment"),
-    ("Save Selected to Accounting", "Approve Selected"),
+    ("Save Selected to Accounting", "Approve Selected"), ("Save this payroll to the General Journal?", "Approve this payroll?"), (" posted successfully", " approved"),
     (" and its journal entry", ""), (" and their journal entries", ""),
     ("Accountant = enter and post", "Accountant = enter and approve"), ("Payroll and VAT access can be removed per user.", "Payroll access can be removed per user."),
         ("MOF / VAT Number", "MOF Number"),

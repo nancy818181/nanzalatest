@@ -1038,6 +1038,12 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, CfoReportsMixin,
                 variable=getattr(self,f"{name}_{start}_date",None)
                 if variable is not None: variable.set(f"{day}-{year}")
 
+    def _page_from_its_top(self,widget):
+        """The page that holds `widget` is shown from its beginning."""
+        while widget is not None:
+            widget=widget.master
+            if isinstance(widget,tk.Canvas) and widget.cget("yscrollcommand"): widget.yview_moveto(0)
+
     def _scroll_to_top(self,widget):
         try:
             for child in widget.winfo_children():
