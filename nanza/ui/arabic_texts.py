@@ -3937,7 +3937,8 @@ AR.update({  # 2.9.157: Custom reports
 PATTERNS = PATTERNS + (
     (r"Total - (.+)", "مجموع {1}"), (r"(.+) - previous", "{1} - السابق"), (r"Change in (.+)", "التغيّر في {1}"), (r"Custom report - (.+)", "تقرير مخصص - {1}"),
 )
-AR.update({"NSSF balance": "رصيد الضمان", "Move the old NSSF balance 4431 to 4311": "انقل رصيد الضمان القديم من 4431 إلى 4311"})  # 2.9.158
+AR.update({"NSSF balance": "رصيد الضمان", "Date of the voucher (DD-MM-YYYY)": "تاريخ القيد (يوم-شهر-سنة)",
+           "Move the old NSSF balance 4431 to 4311": "انقل رصيد الضمان القديم من 4431 إلى 4311"})  # 2.9.158
 AR.update({  # 2.9.157: Nanza Payroll
     'Approve Selected':
         'الموافقة على المحدد',

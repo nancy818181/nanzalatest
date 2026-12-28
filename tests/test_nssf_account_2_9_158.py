@@ -5,9 +5,12 @@ import tempfile
 import unittest
 from decimal import Decimal as D
 from pathlib import Path
+from unittest import mock
 
 import nssf_account
 from database import Database
+try: from tests import test_purchase_header_layout as layout
+except ImportError: import test_purchase_header_layout as layout
 
 
 class NssfAccount(unittest.TestCase):
@@ -78,6 +81,26 @@ class NssfAccount(unittest.TestCase):
     def test_only_an_administrator_moves_it(self):
         from server import admin_only
         self.assertTrue(admin_only("POST", "/api/payroll/nssf-move"))
+
+
+@unittest.skipUnless(layout.HAVE_DISPLAY, "needs a display for the program window")
+class Button(unittest.TestCase):
+    setUpClass = classmethod(layout.PurchaseHeaderLayoutTest.setUpClass.__func__)
+    tearDownClass = classmethod(layout.PurchaseHeaderLayoutTest.tearDownClass.__func__)
+    open = layout.PurchaseHeaderLayoutTest.open
+
+    def test_it_shows_the_balance_and_saves_only_after_a_yes(self):
+        import desktop_payroll
+        app = self.open(); client = app.client; year = app.current_fiscal_year; client.apply_lebanese_payroll_rules()
+        person = client.request("POST", "/api/employees", {"full_name": "Rami Haddad", "base_salary": "20000000", "currency": "LBP", "hire_date": "01-01-2020", "nationality": "Lebanese"})["employee"]
+        settings = client.payroll_settings(f"01-01-{year}"); settings["employee_account_map"]["nssf"] = "4431"; client.save_payroll_settings(settings)
+        client.post_payroll(client.save_payroll({"employee_id": person["id"], "period_date": f"31-01-{year}"})["id"])
+        settings["employee_account_map"]["nssf"] = "4311"; client.save_payroll_settings(settings)
+        def on(code): return round(sum(r["credit"] - r["debit"] for r in client.journal() if r["account_code"] == code), 2)
+        due = on("4431"); self.assertGreater(due, 0)
+        with mock.patch.object(desktop_payroll, "messagebox") as box, mock.patch("tkinter.simpledialog.askstring", return_value=f"31-12-{year}"):
+            box.askyesno.return_value = False; app.move_nssf_balance(); self.assertIn(f"{due:,.2f}", box.askyesno.call_args.args[1]); self.assertEqual((on("4431"), on("4311")), (due, 0))
+            box.askyesno.return_value = True; app.move_nssf_balance(); self.assertEqual((on("4431"), on("4311")), (0, due))
 
 
 if __name__ == "__main__": unittest.main()

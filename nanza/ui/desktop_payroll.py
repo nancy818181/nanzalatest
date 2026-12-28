@@ -208,7 +208,7 @@ class PayrollMixin:
             tk.Label(mapping_frame,text=label,bg=LIGHT).grid(row=index,column=0,padx=5,pady=2,sticky="w")
             self.account_search_box(mapping_frame,self.payroll_employee_accounts[key],16).grid(row=index,column=1,padx=5,pady=2)
             self.account_search_box(mapping_frame,self.payroll_manager_accounts[key],16).grid(row=index,column=2,padx=5,pady=2)
-        self.action_button(mapping_frame,"Move the old NSSF balance 4431 to 4311",self.move_nssf_balance).grid(row=len(labels)+1,column=0,columnspan=3,padx=5,pady=8,sticky="w")
+        self.action_button(mapping_frame,"Move the old NSSF balance 4431 to 4311",self.move_nssf_balance).grid(row=1,column=3,rowspan=2,padx=24,sticky="w")
         self.build_payroll_reports_page(reports_page)
         self.build_cnss_forms_page(forms_page)
         self.load_payroll()
@@ -871,7 +871,10 @@ class PayrollMixin:
 
     def move_nssf_balance(self):
         """2.9.158: shows what the payroll left on 4431, then one voucher when the user agrees."""
-        title="NSSF balance"; day=self.fiscal_today()
+        from tkinter import simpledialog
+        title="NSSF balance"
+        day=simpledialog.askstring(title,"Date of the voucher (DD-MM-YYYY)",initialvalue=f"31-12-{self.current_fiscal_year}",parent=self)
+        if not day: return
         show=lambda part: ", ".join(f"{code} {value:,.2f}" for code,value in part.items())
         try: found=self.client.move_nssf_balance(day,preview=True)
         except Exception as exc: return messagebox.showerror(title,str(exc))
