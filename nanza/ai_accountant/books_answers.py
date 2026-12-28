@@ -240,7 +240,8 @@ def vat_summary(database, entities, day, user):
     # 2.9.157: from the quarterly return itself, so sales booked by voucher, the partial deduction and the credit are in (it read invoices only)
     import vat_return
     first, last = int(start[:4]) * 4 + (int(start[5:7]) - 1) // 3, int(end[:4]) * 4 + (int(end[5:7]) - 1) // 3
-    results = [vat_return.build_vat_return(database, i // 4, i % 4 + 1) for i in range(first, min(last, first + 7) + 1)]
+    before = database.previous_year_db()  # 2.9.162: the credit of the year before was missing in Q1 and in the quarters after it
+    results = [vat_return.build_vat_return(database, i // 4, i % 4 + 1, None, False, before) for i in range(first, min(last, first + 7) + 1)]
     money = lambda value, r: f"{r['vat_currency']} {number(value):,.0f}" if r["vat_currency"] == "LBP" else f"{r['vat_currency']} {number(value):,.2f}"
     names = [f"Q{r['quarter']} {r['year']}" for r in results]; rows = []
     for name, r in zip(names, results):

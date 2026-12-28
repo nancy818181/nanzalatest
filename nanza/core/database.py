@@ -1030,6 +1030,11 @@ class Database(InvoicesStore, JournalStore, DocumentsStore, PaymentsStore, Rates
         """The file of the year before when that year is closed (set by the company manager), else None."""
         return None
 
+    @staticmethod
+    def previous_year_db():
+        """The database of the year before (set by the company manager), else None: Q1 begins with the VAT credit of its Q4."""
+        return None
+
     def _ensure_party_account(self, db, party):
         if party["kind"] not in ("customer","supplier","both"): return None
         category=(party["account_category"] or ("client" if party["kind"]=="customer" else "supplier")) if "account_category" in party.keys() else ("client" if \

@@ -2,6 +2,11 @@
 
 Python desktop accounting, company-scoped data service, and a Flutter mobile companion.
 
+## Version 2.9.162
+
+- Books Health Check: a Q1 VAT return that begins with a credit of the year before was reported as "changed after the VAT return was saved" although nothing had changed.
+- AI Accountant: the VAT of a year now begins with the credit of the year before, as in Quarterly VAT.
+
 ## Version 2.9.161
 
 - An item keeps the supplier of its last purchase in the new year: the supplier was empty after the closing when it was not typed on the item itself.

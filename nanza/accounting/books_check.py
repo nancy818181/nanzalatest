@@ -326,10 +326,10 @@ def _vat_returns(db, add):
         saved = [(r[0], r[1]) for r in connection.execute("SELECT year, quarter FROM vat_returns ORDER BY year, quarter")]
     if not saved:
         add(OK, "Saved VAT returns unchanged", "No VAT return saved yet"); return
-    changed, failed = [], []
+    changed, failed, before = [], [], db.previous_year_db()  # 2.9.162: without it every Q1 that begins with a credit looked changed
     for year, quarter in saved:
         try:
-            if vat_return.build_vat_return(db, year, quarter).get("changed_since_saved"): changed.append({"number": f"{year} Q{quarter}"})
+            if vat_return.build_vat_return(db, year, quarter, None, False, before).get("changed_since_saved"): changed.append({"number": f"{year} Q{quarter}"})
         except (ValueError, KeyError, TypeError, ArithmeticError, sqlite3.Error) as exc:
             failed.append({"number": f"{year} Q{quarter}", "error": str(exc)})
     if changed: add(ERROR, "Saved VAT returns unchanged", "Documents changed after the VAT return was saved: " + _quote(changed),
