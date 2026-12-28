@@ -6,6 +6,8 @@ Python desktop accounting, company-scoped data service, and a Flutter mobile com
 
 A PDF read with certainty fills the entry directly, without the check window. Electricity, water, telephone, internet and gasoline bills are saved without VAT recovery (Law 40, Article 30, from 10-02-2026). Electricité du Liban and OGERO bills are read. An exchange rate entered upside down is read the right way, and a one-page scan is read faster.
 
+**Payroll**: the salary tax is cumulative over the year (employer guide of the Ministry of Finance); a saved month can be corrected, deleted or added late. **VAT**: utilities by voucher, exempt use, supplier credit notes and deleted invoices of a saved quarter are right. **Custom reports**: period, accounts, filters, grouping, sorting, subtotals and comparison, saved under a name. **AI Accountant**: English, French, Arabic and Lebanese, names and periods in the question, and "I do not know" when the books do not hold the answer. **Reader**: turned pages, Arabic letterheads, and the account you corrected is used for the supplier's next bill. **Nanza Payroll** is a second program with its own installer and data; it has no accounting. Some older tests were changed because a rule changed; the reasons are in the change notes.
+
 See `docs/CHANGES_20261227_lebanese_bills.md`.
 
 ## Version 2.9.156
