@@ -20,7 +20,8 @@ UI = Path(__file__).resolve().parents[1] / "nanza" / "ui"
 class ExactAmounts(unittest.TestCase):
     def test_every_digit_is_kept(self):
         for value, shown in ((12345.67, "12345.67"), (154321.98, "154321.98"), (98765432.19, "98765432.19"), (1234567.0, "1234567"), (1234567890120.0, "1234567890120"),
-                             ("1234567890.55", "1234567890.55"), (1.5, "1.5"), (0.0001, "0.0001"), (100.0, "100"), (0, "0"), (None, "0"), ("", "0"), (-12345.67, "-12345.67"), (1e16, "10000000000000000")):
+                             ("1234567890.55", "1234567890.55"), (1.5, "1.5"), (0.0001, "0.0001"), (100.0, "100"), (0, "0"), (None, "0"), ("", "0"),
+                             (-12345.67, "-12345.67"), (1e16, "10000000000000000")):
             self.assertEqual(exact(value), shown)
 
     def test_no_form_opens_an_amount_with_six_digits(self):
@@ -67,7 +68,8 @@ class ExactAmounts(unittest.TestCase):
     def test_the_same_payment_twice_is_asked(self):
         from unittest import mock
         from desktop_stage3 import Stage3Mixin
-        app = Stage3Mixin(); row = {"id": 7, "payment_number": "PV-7", "party_id": 1, "party_name": "A", "payment_date": "2026-03-15", "currency": "USD", "amount": 552.0, "reference": "P9", "status": "Active"}
+        app = Stage3Mixin()
+        row = {"id": 7, "payment_number": "PV-7", "party_id": 1, "party_name": "A", "payment_date": "2026-03-15", "currency": "USD", "amount": 552.0, "reference": "P9", "status": "Active"}
         form = {"rows": {"7": row}}; new = {"party_id": 1, "payment_date": "15-03-2026", "currency": "USD", "amount": 552.0}
         with mock.patch("desktop_stage3.messagebox.askyesno", return_value=False) as ask:
             self.assertFalse(app.confirm_not_paid_twice(form, new)); self.assertIn("PV-7 (P9)", ask.call_args.args[1])
@@ -119,7 +121,8 @@ class Books(unittest.TestCase):
         def look(): return vat_return.ledger_check(self.db, vat_return.build_vat_return(self.db, 2026, 1, None, False, None))
         self.assertTrue(look()["agreed"])
         with self.db.connect() as c:
-            codes = {vat_return.vat_account_role(r[0]): r[0] for r in c.execute("SELECT DISTINCT a.code FROM journal_lines j JOIN accounts a ON a.id=j.account_id") if vat_return.vat_account_role(r[0])}
+            codes = {vat_return.vat_account_role(r[0]): r[0] for r in c.execute(
+                "SELECT DISTINCT a.code FROM journal_lines j JOIN accounts a ON a.id=j.account_id") if vat_return.vat_account_role(r[0])}
         self.voucher("31-03-2026", (codes["output"], "D", "110"), (codes["input"], "C", "44"), ("4425", "C", "66")); found = look()
         self.assertEqual((found["agreed"], D(found["ledger_output"]), D(found["ledger_input"])), (True, D(9845000), D(3938000)))
         self.voucher("31-03-2026", (codes["output"], "D", "10"), ("6011", "C", "10"))  # VAT moved to a cost is no closing: 895,000 LBP of difference
@@ -127,8 +130,10 @@ class Books(unittest.TestCase):
 
     def test_a_copy_is_a_draft_until_it_is_saved(self):
         # 100 + 11 VAT + 50 without VAT = 161; the copy adds nothing before it is posted
-        first = self.db.create_manual_invoice({"invoice_number": "C1", "invoice_date": "10-02-2026", "party_name": "Test copy", "kind": "purchase", "currency": "USD", "status": "posted", "payment_method": "Cash",
-                                               "amount_paid": "161"}, [{"description": "a", "quantity": 1, "unit_price": "100", "vat_rate": 11}, {"description": "b", "quantity": 1, "unit_price": "50", "vat_rate": 0}], 1)
+        first = self.db.create_manual_invoice({"invoice_number": "C1", "invoice_date": "10-02-2026", "party_name": "Test copy", "kind": "purchase", "currency": "USD",
+                                               "status": "posted", "payment_method": "Cash",
+                                               "amount_paid": "161"}, [{"description": "a", "quantity": 1, "unit_price": "100", "vat_rate": 11},
+                                                                  {"description": "b", "quantity": 1, "unit_price": "50", "vat_rate": 0}], 1)
         before = self.db.trial_balance(); source = self.db.get_invoice(first); account = source["supplier_account"]; copy = self.db.duplicate_invoice(first, 1)
         self.assertEqual((copy["status"], D(str(copy["total"])), D(str(copy["amount_paid"]))), ("review", D(161), 0)); self.assertNotEqual(copy["invoice_number"], "C1")
         for key in ("deductible_subtotal", "non_deductible_subtotal", "vat", "expense_account", "expense_no_vat_account", "party_name"): self.assertEqual(str(copy[key]), str(source[key]), key)
@@ -143,7 +148,8 @@ class Books(unittest.TestCase):
 
     def states(self, number):
         with self.db.connect() as c:
-            return {r[0]: r[1] for r in c.execute("SELECT e.source_type,e.posting_status FROM journal_entries e JOIN invoices i ON i.id=e.source_id WHERE e.source_type LIKE 'invoice%' AND i.invoice_number=?", (number,))}
+            return {r[0]: r[1] for r in c.execute(
+                "SELECT e.source_type,e.posting_status FROM journal_entries e JOIN invoices i ON i.id=e.source_id WHERE e.source_type LIKE 'invoice%' AND i.invoice_number=?", (number,))}
 
     def test_a_draft_and_its_payment_enter_the_books_together(self):
         """100 + 11 paid in cash: nothing in the books as a draft; cash -111 and nothing owed once posted, by the editor or by the approval."""

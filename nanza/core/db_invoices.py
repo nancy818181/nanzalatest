@@ -666,7 +666,8 @@ class InvoicesStore(InvoiceReturnsStore, InvoiceAttachmentsStore, InvoiceNumbers
                 db.execute("UPDATE journal_entries SET entry_date=?,description=?,currency=?,branch_id=? WHERE id=?",
                            (str(item["invoice_date"]).strip(), description, currency,branch_id, entry_id))
                 state = "posted" if status == "posted" else "draft"
-                if db.execute("SELECT posting_status FROM journal_entries WHERE id=?", (entry_id,)).fetchone()["posting_status"] != state:  # 2.9.163: a draft saved as "posted" in the invoice editor showed Posted, and its entry stayed a draft in no report
+                # 2.9.163: a draft saved as "posted" in the invoice editor showed Posted, and its entry stayed a draft in no report
+                if db.execute("SELECT posting_status FROM journal_entries WHERE id=?", (entry_id,)).fetchone()["posting_status"] != state:
                     stamp = (utcnow(), user_id) if state == "posted" else (None, None)
                     db.execute("UPDATE journal_entries SET posting_status=?,posted_at=?,posted_by=? WHERE id=?", (state, *stamp, entry_id))
                     db.execute("UPDATE journal_entries SET posting_status=?,posted_at=?,posted_by=? WHERE source_type='invoice_payment' AND source_id=?", (state, *stamp, invoice_id))
@@ -787,7 +788,8 @@ class InvoicesStore(InvoiceReturnsStore, InvoiceAttachmentsStore, InvoiceNumbers
             items = [dict(item) for item in db.execute("SELECT * FROM invoice_items WHERE invoice_id=? ORDER BY id", (invoice_id,))]
         new_number = self.next_invoice_number(source["kind"], source["invoice_date"])
         payload = {key:source.get(key) for key in ("org","invoice_date","party_name","kind","entry_type","currency","exchange_rate",
-            "subtotal","deductible_subtotal","non_deductible_subtotal","vat","total","supplier_account","vat_account","branch_id","description","expense_account","expense_no_vat_account","supplier_side","vat_side","expense_side",
+            "subtotal","deductible_subtotal","non_deductible_subtotal","vat","total","supplier_account","vat_account","branch_id","description",
+            "expense_account","expense_no_vat_account","supplier_side","vat_side","expense_side",
                     "expense_no_vat_side","due_date")}
         payload.update({"debit":source.get("debit_override"),"credit":source.get("credit_override")})
         payload.update({"invoice_number":new_number,"amount_paid":0,"payment_method":"On Account (Not Cash)","status":"review","source_file":"Duplicated invoice","source_row":None})
