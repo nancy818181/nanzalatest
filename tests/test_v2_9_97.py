@@ -211,7 +211,7 @@ class AttachmentViewerTest(unittest.TestCase):
 
 
 class CancelPurchaseTest(unittest.TestCase):
-    """2.9.97: a purchase saved with a wrong total is cancelled from the Purchases screen (reversing entry, kept for the audit)."""
+    """2.9.97: a purchase saved with a wrong total is cancelled from the Purchases screen (28-12-2026: deleted, no reversing entry)."""
 
     def test_cancel_wrong_purchase(self):
         folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True); self.addCleanup(folder.cleanup)
@@ -221,15 +221,7 @@ class CancelPurchaseTest(unittest.TestCase):
                                          [{"description": "Paper", "quantity": 10, "unit_price": 400, "vat_rate": 11}], 1)  # 10 instead of 1
         wrong_id = wrong if isinstance(wrong, int) else wrong["invoice_id"]
         db.cancel_invoice(wrong_id, "Wrong total", 1)
-        invoice = next(i for i in db.list_invoices() if i["id"] == wrong_id)
-        self.assertEqual(invoice["status"], "cancelled")
-        rows = db.trial_balance(to_date="31-12-2026")
-        self.assertTrue(all(abs(r["closing_balance"]) < 0.005 for r in rows))  # the purchase and its reversal cancel out
-        self.assertTrue(any(e["entry_number"].startswith("REV-") for e in db.journal()))  # the reversing entry is kept
-        try:
-            import desktop_purchases
-        except ImportError as exc: self.skipTest(f"tkinter not available: {exc}")
-        self.assertTrue(callable(getattr(desktop_purchases.PurchasesMixin, "cancel_purchase", None)))
+        self.assertEqual(db.list_invoices(), []); self.assertEqual(db.journal(), []); self.assertEqual(db.trial_balance(to_date="31-12-2026"), [])
 
 
 

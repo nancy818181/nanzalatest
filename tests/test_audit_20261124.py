@@ -222,9 +222,7 @@ class AuditRegressionTest(unittest.TestCase):
                     'first_column':'USD','second_column':'account'})
                 self.assertEqual(sum(r['signed']['USD'] for r in lines),0)
                 self.assertEqual(sum(r['signed']['account'] for r in lines),0)
-                with self.db.connect() as c:
-                    row=c.execute('SELECT * FROM payments WHERE id=?',(pid,)).fetchone()
-                    self.db._reverse_payment_entry(c,row,1,'16-02-2026')
+                self.db.delete_payment(pid,1)  # owner decision 28-12-2026: deleted with its exchange entries, the invoice is open again
                 trial=self.db.trial_balance(account_code=party['account_number'],include_subaccounts=False)
                 expected_balance=Decimal('110')*(1 if kind=='sale' else -1)
                 self.assertEqual(sum(Decimal(str(r['usd_closing_balance'])) for r in trial),expected_balance)

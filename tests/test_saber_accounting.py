@@ -150,11 +150,12 @@ class SaberAccountingTest(unittest.TestCase):
             duplicate=db.duplicate_invoice(invoice_id,user["id"])
             self.assertEqual(duplicate["invoice_number"],"SAL-2026-000002")
             cancelled=db.cancel_invoice(invoice_id,"Customer request",user["id"])
-            self.assertEqual(cancelled["status"],"cancelled")
+            self.assertEqual(cancelled["deleted"],invoice_id)  # owner decision 28-12-2026: Cancel is a real delete
             journal=db.journal(currency="USD")
             debit=sum(row["debit"] for row in journal); credit=sum(row["credit"] for row in journal)
             self.assertAlmostEqual(debit,credit)
-            self.assertTrue(any(row["entry_number"].startswith("REV-") for row in journal))
+            self.assertFalse(any(row["entry_number"].startswith("REV-") for row in journal))
+            self.assertNotIn(invoice_id,[row["id"] for row in db.list_invoices()])
             attachment_id=db.add_attachment(duplicate["id"],"invoice.pdf","application/pdf",b"PDF",user["id"])
             self.assertEqual(db.get_attachment(attachment_id)["content"],b"PDF")
             self.assertGreaterEqual(len(db.invoice_history(invoice_id)),2)
@@ -582,7 +583,7 @@ class SaberAccountingTest(unittest.TestCase):
             self.assertEqual(result["deleted"],1); self.assertTrue(Path(result["backup"]).exists())
             invoices=db.list_invoices(); self.assertEqual(len(invoices),1); self.assertEqual(invoices[0]["invoice_number"],"2")
             db.delete_invoice(invoices[0]["id"],user["id"],reason="synthetic test void")
-            self.assertEqual(db.list_invoices()[0]["status"],"void")
+            self.assertEqual(db.list_invoices(),[])
 
     def test_multi_company_and_separate_fiscal_year_databases(self):
         with tempfile.TemporaryDirectory() as folder:

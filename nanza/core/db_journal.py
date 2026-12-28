@@ -197,7 +197,7 @@ class JournalStore(VoucherAttachmentsStore):
             if entry["source_type"]!="journal_voucher" and (not invoice or invoice["source_file"]!="Journal Voucher"):
                 raise ValueError("Only Journal Voucher entries can be deleted here")
             if entry["source_type"] == "journal_voucher" and entry["posting_status"] == "posted":
-                raise ValueError("Posted journal vouchers are immutable; create a reversal instead")
+                raise ValueError("A posted journal voucher is immutable for you; an administrator can edit or delete it")
             held_lines=db.execute("SELECT COUNT(*) FROM held_journal_lines WHERE entry_id=?",(int(entry_id),)).fetchone()[0]
             live_lines=db.execute("SELECT COUNT(*) FROM journal_lines WHERE entry_id=?",(int(entry_id),)).fetchone()[0]
             details={"entry_number":entry["entry_number"],"description":entry["description"],
@@ -211,16 +211,27 @@ class JournalStore(VoucherAttachmentsStore):
                 (user_id,"delete","journal_voucher",int(entry_id),json.dumps(details),utcnow()))
         return {"deleted":int(entry_id)}
 
-    # Owner decision 22-12-2026 (replaces "never removed" of 25-10-2026 for the administrator only): a receipt / payment, an
-    # invoice or a manual voucher can be deleted for good, posted or not. The books lock, the closed year and the saved VAT
-    # return still refuse it, and the audit log keeps a full copy of the document and of every entry that was removed.
+    # Owner decisions 22-12-2026 and 28-12-2026: nothing is void or cancelled by an opposite entry any more. A receipt / payment, an
+    # invoice or a voucher is deleted from the data of the company with every entry it made, posted or not, and an opening, a closing,
+    # a DOE, a VAT settlement or a stock variation is deleted and made again. The books lock, the closed year and the saved VAT return
+    # still refuse it, and the audit log keeps a full copy of the document and of every entry that was removed.
     PERMANENT_DELETE_SOURCES = {
-        "payment": ("payment", "payment_reversal", "payment_fx"),
+        "payment": ("payment", "payment_reversal", "payment_fx", "payment_fx_reversal", "payment_vat_apply", "payment_vat_apply_reversal"),
         "invoice": ("invoice", "invoice_payment", "invoice_void", "invoice_reversal", "journal_voucher"),
     }
 
+    @staticmethod
+    def _with_reversals(db, rows):
+        """These entries, then those that reverse them (each one once)."""
+        found = {row["id"]: dict(row) for row in rows}
+        waiting = list(found)
+        while waiting:
+            for row in db.execute("SELECT * FROM journal_entries WHERE reversal_of=?", (waiting.pop(),)).fetchall():
+                if row["id"] not in found: found[row["id"]] = dict(row); waiting.append(row["id"])
+        return list(found.values())
+
     def _permanent_delete_entries(self, db, kind, record_id):
-        """The entries of the document, then those that reverse them (each one once)."""
+        """The entries of the document, then those that reverse them."""
         if kind == "journal_voucher":
             rows = db.execute("SELECT * FROM journal_entries WHERE id=?", (record_id,)).fetchall()
         else:
@@ -229,22 +240,93 @@ class JournalStore(VoucherAttachmentsStore):
                               (record_id, *sources)).fetchall()
             if kind == "invoice":
                 rows += db.execute("SELECT * FROM journal_entries WHERE source_type='vat_reclass' AND entry_number=?", (f"VATND-INV-{record_id}",)).fetchall()
-        found = {row["id"]: dict(row) for row in rows}
-        waiting = list(found)
-        while waiting:
-            for row in db.execute("SELECT * FROM journal_entries WHERE reversal_of=?", (waiting.pop(),)).fetchall():
-                if row["id"] not in found: found[row["id"]] = dict(row); waiting.append(row["id"])
-        return list(found.values())
+        return self._with_reversals(db, rows)
+
+    @staticmethod
+    def _asset_links(db, entry_id, number):
+        """What the asset register keeps for this voucher: (periods depreciated by it, assets it disposed of). Refused when a later step depends on it."""
+        try:
+            periods = [dict(r) for r in db.execute("SELECT p.*,a.asset_code,a.status FROM fixed_asset_postings p JOIN fixed_assets a ON a.id=p.asset_id WHERE p.entry_id=?", (entry_id,))]
+            disposed = [r["id"] for r in db.execute("SELECT id FROM fixed_assets WHERE disposal_entry_id=? AND status='disposed'", (entry_id,))]
+        except sqlite3.OperationalError: return [], []  # a file without the fixed-asset tables
+        for period in periods:
+            if period["status"] == "disposed": raise ValueError(f"{number}: asset {period['asset_code']} was sold or scrapped, delete the voucher of its disposal first")
+            later = db.execute("SELECT period_end FROM fixed_asset_postings WHERE asset_id=? AND period_end>? AND entry_id IS NOT NULL AND entry_id<>? ORDER BY period_end LIMIT 1",
+                               (period["asset_id"], period["period_end"], entry_id)).fetchone()
+            if later: raise ValueError(f"{number}: asset {period['asset_code']}, delete the depreciation of {later['period_end']} first (later periods are posted)")
+        return periods, disposed
+
+    def _erase_entries(self, db, entries):
+        """Remove these entries with their lines; returns their copy for the audit log. Bank matches and salary payments refuse it."""
+        tables = {name[0] for name in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        copies, links = [], []
+        for entry in entries:
+            number, entry_id = entry["entry_number"], entry["id"]
+            if db.execute("SELECT 1 FROM salary_payments WHERE entry_id=? OR reversal_entry_id=?", (entry_id, entry_id)).fetchone():
+                raise ValueError(f"{number} belongs to a salary payment: use that screen")
+            for table in ("bank_statement_matches", "bank_statement_lines"):
+                if table in tables and db.execute(f"SELECT 1 FROM {table} WHERE journal_line_id IN (SELECT id FROM journal_lines WHERE entry_id=?)", (entry_id,)).fetchone():
+                    raise ValueError(f"{number} is matched with the bank statement: remove the match first")
+            links.append(self._asset_links(db, entry_id, number))
+            copies.append({"entry": entry,
+                           "lines": [dict(r) for r in db.execute("""SELECT j.*,a.code account_code FROM journal_lines j
+                               JOIN accounts a ON a.id=j.account_id WHERE j.entry_id=? ORDER BY j.id""", (entry_id,))],
+                           "held_lines": [dict(r) for r in db.execute("SELECT * FROM held_journal_lines WHERE entry_id=?", (entry_id,))]})
+        for (periods, disposed), copy in zip(links, copies):
+            if periods: copy["asset_periods"] = periods
+            for period in periods: db.execute("DELETE FROM fixed_asset_postings WHERE id=?", (period["id"],))
+            for asset_id in disposed:
+                db.execute("UPDATE fixed_assets SET status='active',disposed_on=NULL,disposal_entry_id=NULL WHERE id=?", (asset_id,))
+        for entry in reversed(entries):  # the reversals before the entries they reverse
+            entry_id = entry["id"]
+            if entry["source_type"] == "journal_voucher" and entry["source_id"] is None and entry["posting_status"] == "posted":
+                # the same way as Unpost: the triggers that protect posted vouchers stay in force
+                db.execute("INSERT INTO admin_unposted_vouchers VALUES(?,?)", (entry_id, "delete"))
+                db.execute("UPDATE journal_entries SET posting_status='draft',approval_status='admin_draft' WHERE id=?", (entry_id,))
+            for name in ("held_journal_lines", "admin_unposted_vouchers", "journal_lines"):
+                db.execute(f"DELETE FROM {name} WHERE entry_id=?", (entry_id,))
+            db.execute("DELETE FROM journal_entries WHERE id=?", (entry_id,))
+            db.execute("DELETE FROM tax_flags WHERE source_type='journal_voucher' AND source_id=?", (entry_id,))
+        return copies
+
+    @staticmethod
+    def _vat_days_moved(db, entries):
+        """One date of every quarter where these entries together still change a VAT account (an original and its reversal in one quarter do not)."""
+        left = {}
+        for entry in entries:
+            day = iso_date(entry["entry_date"]); quarter = (day[:4], (int(day[5:7]) - 1) // 3)
+            for line in db.execute("SELECT a.code,j.debit,j.credit FROM journal_lines j JOIN accounts a ON a.id=j.account_id WHERE j.entry_id=? AND a.code LIKE '442%'", (entry["id"],)):
+                key = (quarter, line["code"], entry["currency"]); left.setdefault(key, [day, Decimal("0")]); left[key][1] += Decimal(str(line["debit"] or 0)) - Decimal(str(line["credit"] or 0))
+        return sorted({day for day, amount in left.values() if amount})
 
     @atomic
+    def remove_vouchers(self, entry_ids, user_id, reason):
+        """The program's own vouchers (opening, closing, DOE, VAT settlement, stock variation), with any old reversal of them: deleted, to be
+        made again. Returns how many of `entry_ids` went."""
+        with self.connect() as db:
+            rows = [row for row in (db.execute("SELECT * FROM journal_entries WHERE id=?", (int(entry_id),)).fetchone() for entry_id in entry_ids) if row]
+            if not rows: return 0
+            entries = self._with_reversals(db, rows)
+            for day in {entry["entry_date"] for entry in entries}: self._assert_period_open(day); self._assert_books_unlocked(day)
+            copies = self._erase_entries(db, entries)
+            db.execute("INSERT INTO audit_log(user_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?)",
+                       (user_id, "delete", "journal_voucher", rows[0]["id"], json.dumps({"reason": reason, "number": rows[0]["entry_number"], "entries": copies}, default=str), utcnow()))
+        return len(rows)
+
     def delete_permanently(self, kind, record_id, user):
         """Administrator: remove a payment, an invoice or a manual voucher and its entries, as if never entered."""
-        import inventory
         if user["role"] != "admin": raise PermissionError("Administrator permission required")
+        return self._delete_document(kind, record_id, user["id"])
+
+    @atomic
+    def _delete_document(self, kind, record_id, user_id, replaced_by=None):
+        """replaced_by: the document is being edited, its new version is saved already (the links were checked and moved)."""
+        import inventory
         record_id = int(record_id)
         table = {"payment": "payments", "invoice": "invoices", "journal_voucher": "journal_entries"}.get(kind)
         if not table: raise ValueError("Only invoices, receipts / payments and journal vouchers can be deleted here")
         with self.connect() as db:
+            def rows_of(sql, *values): return [dict(item) for item in db.execute(sql, values)]
             row = db.execute(f"SELECT * FROM {table} WHERE id=?", (record_id,)).fetchone()
             if not row: raise KeyError(record_id)
             row = dict(row)
@@ -252,10 +334,7 @@ class JournalStore(VoucherAttachmentsStore):
                 if row["source_type"] != "journal_voucher" or row["source_id"] is not None:
                     raise ValueError("This system entry must be deleted from its original module")
                 if row["reversal_of"]: raise ValueError("This voucher is the reversal of another one: delete the original voucher, both are removed")
-            if kind == "payment" and (db.execute("SELECT 1 FROM payment_vat_advances WHERE payment_id=?", (record_id,)).fetchone()):
-                raise ValueError("A taxable advance cannot be deleted; void it instead")
-            if kind == "invoice":
-                if row["status"] == "deleted": raise ValueError("Invoice is already deleted")
+            if kind == "invoice" and replaced_by is None:
                 self._assert_no_active_linked_returns(db, record_id, "delete")
                 self._assert_no_active_linked_assets(db, record_id, "delete")
                 if db.execute("SELECT 1 FROM payment_allocations WHERE invoice_id=? LIMIT 1", (record_id,)).fetchone():
@@ -264,64 +343,118 @@ class JournalStore(VoucherAttachmentsStore):
                     raise ValueError("Invoice has linked documents. Resolve them before deleting it")
             entries = self._permanent_delete_entries(db, kind, record_id)
             document_date = row[{"payment": "payment_date", "invoice": "invoice_date", "journal_voucher": "entry_date"}[kind]]
+            advance = kind == "payment" and rows_of("SELECT * FROM payment_vat_advances WHERE payment_id=?", record_id)
+            # an ordinary receipt / payment and a void document are in no VAT return: only what their entries move on a VAT account is checked
+            by_entries = kind == "payment" or (row.get("status") in ("void", "cancelled", "deleted") if kind == "invoice" else len(entries) > 1)
             for day in {document_date, *(entry["entry_date"] for entry in entries)}:
-                self._assert_period_open(day); self._assert_books_unlocked(day); self._assert_vat_open(day)
-            tables = {name[0] for name in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-            for entry in entries:
-                number, entry_id = entry["entry_number"], entry["id"]
-                if (db.execute("SELECT 1 FROM fixed_asset_postings WHERE entry_id=?", (entry_id,)).fetchone()
-                        or db.execute("SELECT 1 FROM salary_payments WHERE entry_id=? OR reversal_entry_id=?", (entry_id, entry_id)).fetchone()):
-                    raise ValueError(f"{number} belongs to a fixed asset or a salary payment: use that screen")
-                if (("bank_statement_matches" in tables and db.execute("""SELECT 1 FROM bank_statement_matches WHERE journal_line_id IN
-                        (SELECT id FROM journal_lines WHERE entry_id=?)""", (entry_id,)).fetchone())
-                        or ("bank_statement_lines" in tables and db.execute("""SELECT 1 FROM bank_statement_lines WHERE journal_line_id IN
-                        (SELECT id FROM journal_lines WHERE entry_id=?)""", (entry_id,)).fetchone())):
-                    raise ValueError(f"{number} is matched with the bank statement: remove the match first")
-            def rows_of(sql, *values): return [dict(item) for item in db.execute(sql, values)]
-            snapshot = {"number": row.get("entry_number") or row.get("payment_number") or row.get("invoice_number"), "document": row,
-                        "entries": [{"entry": entry,
-                                     "lines": rows_of("SELECT j.*,a.code account_code FROM journal_lines j JOIN accounts a ON a.id=j.account_id WHERE j.entry_id=? ORDER BY j.id", entry["id"]),
-                                     "held_lines": rows_of("SELECT * FROM held_journal_lines WHERE entry_id=?", entry["id"])} for entry in entries]}
-            if kind == "payment": snapshot["allocations"] = rows_of("SELECT * FROM payment_allocations WHERE payment_id=?", record_id)
+                self._assert_period_open(day); self._assert_books_unlocked(day)
+                if not by_entries: self._assert_vat_open(day)
+            for day in self._vat_days_moved(db, entries) if by_entries else (): self._assert_vat_open(day)
+            snapshot = {"number": row.get("entry_number") or row.get("payment_number") or row.get("invoice_number"), "document": row}
+            if replaced_by is not None: snapshot["replaced_by"] = int(replaced_by)
+            if kind == "payment":
+                snapshot["allocations"] = rows_of("SELECT * FROM payment_allocations WHERE payment_id=?", record_id)
+                if advance:
+                    snapshot["vat_advance"] = advance; snapshot["vat_applied"] = rows_of("SELECT * FROM payment_vat_advance_applications WHERE advance_payment_id=?", record_id)
+                    db.execute("DELETE FROM payment_vat_advance_applications WHERE advance_payment_id=?", (record_id,))
+                    db.execute("DELETE FROM payment_vat_advances WHERE payment_id=?", (record_id,))
             if kind == "invoice":
                 snapshot["items"] = rows_of("SELECT * FROM invoice_items WHERE invoice_id=?", record_id)
+                snapshot["files"] = [r["file_name"] for r in rows_of("SELECT file_name FROM invoice_attachments WHERE invoice_id=?", record_id)]
                 void_number = f"VOID-INV-{record_id}-STK-"
                 stock = rows_of("SELECT * FROM stock_documents WHERE invoice_id=? OR substr(number,1,?)=? ORDER BY id", record_id, len(void_number), void_number)
                 snapshot["stock"] = [{"document": doc, "movements": rows_of("SELECT * FROM stock_movements WHERE document_id=?", doc["id"])} for doc in stock]
                 for doc in stock:
                     db.execute("DELETE FROM stock_movements WHERE document_id=?", (doc["id"],)); db.execute("DELETE FROM stock_documents WHERE id=?", (doc["id"],))
-            for entry in reversed(entries):  # the reversals before the entries they reverse
-                entry_id = entry["id"]
-                if entry["source_type"] == "journal_voucher" and entry["source_id"] is None and entry["posting_status"] == "posted":
-                    # the same way as Unpost: the triggers that protect posted vouchers stay in force
-                    db.execute("INSERT INTO admin_unposted_vouchers VALUES(?,?)", (entry_id, "delete"))
-                    db.execute("UPDATE journal_entries SET posting_status='draft',approval_status='admin_draft' WHERE id=?", (entry_id,))
-                for name in ("held_journal_lines", "admin_unposted_vouchers", "journal_lines"):
-                    db.execute(f"DELETE FROM {name} WHERE entry_id=?", (entry_id,))
-                db.execute("DELETE FROM journal_entries WHERE id=?", (entry_id,))
-                db.execute("DELETE FROM tax_flags WHERE source_type='journal_voucher' AND source_id=?", (entry_id,))
+            snapshot["entries"] = self._erase_entries(db, entries)
             if kind != "journal_voucher": db.execute("DELETE FROM tax_flags WHERE source_type=? AND source_id=?", (kind, record_id))
             if kind == "payment":
                 db.execute("DELETE FROM payment_allocations WHERE payment_id=?", (record_id,))
                 db.execute("UPDATE payments SET replaced_by=NULL WHERE replaced_by=?", (record_id,))
                 db.execute("DELETE FROM payments WHERE id=?", (record_id,))
-            elif kind == "invoice":  # as a deleted draft: the row stays hidden, its number can be used again
-                db.execute("UPDATE invoices SET status='deleted',cancelled_at=?,cancellation_reason='Deleted permanently' WHERE id=?", (utcnow(), record_id))
+            elif kind == "invoice":
+                self._remove_invoice_row(db, record_id)
                 if snapshot["stock"]: inventory._assert_nonnegative_history(db)
             db.execute("INSERT INTO audit_log(user_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?)",
-                       (user["id"], "delete_permanently", kind, record_id, json.dumps(snapshot, default=str), utcnow()))
+                       (user_id, "delete_permanently" if replaced_by is None else "replace", kind, record_id, json.dumps(snapshot, default=str), utcnow()))
         if kind == "invoice" and snapshot["stock"]: inventory.run_costing(self)
         return {"deleted": record_id, "number": snapshot["number"], "entries": [entry["entry_number"] for entry in entries]}
+
+    @staticmethod
+    def _remove_invoice_row(db, invoice_id):
+        """The row of a deleted invoice and what only belongs to it. A quotation, an order or a customs case that made it is open again."""
+        tables = {name[0] for name in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if "commercial_events" in tables: db.execute("DELETE FROM commercial_events WHERE invoice_id=?", (invoice_id,))
+        db.execute("UPDATE document_cases SET status='draft',invoice_id=NULL WHERE invoice_id=?", (invoice_id,))
+        db.execute("UPDATE invoices SET linked_invoice_id=NULL WHERE linked_invoice_id=?", (invoice_id,))
+        for name in ("landed_cost_parts", "landed_cost_sources"):
+            if name in tables: db.execute(f"DELETE FROM {name} WHERE cost_invoice_id=?", (invoice_id,))
+        if "income_exemptions" in tables: db.execute("DELETE FROM income_exemptions WHERE source_type='invoice' AND source_id=?", (invoice_id,))
+        db.execute("DELETE FROM payment_vat_advance_applications WHERE invoice_id=?", (invoice_id,))  # applied and taken back: they come to zero
+        db.execute("DELETE FROM invoices WHERE id=?", (invoice_id,))
+
+    # ---------------------------------------------------------------- documents void or cancelled before 28-12-2026
+    def void_documents(self):
+        """What earlier versions left in the books as void, cancelled or reversed: [{"kind","id","number","date","amount","currency","state"}]."""
+        found = []
+        with self.connect() as db:
+            for r in db.execute("SELECT id,invoice_number,invoice_date,total,currency,status FROM invoices WHERE status IN ('void','cancelled','deleted') ORDER BY id"):
+                found.append({"kind": "invoice", "id": r["id"], "number": r["invoice_number"], "date": r["invoice_date"], "amount": r["total"], "currency": r["currency"], "state": r["status"]})
+            for r in db.execute("SELECT id,payment_number,payment_date,amount,currency FROM payments WHERE voided_at IS NOT NULL ORDER BY id"):
+                found.append({"kind": "payment", "id": r["id"], "number": r["payment_number"], "date": r["payment_date"], "amount": r["amount"], "currency": r["currency"], "state": "void"})
+            # a voucher and its reversal of the same day come to zero; a reversal of another day (an accrual) is a choice of the accountant and stays
+            for r in db.execute("""SELECT e.id,e.entry_number,e.entry_date,e.currency,e.source_type,r.entry_date other,
+                    (SELECT DSUM_EXACT(l.debit) FROM journal_lines l WHERE l.entry_id=e.id) amount
+                    FROM journal_entries e JOIN journal_entries r ON r.reversal_of=e.id WHERE e.reversal_of IS NULL AND e.source_id IS NULL
+                    AND e.source_type IN ('journal_voucher','opening') AND r.source_type='journal_voucher'
+                    AND NOT EXISTS(SELECT 1 FROM salary_payments s WHERE s.entry_id=e.id OR s.reversal_entry_id=r.id) ORDER BY e.id"""):
+                if iso_date(r["entry_date"]) == iso_date(r["other"]):
+                    found.append({"kind": "opening" if r["source_type"] == "opening" else "journal_voucher", "id": r["id"], "number": r["entry_number"], "date": r["entry_date"],
+                                  "amount": str(r["amount"] or 0), "currency": r["currency"], "state": "reversed"})
+        return found
+
+    def delete_void_documents(self, user):
+        """Administrator: delete them all from the data. A safety copy first; the ones a lock protects stay and are returned with the reason."""
+        if user["role"] != "admin": raise PermissionError("Administrator permission required")
+        waiting = self.void_documents()
+        if not waiting: return {"deleted": [], "kept": [], "backup": None}
+        backup = self.backup("safety"); deleted = []
+        while waiting:  # one may wait for another (an invoice for its credit note): again until nothing more goes
+            left = []
+            for item in waiting:
+                try:
+                    if item["kind"] == "opening": self.remove_vouchers([item["id"]], user["id"], "Reversed opening")
+                    else: self._delete_document(item["kind"], item["id"], user["id"])
+                    deleted.append(item)
+                except (ValueError, KeyError, sqlite3.Error) as exc: left.append({**item, "reason": str(exc)})
+            if len(left) == len(waiting): waiting = left; break
+            waiting = left
+        return {"deleted": deleted, "kept": waiting, "backup": str(backup)}
+
+    # ---------------------------------------------------------------- DOE: deleted and made again
+    def doe_vouchers(self, posting_date, basis="LBP"):
+        """The posted DOE vouchers of these books: {"same": those of the date, "later": those after it, calculated on top of them}."""
+        day = iso_date(posting_date); result = {"same": [], "later": []}
+        with self.connect() as db:
+            for r in db.execute("""SELECT e.id,e.entry_number,e.entry_date,e.description FROM journal_entries e WHERE e.source_type='journal_voucher' AND e.voucher_type='07'
+                    AND e.currency=? AND e.posting_status='posted' AND e.reversal_of IS NULL ORDER BY e.id""", (str(basis or "LBP").upper(),)):
+                when = iso_date(r["entry_date"])
+                if when >= day: result["same" if when == day else "later"].append({"id": r["id"], "number": r["entry_number"], "date": r["entry_date"]})
+        return result
+
+    def remove_doe(self, posting_date, basis, user):
+        """Administrator: delete the DOE vouchers of this date and books, to calculate them again."""
+        if user["role"] != "admin": raise PermissionError("Administrator permission required")
+        same = self.doe_vouchers(posting_date, basis)["same"]
+        self.remove_vouchers([item["id"] for item in same], user["id"], "DOE made again")
+        return {"deleted": [item["number"] for item in same]}
 
     def delete_opening_voucher(self,entry_id,user_id):
         with self.connect() as db:
             entry=db.execute("SELECT * FROM journal_entries WHERE id=?",(int(entry_id),)).fetchone()
-            if not entry: raise KeyError(entry_id)
-            if entry["source_type"]!="opening": raise ValueError("Only opening vouchers can be deleted here")
-            details={"entry_number":entry["entry_number"],"description":entry["description"]}
-            db.execute("DELETE FROM journal_entries WHERE id=?",(int(entry_id),))
-            db.execute("INSERT INTO audit_log(user_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?)",
-                (user_id,"delete","opening_voucher",int(entry_id),json.dumps(details),utcnow()))
+        if not entry: raise KeyError(entry_id)
+        if entry["source_type"]!="opening": raise ValueError("Only opening vouchers can be deleted here")
+        self.remove_vouchers([entry_id],user_id,"Opening voucher deleted")
         return {"deleted":int(entry_id)}
 
     @atomic  # 2.9.121
@@ -375,7 +508,7 @@ class JournalStore(VoucherAttachmentsStore):
                 existing=db.execute("SELECT * FROM journal_entries WHERE id=? AND source_type='journal_voucher'",(int(entry_id),)).fetchone()
                 if not existing: raise KeyError(entry_id)
                 if existing["posting_status"] == "posted":
-                    raise ValueError("Posted journal vouchers are immutable; create a reversal instead")
+                    raise ValueError("A posted journal voucher is immutable for you; an administrator can edit or delete it")
                 if existing["approval_status"] in ("review", "admin_draft"):
                     raise ValueError("A journal voucher awaiting approval cannot be edited")
                 self._assert_period_open(existing["entry_date"]); voucher_number=str(item.get("entry_number") or existing["entry_number"]).strip()

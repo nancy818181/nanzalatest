@@ -1,7 +1,5 @@
-"""2.9.136 (F1, owner decision 25-10-2026): a posted receipt / payment is never removed from the books.
-
-Admin delete = void (record, number and posted entry kept; out of statement / ageing / allocations; reason + full audit).
-Non-admin cannot void; editing a posted one = reversal dated on the edit date + a new document with a new number."""
+"""Receipts / payments: Delete and Edit. The decision of 25-10-2026 (F1: a posted one stays, void) was replaced by the owner on 28-12-2026:
+Delete removes it with its entries (administrator), Edit replaces it under the same number, the audit log alone keeps the old one."""
 import json
 from decimal import Decimal
 
@@ -41,31 +39,26 @@ def _entries(db, payment_id):
         return [dict(r) for r in c.execute("SELECT * FROM journal_entries WHERE source_id=? AND source_type IN ('payment','payment_reversal') ORDER BY id", (payment_id,))]
 
 
-def test_admin_void_keeps_record_and_entry_and_releases_allocation(synthetic_db):
+def test_admin_delete_removes_record_and_entry_and_releases_allocation(synthetic_db):
     db = synthetic_db
+    party = db.save_party({"name": "Before", "kind": "customer"}, 1); assert party
     party, invoice_id, payment_id = _setup(db)
-    before = _tb_totals(db)
-    with _raises(ValueError):
-        db.delete_payment(payment_id, 1, reason="", role="admin")  # a reason is required
-    result = db.delete_payment(payment_id, 1, reason="Bounced cheque", role="admin")
-    assert result["voided"] == payment_id
-    row = next(r for r in db.list_payments() if r["id"] == payment_id)
-    assert row["status"] == "Void" and row["void_reason"] == "Bounced cheque"
-    assert len(_entries(db, payment_id)) == 1  # the posted entry is NOT deleted
-    assert _tb_totals(db) == before  # ledger unchanged (owner accepted)
+    assert _tb_totals(db) == (Decimal("200.0"), Decimal("200.0"))  # invoice 100 + receipt 100
+    number = db.list_payments()[0]["payment_number"]
+    result = db.delete_payment(payment_id, 1, role="admin")
+    assert result["deleted"] == payment_id
+    assert db.list_payments() == [] and _entries(db, payment_id) == []
+    assert _tb_totals(db) == (Decimal("100.0"), Decimal("100.0"))  # the invoice alone
     docs = {d["id"]: d for d in db.open_documents(party["id"])}
     assert abs(docs[invoice_id]["open_amount"] - 100.0) < 0.005  # allocation released -> invoice open again
-    statement = db.statement_of_account(party["id"]) if hasattr(db, "statement_of_account") else None
-    if statement is not None:
-        text = json.dumps(statement, default=str)
-        assert row["payment_number"] not in text
+    assert number not in json.dumps(db.statement_of_account(party["id"]), default=str)
     with db.connect() as c:
-        audit = c.execute("SELECT details FROM audit_log WHERE action='void' AND entity='payment' AND entity_id=?", (payment_id,)).fetchone()
+        audit = c.execute("SELECT details FROM audit_log WHERE action='delete_permanently' AND entity='payment' AND entity_id=?", (payment_id,)).fetchone()
     details = json.loads(audit["details"])
-    assert details["reason"] == "Bounced cheque" and details["journal_lines"] and details["allocations"][0]["invoice_id"] == invoice_id
-    assert [r["payment_number"] for r in db.voided_payments_in_gl()][0] == row["payment_number"]
-    with _raises(ValueError):
-        db.delete_payment(payment_id, 1, reason="again", role="admin")
+    assert details["number"] == number and len(details["entries"][0]["lines"]) == 2 and details["allocations"][0]["invoice_id"] == invoice_id
+    assert db.voided_payments_in_gl() == []
+    with _raises(KeyError):
+        db.delete_payment(payment_id, 1, role="admin")
 
 
 def test_non_admin_cannot_void_posted_payment(synthetic_db):
@@ -75,29 +68,23 @@ def test_non_admin_cannot_void_posted_payment(synthetic_db):
     assert next(r for r in synthetic_db.list_payments() if r["id"] == payment_id)["status"] == "Active"
 
 
-def test_edit_posted_payment_reverses_and_posts_new_number(synthetic_db):
+def test_edit_posted_payment_replaces_it_under_the_same_number(synthetic_db):
     db = synthetic_db
     party, _invoice, payment_id = _setup(db)
-    old_number = next(r for r in db.list_payments() if r["id"] == payment_id)["payment_number"]
+    old_number = db.list_payments()[0]["payment_number"]
     new_id = db.update_payment(payment_id, {"party_id": party["id"], "payment_date": DAY, "currency": "USD", "amount": "60.00"}, 1)
-    rows = {r["id"]: r for r in db.list_payments()}
-    assert new_id != payment_id and rows[new_id]["payment_number"] != old_number
-    assert rows[payment_id]["status"] == "Reversed" and rows[payment_id]["replaced_by"] == new_id
-    entries = _entries(db, payment_id)
-    assert [e["source_type"] for e in entries] == ["payment", "payment_reversal"]
-    assert entries[1]["reversal_of"] == entries[0]["id"]
+    assert [(r["id"], r["payment_number"], r["status"], r["amount"]) for r in db.list_payments()] == [(new_id, old_number, "Active", 60)]
+    assert [e["source_type"] for e in _entries(db, new_id)] == ["payment"]
+    assert _tb_totals(db) == (Decimal("160.0"), Decimal("160.0"))  # invoice 100 + receipt 60
     with db.connect() as c:
-        lines = c.execute("SELECT e.source_type, SUM(CAST(j.debit AS REAL)) d, SUM(CAST(j.credit AS REAL)) cr FROM journal_lines j "
-                          "JOIN journal_entries e ON e.id=j.entry_id WHERE e.source_id=? AND e.source_type IN ('payment','payment_reversal') "
-                          "GROUP BY e.source_type", (payment_id,)).fetchall()
-    for line in lines: assert round(line["d"], 2) == round(line["cr"], 2)  # each entry balances
-    debit, credit = _tb_totals(db)
-    assert debit == credit
-    assert db.voided_payments_in_gl() == []  # reversed, so the ledger has no leftover
+        assert c.execute("SELECT COUNT(*) FROM journal_entries WHERE reversal_of IS NOT NULL").fetchone()[0] == 0
+        old = json.loads(c.execute("SELECT details FROM audit_log WHERE action='replace' AND entity='payment'").fetchone()[0])
+    assert Decimal(old["document"]["amount"]) == Decimal("100")
+    assert db.voided_payments_in_gl() == []
 
 
-def test_multicurrency_payment_reversal_preserves_lbp_and_usd_amounts(synthetic_db):
-    """Declared fixture rate: 1 USD = 1,500 LBP; reversal mirrors stored line values exactly."""
+def test_multicurrency_payment_edit_leaves_no_lbp_or_usd_amount(synthetic_db):
+    """Declared fixture rate: 1 USD = 1,500 LBP; the entry of 100 USD goes with its stored equivalents, 60 USD stay."""
     db = synthetic_db
     party, _invoice, payment_id = _setup(db)
     with db.connect() as c:
@@ -111,16 +98,10 @@ def test_multicurrency_payment_reversal_preserves_lbp_and_usd_amounts(synthetic_
                          WHERE id=?""", (str(amount), str(amount * Decimal("1500")), str(amount), line["id"]))
     new_id = db.update_payment(payment_id, {"party_id": party["id"], "payment_date": DAY, "currency": "USD", "amount": "60.00"}, 1)
     with db.connect() as c:
-        pair = c.execute("""SELECT e.source_type,j.* FROM journal_entries e JOIN journal_lines j ON j.entry_id=e.id
-                           WHERE e.source_id=? AND e.source_type IN ('payment','payment_reversal') ORDER BY e.id,j.id""", (payment_id,)).fetchall()
-        self_rows = c.execute("SELECT currency,amount FROM payments WHERE id=?", (new_id,)).fetchone()
-    assert self_rows["currency"] == "USD"
-    totals = {"USD": Decimal("0"), "LBP": Decimal("0")}
-    for row in pair:
-        sign = Decimal("1") if Decimal(str(row["debit"] or 0)) else Decimal("-1")
-        totals["USD"] += sign * Decimal(str(row["amount_usd"] or 0))
-        totals["LBP"] += sign * Decimal(str(row["amount_lbp"] or 0))
-    assert totals == {"USD": Decimal("0"), "LBP": Decimal("0")}
+        left = c.execute("SELECT COUNT(*) FROM journal_lines WHERE rate_lbp='1500'").fetchone()[0]
+        lines = c.execute("SELECT debit,credit FROM journal_lines WHERE entry_id=(SELECT id FROM journal_entries WHERE source_type='payment' AND source_id=?)", (new_id,)).fetchall()
+    assert left == 0
+    assert sorted((Decimal(line["debit"]), Decimal(line["credit"])) for line in lines) == [(Decimal("0"), Decimal("60")), (Decimal("60"), Decimal("0"))]
     trial = db.trial_balance(to_date=DAY)
     assert sum((Decimal(str(row["debit"])) - Decimal(str(row["credit"])) for row in trial), Decimal("0")) == 0
     assert sum((Decimal(str(row["usd_debit"])) - Decimal(str(row["usd_credit"])) for row in trial), Decimal("0")) == 0
@@ -134,11 +115,11 @@ def test_void_audit_snapshot_contains_every_journal_line_column(synthetic_db):
         line = c.execute("SELECT id FROM journal_lines WHERE entry_id=(SELECT id FROM journal_entries WHERE source_type='payment' AND source_id=?) LIMIT 1", (payment_id,)).fetchone()
         c.execute("""UPDATE journal_lines SET line_currency='USD',amount='100',amount_lbp='150000',amount_usd='100',
                      rate_lbp='1500',rate_usd='1',reference='REF-1' WHERE id=?""", (line["id"],))
-    db.delete_payment(payment_id, 1, reason="Audit snapshot", role="admin")
+    db.delete_payment(payment_id, 1, role="admin")
     with db.connect() as c:
-        details = json.loads(c.execute("SELECT details FROM audit_log WHERE action='void' AND entity_id=?", (payment_id,)).fetchone()[0])
+        details = json.loads(c.execute("SELECT details FROM audit_log WHERE action='delete_permanently' AND entity_id=?", (payment_id,)).fetchone()[0])
         expected = {row["name"] for row in c.execute("PRAGMA table_info(journal_lines)")}
-    assert expected <= set(details["journal_lines"][0])
+    assert expected <= set(details["entries"][0]["lines"][0])
 
 
 def test_payment_void_http_role_and_reason():
@@ -166,15 +147,14 @@ def test_payment_void_http_role_and_reason():
             staff.select_company_year(company["id"], int(company["years"][0]["year"]))
             db = manager.database(company["id"], int(company["years"][0]["year"]))
             party, _invoice, payment_id = _setup(db)
-            for client, reason, expected in ((staff, "attempt", "administrator"), (admin, None, "reason")):
-                try:
-                    client.delete_payment(payment_id, reason)
-                except RuntimeError as exc:
-                    assert expected in str(exc).lower()
-                else:
-                    raise AssertionError(f"HTTP DELETE should have failed with {expected}")
-            result = admin.delete_payment(payment_id, "HTTP approved reason")
-            assert result.get("voided")
+            try:
+                staff.delete_payment(payment_id)
+            except RuntimeError as exc:
+                assert "administrator" in str(exc).lower()
+            else:
+                raise AssertionError("HTTP DELETE should have failed for the accountant")
+            assert admin.delete_payment(payment_id).get("deleted") == payment_id  # no reason is asked any more
+            assert admin.payments() == [] if hasattr(admin, "payments") else db.list_payments() == []
         finally:
             http.shutdown(); http.server_close(); thread.join(5); master.release()
 
@@ -221,15 +201,15 @@ class PaymentVoidRulesTest(_unittest.TestCase):
             try: check(db)
             finally: db.release()
 
-    def test_admin_void(self): self._run(test_admin_void_keeps_record_and_entry_and_releases_allocation)
+    def test_admin_delete(self): self._run(test_admin_delete_removes_record_and_entry_and_releases_allocation)
     def test_non_admin_refused(self): self._run(test_non_admin_cannot_void_posted_payment)
-    def test_edit_reverses(self): self._run(test_edit_posted_payment_reverses_and_posts_new_number)
+    def test_edit_replaces(self): self._run(test_edit_posted_payment_replaces_it_under_the_same_number)
     def test_closed_year(self): self._run(test_closed_period_blocks_void)
     def test_books_lock(self): self._run(test_books_lock_blocks_void_and_edit)
     def test_migration(self): self._run(test_migration_adds_void_columns_idempotently)
     def test_old_file_upgraded(self): self._run(test_existing_file_gets_the_void_columns_on_open)
     def test_fingerprint_tuples(self): self._run(test_schema_fingerprint_sees_columns_listed_in_tuples)
-    def test_multicurrency_reversal(self): self._run(test_multicurrency_payment_reversal_preserves_lbp_and_usd_amounts)
+    def test_multicurrency_edit(self): self._run(test_multicurrency_payment_edit_leaves_no_lbp_or_usd_amount)
     def test_full_void_audit_snapshot(self): self._run(test_void_audit_snapshot_contains_every_journal_line_column)
     def test_http_void_role_and_reason(self): test_payment_void_http_role_and_reason()
 

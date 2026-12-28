@@ -1017,11 +1017,16 @@ def reports_changed(app, invoices=False):
 DELETABLE = ("journal_voucher", "invoice", "payment")  # the entries a list can delete with their document
 
 
-def ask_permanent_delete(app, title, shown, parent=None):
-    """The administrator's one question before a delete: True = delete, None = stop. Everybody else gets False: the usual
-    void with its own rules."""
-    if (getattr(app, "current_user", None) or {}).get("role") != "admin": return False
-    return True if messagebox.askyesno(title, f"Delete {shown}?\n\nIt is removed with its journal entries. A copy stays in the audit log.", parent=parent or app) else None
+def ask_delete(app, title, shown, parent=None):
+    """The one question before a delete (owner decision 28-12-2026: delete is real for everybody, nothing stays void)."""
+    return messagebox.askyesno(title, f"Delete {shown}?\n\nIt goes from the company with its journal entries: no report shows it any more. "
+                                      "Its number stays free. A copy is kept only in the audit log.", parent=parent or app)
+
+
+def delete_document(app, kind, record_id):
+    """Delete an invoice / purchase / credit note ("invoice") or a receipt / payment ("payment"). The server refuses a posted one to anybody but the administrator."""
+    if (getattr(app, "current_user", None) or {}).get("role") == "admin": return app.client.delete_permanently(kind, record_id)
+    return app.client.delete_invoice(record_id) if kind == "invoice" else app.client.delete_payment(record_id)
 
 
 def delete_entry(app, row):

@@ -62,7 +62,7 @@ def hold(db, entry_id, user_id=None):
                 "SELECT 1 FROM journal_lines WHERE entry_id=?", (int(entry_id),)).fetchone():
             return False
         if entry["posting_status"] == "posted":
-            raise ValueError("Posted journal entries are immutable; create a reversal instead")
+            raise ValueError("Posted journal entries are immutable here; an administrator can delete the document")
         if entry["approval_status"] == "review":
             raise ValueError("This journal entry is already waiting for approval")
         connection.execute("UPDATE journal_entries SET approval_status='review' WHERE id=?", (int(entry_id),))

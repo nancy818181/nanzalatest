@@ -627,16 +627,10 @@ AR = {
         'احسب الكل',
     'Can approve':
         'يمكنه الموافقة',
-    'Can delete / cancel':
-        'يمكنه الحذف / الإلغاء',
+    'Can delete':
+        'يمكنه الحذف',
     'Cancel':
         'إلغاء',
-    'Cancel Invoice':
-        'إلغاء الفاتورة',
-    'Cancel Purchase':
-        'إلغاء المشتريات',
-    'Cancellation reason:':
-        'سبب الإلغاء:',
     'Carrying':
         'القيمة الدفترية',
     ('Cash -> 531, Bank Transfer / Cheque / Card -> 512 (change the account if needed); the amou'
@@ -1644,14 +1638,10 @@ AR = {
         'رقم الفاتورة',
     'Invoice PDF':
         'PDF الفاتورة',
-    'Invoice cancelled and reversing journal entry created':
-        'أُلغيت الفاتورة وأُنشئ قيد عكسي',
     'Invoice details':
         'تفاصيل الفاتورة',
     'Invoice files':
         'ملفات الفواتير',
-    'Invoice is already cancelled':
-        'الفاتورة ملغاة سابقاً',
     'Invoice number, date, and customer/supplier are required':
         'رقم الفاتورة والتاريخ والزبون/المورد مطلوبة',
     'Invoice row added successfully':
@@ -3107,8 +3097,6 @@ AR = {
         'هذه الرواتب مقيّدة ولا يمكن تغييرها.',
     'This screen is hidden for this company or for you (Settings > Accounting Settings).':
         'هذه الشاشة مخفية لهذه الشركة أو لك (الإعدادات > إعدادات المحاسبة).',
-    'This system entry must be cancelled or reversed from its original module':
-        'يجب إلغاء قيد النظام هذا أو عكسه من شاشته الأصلية',
     'This year':
         'هذه السنة',
     'Through':
@@ -3530,11 +3518,11 @@ AR.update({
         "سياسة ضريبة الرواتب المعتمدة هنا: لا تنزيل عن الزوج/الزوجة إذا كان يعمل؛ نصف التنزيل عن الأولاد. "
         "أكّد هذا التوزيع مع محاسبك. تطبّق الضريبة فقط فوق الحد الخاضع.",
     "Roles: Admin = everything; Accountant = enter and post; Viewer = read only. New non-admin users are valid for 1 year; "
-    "leave 'Valid until' empty for no expiry. Payroll and VAT access can be removed per user. 'Can delete / cancel' allows "
-    "deleting or cancelling posted documents (new users: off).":
+    "leave 'Valid until' empty for no expiry. Payroll and VAT access can be removed per user. 'Can delete' allows "
+    "deleting drafts (new users: off); only the administrator deletes a posted invoice, receipt, payment or voucher.":
         "الأدوار: مدير النظام = كل شيء؛ محاسب = إدخال وترحيل؛ مشاهد = قراءة فقط. المستخدمون الجدد من غير المدراء صالحون "
         "لسنة واحدة؛ اترك 'صالح حتى' فارغاً لعدم الانتهاء. يمكن سحب صلاحية الرواتب والضريبة لكل مستخدم. "
-        "'يمكنه الحذف / الإلغاء' يسمح بحذف أو إلغاء المستندات المرحّلة (المستخدمون الجدد: معطّل).",
+        "'يمكنه الحذف' يسمح بحذف المسودات (المستخدمون الجدد: معطّل)؛ وحده مدير النظام يحذف مستنداً مرحّلاً.",
     "Reference amounts only. Load Lebanese Law to apply them to this company-year; edit the period table above to customize. "
     "2024: Decrees 12599/12772 \u00b7 2025: Decree 422 / CNSS memo 793 \u00b7 2026: Decree 2923 / CNSS memo 831.":
         "مبالغ مرجعية فقط. اضغط تحميل القانون اللبناني لتطبيقها على هذه الشركة والسنة؛ عدّل جدول الفترات أعلاه للتخصيص. "
@@ -3632,6 +3620,17 @@ AR.update({
     "Trial balance in each currency": "ميزان المراجعة بكل عملة",
     "Entries with amounts": "قيود فيها مبالغ",
     "Exchange rate of the vouchers": "سعر صرف القيود",
+    "No void document in the books": "لا مستند ملغى في الدفاتر", "Nothing void, cancelled or reversed": "لا شيء ملغى أو معكوس",
+    "Delete Void Documents": "حذف المستندات الملغاة",
+    "Delete All": "حذف الكل",
+    "Delete several purchases": "حذف عدة مشتريات", "Delete purchases": "حذف المشتريات",
+    "Delete selected": "حذف المحدد", "Select purchases with Ctrl or Shift.": "اختر المشتريات بواسطة Ctrl أو Shift.", "Delete & Redo": "حذف وإعادة",
+    "No void, cancelled or reversed document in this year.": "لا مستند ملغى أو معكوس في هذه السنة.",
+    "Press Delete Void Documents below: they go with their entries, after a safety backup":
+        "اضغط حذف المستندات الملغاة أدناه: تُحذف مع قيودها بعد نسخة احتياطية",
+    "Receipt / Payment": "قبض / دفع",
+    "Opening Voucher": "قيد افتتاحي",
+    "This system entry must be deleted from its original screen": "يجب حذف قيد النظام هذا من شاشته الأصلية",
     "Cancelled vouchers leave nothing": "القيود الملغاة لا تترك أي فرق",
     "Every cancelled voucher is zero in every currency": "كل قيد ملغى رصيده صفر بكل العملات",
     "Approve this payroll?": "هل تريد الموافقة على هذا الراتب؟",
@@ -3666,8 +3665,8 @@ AR.update({
     "General Journal: open each entry and correct it (Reports > Check Balance lists them)": "دفتر اليومية: افتح كل قيد وصحّحه (التقارير > فحص التوازن تعرضها)",
     "Correct the unbalanced entries above": "صحّح القيود غير المتوازنة أعلاه",
     "General Journal: complete or delete them": "دفتر اليومية: أكملها أو احذفها",
-    "Open each document and save it again (the entry is written again); if it should not count, delete or cancel it":
-        "افتح كل مستند واحفظه من جديد (يُكتب القيد من جديد)؛ وإذا كان لا يجب احتسابه فاحذفه أو ألغِه",
+    "Open each document and save it again (the entry is written again); if it should not count, delete it":
+        "افتح كل مستند واحفظه من جديد (يُكتب القيد من جديد)؛ وإذا كان لا يجب احتسابه فاحذفه",
     "General Journal: check them with the documents; delete the entry if the document was deleted on purpose":
         "دفتر اليومية: طابقها مع المستندات؛ احذف القيد إذا حُذف المستند عن قصد",
     "Uploaded Data: open each invoice and correct the amounts": "البيانات المرفوعة: افتح كل فاتورة وصحّح المبالغ",
@@ -3675,8 +3674,8 @@ AR.update({
     "Open each invoice and save it again so the entry is written from the invoice": "افتح كل فاتورة واحفظها من جديد ليُكتب القيد منها",
     "Settings > Numbering > Renumber, or correct the document": "الإعدادات > الترقيم > إعادة الترقيم، أو صحّح المستند",
     "Uploaded Data: check whether the same supplier invoice was entered twice": "البيانات المرفوعة: تحقق إذا أُدخلت فاتورة المورد نفسها مرتين",
-    "A deleted invoice leaves a gap: cancel invoices instead of deleting them, or renumber (Settings > Numbering)":
-        "الفاتورة المحذوفة تترك فجوة: ألغِ الفواتير بدل حذفها، أو أعد الترقيم (الإعدادات > الترقيم)",
+    "A deleted invoice leaves a gap: use its number again for the next invoice, or renumber (Settings > Numbering)":
+        "الفاتورة المحذوفة تترك فجوة: استعمل رقمها للفاتورة التالية، أو أعد الترقيم (الإعدادات > الترقيم)",
     "Chart of Accounts: create the account again, or correct the entries": "دليل الحسابات: أنشئ الحساب من جديد، أو صحّح القيود",
     "Usually fine when the heading is the account you use; otherwise move the amounts to the sub-accounts (Journal Voucher)":
         "غالباً لا مشكلة إذا كان الحساب الرئيسي هو الذي تستعمله؛ وإلا انقل المبالغ إلى الحسابات الفرعية (سند قيد)",

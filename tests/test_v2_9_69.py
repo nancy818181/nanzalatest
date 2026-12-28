@@ -127,9 +127,8 @@ class MultiDeleteAndColumnsTest(unittest.TestCase):
         tree.selection_set((by_number["N1"], by_number["N2"], by_number["DRAFT-MULTI"]))
         app.delete_selected_invoice()
         status = {r["invoice_number"]: r["status"] for r in app.invoice_rows.values()}
-        self.assertEqual((status["N1"], status["N2"]), ("deleted", "deleted"))  # owner decision 22-12-2026: the administrator deletes
-        self.assertEqual(status["DRAFT-MULTI"], "deleted")
-        self.assertNotEqual(status["N0"], "deleted"); self.assertNotEqual(status["N3"], "deleted")
+        for number in ("N1", "N2", "DRAFT-MULTI"): self.assertNotIn(number, status)  # owner decision 28-12-2026: they leave the list too
+        self.assertEqual((status["N0"], status["N3"]), ("posted", "posted"))
         reason_dialog.assert_not_called()
         toggles = tree._column_toggles
         self.assertEqual(set(toggles), {"branch", "kind", "debit", "credit"})

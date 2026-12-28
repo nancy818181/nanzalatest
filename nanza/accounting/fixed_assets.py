@@ -177,7 +177,7 @@ def save_asset(database, payload, asset_id=None, user_id=None):
             if old["opening_date"]:  # the periods booked before Saber are rebuilt from the new data
                 db.execute("DELETE FROM fixed_asset_postings WHERE asset_id=? AND entry_id IS NULL AND period_end<=?",(asset_id,old["opening_date"]))
             if db.execute("SELECT 1 FROM fixed_asset_postings WHERE asset_id=?",(asset_id,)).fetchone():
-                raise ValueError("This asset has posted depreciation; reverse those vouchers before changing the schedule")
+                raise ValueError("This asset has posted depreciation; delete those vouchers before changing the schedule")
             db.execute("""UPDATE fixed_assets SET asset_code=?,name=?,acquired_on=?,start_on=?,currency=?,cost=?,residual=?,useful_months=?,frequency=?,
                 asset_account=?,depreciation_account=?,accumulated_account=?,invoice_id=?,annual_rate=? WHERE id=?""",values+(asset_id,))
         else:
@@ -315,7 +315,7 @@ def post_period(database, asset_id, period_end, user_id, fiscal_year=None):
 def delete_asset(database, asset_id, user_id=None):
     with database.connect() as db:
         if db.execute("SELECT 1 FROM fixed_asset_postings WHERE asset_id=?",(asset_id,)).fetchone():
-            raise ValueError("Posted assets cannot be deleted; reverse their journal vouchers first")
+            raise ValueError("Posted assets cannot be deleted; delete their journal vouchers first")
         if not db.execute("SELECT 1 FROM fixed_assets WHERE id=? AND status='active'",(asset_id,)).fetchone(): raise KeyError(asset_id)
         db.execute("UPDATE fixed_assets SET status='deleted' WHERE id=?",(asset_id,))
         db.execute("INSERT INTO audit_log(user_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,datetime('now'))",
@@ -329,7 +329,7 @@ def dispose_asset(database, asset_id, disposal_date, user_id, nbv_account=None, 
     disposal date: Dr accumulated depreciation (posted so far), Dr book value of assets disposed of (6812 / 6811 for
     intangibles), Cr the asset account (cost). The sale price and its VAT go through a sales invoice (income 7812 / 7811), so
     the VAT return sees it; the gain or loss is 7812 less 6812. Depreciation of every period ending before the disposal
-    date must be posted first (the disposal month itself is not depreciated). Reversing the voucher makes the asset active again."""
+    date must be posted first (the disposal month itself is not depreciated). Deleting the voucher makes the asset active again."""
     day=_iso(disposal_date)
     asset=next((item for item in list_assets(database) if item["id"]==int(asset_id)),None)
     if not asset: raise KeyError(asset_id)

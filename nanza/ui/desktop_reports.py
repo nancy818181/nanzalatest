@@ -208,7 +208,7 @@ class ReportsMixin:
         if not row: return messagebox.showwarning("General Journal","Selected entry was not found")
         if row.get("source_type")=="year_close":
             year=int(row.get("source_id") or str(row["entry_number"]).split("-")[1])
-            if not messagebox.askyesno("Reopen Fiscal Year",f"This is a closing voucher. Reopen fiscal year {year} and reverse its closing entries?"): return
+            if not messagebox.askyesno("Reopen Fiscal Year",f"This is a closing voucher. Reopen fiscal year {year} and delete its closing entries?"): return
             try: self.client.reopen_fiscal_year(year)
             except Exception as exc: return messagebox.showerror("Reopen Fiscal Year",str(exc))
             self.load_journal(); return messagebox.showinfo("Fiscal Year",f"Fiscal year {year} reopened successfully")
@@ -224,7 +224,7 @@ class ReportsMixin:
             except Exception as exc: return messagebox.showerror("General Journal",str(exc))
             reports_changed(self, invoices=True); return
         if row.get("source_type")!="journal_voucher":
-            return messagebox.showwarning("General Journal","This system entry must be cancelled or reversed from its original module")
+            return messagebox.showwarning("General Journal","This system entry must be deleted from its original screen")
         if not messagebox.askyesno("Delete Journal Voucher",f"Delete {entry_number} and all its debit/credit lines?\nThis action is recorded in the audit log."): return
         try: delete_voucher(self,row["entry_id"])
         except Exception as exc: return messagebox.showerror("Delete Journal Voucher",str(exc))
@@ -407,7 +407,8 @@ class ReportsMixin:
         self.current_company=result.get("company",self.current_company); self.show_fiscal_year(year)
         self.client.select_company_year(self.current_company["id"],year); self.main_screen()
         messagebox.showinfo("Fiscal Year",
-                f"Fiscal year {year} is open again.\nReversed closing entries: {result.get('reversed_closing_entries',0)}\nReversed old opening entries: {result.get('reversed_opening_entries',0)}")
+                f"Fiscal year {year} is open again.\nClosing entries deleted: {result.get('removed_closing_entries',
+                    0)}\nOpening entries of {year+1} deleted: {result.get('removed_opening_entries',0)}")
 
     def show_carry_notes(self,result):
         """2.9.160: what needs a look in the new year: a customer, item or employee that has another number there, an asset not brought."""

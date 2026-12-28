@@ -193,7 +193,7 @@ class LedgerReportingTests(unittest.TestCase):
         self.assertEqual({r['dimensions'][-1] for r in report['records']},
                          {'121000001','531000001','401100001'})
 
-    def test_custom_balance_keeps_void_and_reversal_lines_equal_to_trial_balance(self):
+    def test_custom_balance_equals_trial_balance_after_a_delete_and_an_edit(self):
         from settlements import posted_payment_sql
 
         self.db.save_account({'code':'411100001','name_en':'Synthetic Receivable','type':'asset'},1)
@@ -201,7 +201,7 @@ class LedgerReportingTests(unittest.TestCase):
         base={'kind':'customer_receipt','party_id':party['id'],'payment_date':'2026-03-01',
               'currency':'USD','cash_account':'531000001','party_account':'411100001'}
         voided=self.db.add_payment({**base,'amount':'25.00'},1)
-        self.db.delete_payment(voided,1,reason='Synthetic void retained in GL',role='admin')
+        self.db.delete_payment(voided,1,role='admin')
         replaced=self.db.add_payment({**base,'amount':'40.00'},1)
         replacement=self.db.update_payment(replaced,{**base,'amount':'30.00'},1)
 
@@ -212,11 +212,8 @@ class LedgerReportingTests(unittest.TestCase):
             active_ids={r[0] for r in connection.execute(
                 f"SELECT x.id FROM payments x WHERE {posted_payment_sql()} ORDER BY x.id")}
         self.assertEqual([r['source_type'] for r in payment_entries],
-                         ['payment','payment','payment_reversal'])
-        self.assertIsNotNone(payment_entries[2]['reversal_of'])
-        self.assertNotIn(voided,active_ids)
-        self.assertNotIn(replaced,active_ids)
-        self.assertIn(replacement,active_ids)
+                         ['payment'])  # owner decision 28-12-2026: the deleted one and the edited one left no entry
+        self.assertEqual(active_ids,{replacement})
 
         definition=layout(); definition.update(kind='balance',group_by=['account'],
             columns=['debit','credit','balance'],currencies=['native'])
@@ -230,6 +227,8 @@ class LedgerReportingTests(unittest.TestCase):
             self.assertEqual((record['debit'],record['credit']),
                              (Decimal(str(trial_by_account[key]['debit'])),
                               Decimal(str(trial_by_account[key]['credit']))),key)
+        self.assertEqual({key:(record['debit'],record['credit']) for key,record in custom_by_account.items()},
+            {('USD','531000001'):(Decimal('30'),Decimal('0')),('USD',party['account_number'] if ('USD',party['account_number']) in custom_by_account else '411100001'):(Decimal('0'),Decimal('30'))})
         for currency,summary in custom['currency_summaries'].items():
             self.assertEqual(summary['debit'],summary['credit'],currency)
 

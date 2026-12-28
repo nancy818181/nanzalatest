@@ -1130,7 +1130,12 @@ class BrainsScreensMixin(BalanceReportsMixin):
             tree.heading("carrying",text=f"Carrying {chosen_basis}"); tree.heading("target",text=f"{chosen_basis} at DOE rate"); tree.heading("difference",text=f"Difference {chosen_basis}")
             tree.delete(*tree.get_children())
             skipped=result.get("skipped_accounts") or []
-            info.config(text=f'{chosen_basis} books: {len(items)} class 4/5 account(s) to review ({", ".join(state["rate_vars"]) or "none"}). ' +
+            vouchers=result.get("vouchers") or {}; state["saved"]=[v["number"] for v in vouchers.get("same") or []]
+            later=[f'{v["number"]} ({v["date"]})' for v in vouchers.get("later") or []]
+            redo_button.config(state="normal" if state["saved"] and (self.current_user or {}).get("role")=="admin" else "disabled")
+            earlier=(f'DOE of this date already saved: {", ".join(state["saved"])} - press Delete & Redo to calculate it again. ' if state["saved"] else "")+(
+                f'Later DOE to redo too if this one changes: {", ".join(later[:4])}. ' if later else "")
+            info.config(text=earlier+f'{chosen_basis} books: {len(items)} class 4/5 account(s) to review ({", ".join(state["rate_vars"]) or "none"}). ' +
                 (f"Mixed-currency accounts omitted for manual review: {', '.join(skipped)}. " if skipped else "") + "Check the rates, then Preview.")
         basis_box.bind("<<ComboboxSelected>>",lambda _event:load())
 
@@ -1188,9 +1193,20 @@ class BrainsScreensMixin(BalanceReportsMixin):
             reports_changed(self); load()
             messagebox.showinfo("DOE",f"Posted {len(posted)} {books} DOE voucher(s) on {state['date']}: {', '.join(posted)}.",parent=page)
 
+        def redo():
+            """Owner decision 28-12-2026: a DOE is deleted and made again, not reversed."""
+            if not state.get("saved") or not messagebox.askyesno("DOE",f'Delete {", ".join(state["saved"])} and calculate the DOE of {state["date"]} again?',parent=page): return
+            try: self.client.delete_doe(state["date"],state["basis"])
+            except Exception as exc: return messagebox.showerror("DOE",str(exc),parent=page)
+            typed={code:variable.get() for code,variable in state["rate_vars"].items()}  # the rates typed now are the ones of the new DOE
+            reports_changed(self); load()
+            for code,variable in state["rate_vars"].items(): variable.set(typed.get(code) or variable.get())
+            preview()
+
         self.action_button(bar,"Load balances",load).pack(side="left",padx=3)
         self.action_button(bar,"Preview",preview).pack(side="left",padx=3)
         self.action_button(bar,"Save DOE vouchers",post).pack(side="left",padx=3)
+        redo_button=self.action_button(bar,"Delete & Redo",redo); redo_button.pack(side="left",padx=3)
         load()
 
     def save_manual_invoice(self):

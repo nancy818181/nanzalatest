@@ -255,7 +255,7 @@ def set_status(database, document_id, status, revision, user):
         raise ValueError("Document already confirmed")
     if status == "cancelled" and document["events"]:
         raise ValueError(
-            "Document has receipts/invoices; preserve it and reverse linked records through their own workflows"
+            "Document has receipts/invoices; delete its receipts and invoices first"
         )
     database._assert_period_open(document["doc_date"])
     with database.connect() as connection:

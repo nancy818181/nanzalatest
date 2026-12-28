@@ -379,13 +379,9 @@ class PaymentsStore:
         db.execute("DELETE FROM journal_entries WHERE source_type=? AND source_id=?", (source_type, int(source_id)))
         for number in extra_numbers: db.execute("DELETE FROM journal_entries WHERE entry_number=?", (number,))
 
-    # 2.9.136 (F1, owner decision 25-10-2026): a POSTED receipt / payment is never removed from the books.
-    # - Admin "Delete" = VOID: the record, its number and its posted journal entry stay; it leaves the statement of account,
-    #   the ageing and the open allocations; a reason is required and the audit log keeps every line and allocation.
-    #   Only in an open period. The ledger keeps the voided entry (owner accepted) - see voided_payments_in_gl().
-    # - Anyone else corrects a posted receipt / payment by EDITING it: the original entry is reversed (dated on the edit date,
-    #   linked with reversal_of) and a new document with a NEW number is posted.
-    # - A draft (never posted) is still deleted as before.
+    # Owner decision 28-12-2026 (replaces F1 of 25-10-2026): nothing stays void in the books. Delete removes a receipt / payment with its
+    # entries (posted: administrator only); Edit deletes the old entries and posts the corrected document under the SAME number.
+    # Only in an open period; the audit log keeps every line and allocation.
     def _assert_books_unlocked(self, value):
         """The books lock (closed month / quarter): a document dated on or before it cannot be voided or edited."""
         with self.connect() as db:
@@ -401,56 +397,22 @@ class PaymentsStore:
         return bool(entry and entry["posting_status"] == "posted"
                     and db.execute("SELECT 1 FROM journal_lines WHERE entry_id=? LIMIT 1", (entry["id"],)).fetchone())
 
-    def _payment_snapshot(self, db, row, entry):
-        lines = [dict(r) for r in db.execute("""SELECT j.*,a.code account_code FROM journal_lines j
-            JOIN accounts a ON a.id=j.account_id WHERE j.entry_id=? ORDER BY j.id""", (entry["id"],))] if entry else []
-        allocations = [dict(r) for r in db.execute("""SELECT a.invoice_id,i.invoice_number,a.amount FROM payment_allocations a
-            LEFT JOIN invoices i ON i.id=a.invoice_id WHERE a.payment_id=? ORDER BY a.id""", (int(row["id"]),))]
-        return {"number": row["payment_number"], "kind": row["kind"], "date": row["payment_date"], "party_id": row["party_id"],
-                "currency": row["currency"], "amount": row["amount"], "entry_number": entry["entry_number"] if entry else None,
-                "journal_lines": lines, "allocations": allocations}
-
     @atomic  # 2.9.121
     def delete_payment(self, payment_id, user_id, reason=None, role="admin"):
         with self.connect() as db:
             row = db.execute("SELECT * FROM payments WHERE id=?", (int(payment_id),)).fetchone()
             if not row: raise KeyError("Payment not found")
-            if row["voided_at"]: raise ValueError(f"{row['payment_number']} is already void")
             posted = self._payment_is_posted(db, payment_id)
-        self._assert_period_open(row["payment_date"]); self._assert_books_unlocked(row["payment_date"])
-        if posted:
-            if role != "admin":
-                raise PermissionError("Only an administrator can void a posted receipt / payment. Edit it instead: "
-                                      "the original is reversed and a new document is posted.")
-            reason = str(reason or "").strip()
-            if not reason: raise ValueError("Enter the reason for voiding this receipt / payment")
-            with self.connect() as db:
-                entry = self._payment_entry(db, payment_id)
-                snapshot = self._payment_snapshot(db, row, entry)
-                if db.execute('SELECT 1 FROM payment_vat_advances WHERE payment_id=?',(payment_id,)).fetchone():
-                    day=display_date(self._default_reversal_date(row["payment_date"]))
-                    reversal=self._reverse_payment_entry(db,row,user_id,day)
-                    db.execute('UPDATE payments SET reversal_entry_number=? WHERE id=?',(reversal,payment_id))
-                if not db.execute('SELECT 1 FROM payment_vat_advances WHERE payment_id=?',(payment_id,)).fetchone():
-                    db.execute("DELETE FROM payment_allocations WHERE payment_id=?", (int(payment_id),))  # released; kept in the audit log
-                db.execute("UPDATE payments SET voided_at=?,voided_by=?,void_reason=? WHERE id=?", (utcnow(), user_id, reason, int(payment_id)))
-                db.execute("INSERT INTO audit_log(user_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?)",
-                    (user_id, "void", "payment", int(payment_id), json.dumps({**snapshot, "reason": reason}, default=str), utcnow()))
-            return {"voided": int(payment_id), "number": row["payment_number"]}
-        with self.connect() as db:  # a draft: no posted entry - removed as before, with its full content in the audit log
-            snapshot = self._payment_snapshot(db, row, self._payment_entry(db, payment_id))
-            db.execute('DELETE FROM payment_vat_advances WHERE payment_id=?',(payment_id,))
-            self._remove_entries(db, "payment", payment_id); db.execute("DELETE FROM payments WHERE id=?", (int(payment_id),))
-            db.execute("INSERT INTO audit_log(user_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?)",
-                (user_id, "delete", "payment", int(payment_id), json.dumps(snapshot, default=str), utcnow()))
-        return {"deleted": int(payment_id)}
+        if posted and role != "admin":
+            raise PermissionError("Only an administrator can delete a posted receipt / payment. Edit it instead.")
+        return self._delete_document("payment", payment_id, user_id)
 
     def update_payment(self, payment_id, item, user_id):
         with self.connect() as db:
             advance=db.execute('SELECT * FROM payment_vat_advances WHERE payment_id=?',(payment_id,)).fetchone()
             if advance:
                 row=db.execute('SELECT * FROM payments WHERE id=?',(payment_id,)).fetchone()
-                if row['voided_at']: raise ValueError('A reversed taxable advance cannot be edited')
+                if row['voided_at']: raise ValueError('A void taxable advance cannot be edited: delete it')
                 changed=[]
                 numeric={'amount','bank_commission','exchange_difference','party_id'}
                 fields={'kind','payment_number','payment_date','party_id','currency','amount','cash_account','reference',
@@ -467,86 +429,19 @@ class PaymentsStore:
                 if 'department' in item or 'project' in item:
                     if self._dimension_ids(db,item)!=(row['department_id'],row['project_id']): changed.append('dimensions')
                 if changed:
-                    raise ValueError('Reverse the taxable advance and enter a corrected receipt; only allocations can be edited on a posted taxable advance')
+                    raise ValueError('Delete the taxable advance and enter a corrected receipt; only allocations can be edited on a posted taxable advance')
                 if 'allocations' in item:self.save_allocations(payment_id,item['allocations'],user_id)
                 return payment_id
         return self._safe_replacement("payment", payment_id, item, user_id)
-
-    def _reverse_payment_entry(self, db, row, user_id, reversal_date):
-        """A balanced opposite entry of the payment's posted entry (debit <-> credit), linked with reversal_of."""
-        if db.execute('SELECT 1 FROM payment_vat_advances WHERE payment_id=?',(row['id'],)).fetchone():
-            self._assert_period_open(reversal_date);self._assert_books_unlocked(reversal_date);self._assert_vat_open(reversal_date)
-        entry = self._payment_entry(db, row["id"])
-        if db.execute("SELECT 1 FROM journal_entries WHERE reversal_of=? LIMIT 1", (entry["id"],)).fetchone():
-            raise ValueError(f"{row['payment_number']} has already been reversed")
-        lines = [dict(r) for r in db.execute("SELECT * FROM journal_lines WHERE entry_id=? ORDER BY id", (entry["id"],))]
-        number = f"REV-{row['payment_number']}"
-        new = db.execute("""INSERT INTO journal_entries(entry_number,entry_date,description,source_type,source_id,currency,created_by,created_at,
-            posting_status,posted_at,posted_by,reversal_of) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
-            (number, reversal_date, f"Reversal of {row['payment_number']}", "payment_reversal", int(row["id"]), entry["currency"],
-             user_id, utcnow(), "posted", utcnow(), user_id, entry["id"])).lastrowid
-        total_debit = total_credit = Decimal("0")
-        columns = [column["name"] for column in db.execute("PRAGMA table_info(journal_lines)")]
-        columns = [column for column in columns if column not in ("id", "entry_id")]
-        insert_columns = ["entry_id", *columns]
-        placeholders = ",".join("?" for _ in insert_columns)
-        insert_sql = f"INSERT INTO journal_lines({','.join(insert_columns)}) VALUES({placeholders})"
-        for line in lines:
-            debit, credit = Decimal(str(line["credit"] or 0)), Decimal(str(line["debit"] or 0))
-            total_debit += debit; total_credit += credit
-            values = {column: line[column] for column in columns}
-            values["debit"], values["credit"] = str(debit), str(credit)
-            self._reverse_equivalent_values(values)
-            db.execute(insert_sql, (new, *(values[column] for column in columns)))
-        if total_debit != total_credit: raise ValueError("Reversal does not balance - nothing was saved")
-        # Realized exchange entries belong to the same settlement. Reverse their
-        # original equivalent fields too, so the foreign amount remains zero.
-        for fx in db.execute("SELECT * FROM journal_entries WHERE source_type IN ('payment_fx','payment_vat_apply') AND source_id=?", (int(row['id']),)).fetchall():
-            if db.execute("SELECT 1 FROM journal_entries WHERE reversal_of=?", (fx['id'],)).fetchone(): continue
-            fx_id=db.execute("""INSERT INTO journal_entries(entry_number,entry_date,description,source_type,source_id,currency,
-                created_by,created_at,posting_status,posted_at,posted_by,reversal_of)
-                VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",(f"REV-{fx['entry_number']}",reversal_date,f"Reversal of {fx['entry_number']}",
-                fx['source_type']+'_reversal',int(row['id']),fx['currency'],user_id,utcnow(),'posted',utcnow(),user_id,fx['id'])).lastrowid
-            for line in db.execute("SELECT * FROM journal_lines WHERE entry_id=?",(fx['id'],)).fetchall():
-                values={column:line[column] for column in columns}
-                values['debit'],values['credit']=line['credit'],line['debit']
-                self._reverse_equivalent_values(values)
-                db.execute(insert_sql,(fx_id,*(values[column] for column in columns)))
-        return number
 
     @atomic
     def _replace_payment_on_stage(self, payment_id, item, user_id):
         with self.connect() as db:
             row = db.execute("SELECT * FROM payments WHERE id=?", (int(payment_id),)).fetchone()
             if not row: raise KeyError("Payment not found")
-            if row["voided_at"]: raise ValueError(f"{row['payment_number']} is void and cannot be edited")
-            posted = self._payment_is_posted(db, payment_id)
-        self._assert_period_open(row["payment_date"]); self._assert_books_unlocked(row["payment_date"])
-        if not posted:  # a draft keeps its number and is replaced as before
-            item = {**item, "kind": row["kind"], "payment_number": row["payment_number"]}
-            self.delete_payment(payment_id, user_id)
-            return self.add_payment(item, user_id)
-        reversal_date = display_date(self._default_reversal_date(row["payment_date"]))
-        self._assert_period_open(reversal_date)
-        item = {**item, "kind": row["kind"]}; item.pop("payment_number", None)  # the corrected document gets a NEW number
-        # Exclude the old settlement from the new allocation's capacity check;
-        # the outer transaction rolls this flag back on any failure.
-        with self.connect() as db:
-            db.execute('UPDATE payments SET voided_at=? WHERE id=?',(utcnow(),payment_id))
-        new_id = self.add_payment(item, user_id)
-        with self.connect() as db:
-            entry = self._payment_entry(db, payment_id); snapshot = self._payment_snapshot(db, row, entry)
-            reversal = self._reverse_payment_entry(db, row, user_id, reversal_date)
-            new_number = db.execute("SELECT payment_number FROM payments WHERE id=?", (new_id,)).fetchone()[0]
-            if not db.execute('SELECT 1 FROM payment_vat_advances WHERE payment_id=?',(payment_id,)).fetchone():
-                db.execute("DELETE FROM payment_allocations WHERE payment_id=?", (int(payment_id),))
-            db.execute("UPDATE payments SET voided_at=?,voided_by=?,void_reason=?,reversal_entry_number=?,replaced_by=? WHERE id=?",
-                       (utcnow(), user_id, f"Corrected by {new_number}", reversal, new_id, int(payment_id)))
-            db.execute("INSERT INTO audit_log(user_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?)",
-                (user_id, "reverse_and_replace", "payment", int(payment_id),
-                 json.dumps({**snapshot, "reversal_entry": reversal, "reversal_date": reversal_date, "new_payment_id": new_id,
-                             "new_number": new_number}, default=str), utcnow()))
-        return new_id
+            if row["voided_at"]: raise ValueError(f"{row['payment_number']} is void and cannot be edited: delete it")
+        self._delete_document("payment", payment_id, user_id, replaced_by=payment_id)
+        return self.add_payment({**item, "kind": row["kind"], "payment_number": row["payment_number"]}, user_id)
 
     def voided_payments_in_gl(self):
         """2.9.136: payments voided WITHOUT a reversal - their entry is still in the ledger (owner decision), per account and currency."""

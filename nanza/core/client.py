@@ -266,6 +266,9 @@ class ApiClient:
     def delete_invoice(self,invoice_id,reason=None): return self.request("DELETE",f"/api/invoices/{invoice_id}",{"reason":reason} if reason is not None else None)
     def delete_journal_voucher(self,entry_id): return self.request("DELETE",f"/api/journal/{entry_id}")
     def delete_permanently(self,kind,record_id): return self.request("POST","/api/documents/delete-permanently",{"kind":kind,"id":int(record_id)})
+    def void_documents(self): return self.request("GET","/api/documents/void")["items"]
+    def delete_void_documents(self): return self.request("POST","/api/documents/delete-void",{})
+    def delete_doe(self,date,basis): return self.request("POST","/api/doe/delete",{"date":date,"basis":basis})
     def delete_opening_voucher(self,entry_id): return self.request("DELETE",f"/api/opening-vouchers/{entry_id}")
     def journal_voucher(self,entry_id): return self.request("GET",f"/api/journal-vouchers/{entry_id}")
     def save_journal_voucher(self,voucher,lines,entry_id=None,force_draft=False): return self.request("PUT" if entry_id else "POST",
@@ -294,7 +297,7 @@ class ApiClient:
     def create_invoice_return(self, invoice_id, items, return_date=None, request_id=None):
         return self.request("POST",f"/api/invoices/{invoice_id}/returns",{
             "items":items,"return_date":return_date,"request_id":request_id})["invoice"]
-    def cancel_invoice(self, invoice_id, reason): return self.request("POST",f"/api/invoices/{invoice_id}/cancel",{"reason":reason})["invoice"]
+    def cancel_invoice(self, invoice_id, reason): return self.request("POST",f"/api/invoices/{invoice_id}/cancel",{"reason":reason})
     def duplicate_invoice(self, invoice_id): return self.request("POST",f"/api/invoices/{invoice_id}/duplicate",{})["invoice"]
     def invoice_history(self, invoice_id): return self.request("GET",f"/api/invoices/{invoice_id}/history")["items"]
     def cash_check(self, account, currency, date, amount): return self.request("GET","/api/cash-check?"+urlencode({"account":account,"currency":currency,"date":date,"amount":amount}))  # 2.9.84

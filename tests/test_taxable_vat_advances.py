@@ -83,17 +83,19 @@ class TaxableAdvanceTest(unittest.TestCase):
             checked=vat_return.ledger_check(self.db,result)
             self.assertTrue(checked['agreed'],checked)
 
-    def test_admin_void_reverses_recognition_and_application_without_erasing_history(self):
+    def test_admin_delete_removes_recognition_and_application(self):
         payment=self.receipt();invoice=self.invoice()
         self.db.save_allocations(payment,[{'invoice_id':invoice,'amount':'111'}],1)
         with self.assertRaises(PermissionError):self.db.delete_payment(payment,1,'Test denial',role='accountant')
         self.db.delete_payment(payment,1,'Test approved reversal',role='admin')
         with self.db.connect() as c:
-            self.assertEqual(c.execute('SELECT COUNT(*) FROM payment_vat_advances').fetchone()[0],1)
-            self.assertEqual(c.execute('SELECT COUNT(*) FROM journal_entries WHERE reversal_of IS NOT NULL').fetchone()[0],2)
-        self.assertEqual(self.output(1)+self.output(2)+self.output(4),D(33))
+            # owner decision 28-12-2026: nothing of the receipt stays, only the invoice (300 + 33 VAT, second quarter)
+            for table in ('payment_vat_advances','payment_vat_advance_applications','payment_allocations','payments'):
+                self.assertEqual(c.execute(f'SELECT COUNT(*) FROM {table}').fetchone()[0],0,table)
+            self.assertEqual({r[0] for r in c.execute('SELECT source_type FROM journal_entries')},{'invoice'})
+        self.assertEqual([self.output(q) for q in (1,2,3,4)],[D(0),D(33),D(0),D(0)])
         import business_reports
-        for day,wanted in [('31-03-2026','-100'),('30-06-2026','222'),('31-12-2026','333')]:
+        for day,wanted in [('31-03-2026','0'),('30-06-2026','333'),('31-12-2026','333')]:
             report=business_reports.ageing(self.db,{'date_to':day,'basis':'USD','fifo':False})
             summary=next(s for s in report['sections'] if s['heading']=='Ageing summary')
             self.assertEqual(D(str(next(row[1] for row in summary['rows'] if row[0]=='NET BALANCE'))),D(wanted))
@@ -156,8 +158,11 @@ class TaxableAdvanceTest(unittest.TestCase):
         self.assertEqual(len(approvals.approve_entries(self.db,[entry],{'id':1},require_other=False)['approved']),1)
         self.assertEqual(self.output(1),D(11))
 
-    def test_refunded_advance_credit_is_not_lost_in_next_year_preview(self):
+    def test_deleted_advance_leaves_no_vat_and_a_saved_quarter_refuses_it(self):
         self.db.save_exchange_rate({'date_from':'01-01-2026','from_currency':'USD','to_currency':'LBP','rate':'89500'},1)
-        pid=self.receipt();self.db.delete_payment(pid,1,'Synthetic advance refunded',role='admin')
+        pid=self.receipt();self.db.delete_payment(pid,1,role='admin');self.assertEqual(self.output(1),D(0))
         result=vat_return.build_vat_return(self.db,2027,1,previous_year_db=self.db)
-        self.assertEqual(D(str(result['credit_brought_forward_lbp'])),D('984500'))
+        self.assertEqual(D(str(result['credit_brought_forward_lbp'])),D(0))
+        pid=self.receipt();vat_return.save_return(self.db,2026,1,1)
+        with self.assertRaisesRegex(ValueError,'VAT return is saved'):self.db.delete_payment(pid,1,role='admin')
+        self.assertEqual(self.output(1),D(11))

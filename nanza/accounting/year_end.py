@@ -111,17 +111,12 @@ def closing_preview(database, year):
 
 
 def remove_closing(database, year, connection=None):
-    """Reverse prior closings; keep posted Journal Vouchers and their audit history."""
+    """Delete the closing vouchers of 6 & 7 of the year, to be made again (owner decision 28-12-2026: no reversal)."""
     year = int(year)
     def run(db):
-        ids = [r["id"] for r in db.execute("SELECT id FROM journal_entries WHERE source_type='year_close' AND (entry_number LIKE ? OR source_id=?)", (f"CLOSE-{year}-%", year))]
-        vouchers = [dict(r) for r in db.execute("""SELECT e.id,e.entry_date FROM journal_entries e
-            WHERE e.source_type='journal_voucher' AND e.voucher_type='05' AND e.description LIKE ?
-            AND NOT EXISTS(SELECT 1 FROM journal_entries r WHERE r.reversal_of=e.id)""", (f"CLOSING 6&7 - {year}%",))]
-        for voucher in vouchers:
-            database.reverse_journal_voucher(voucher["id"], voucher["entry_date"], None)
-        for entry_id in ids: db.execute("DELETE FROM journal_entries WHERE id=?", (entry_id,))
-        return len(ids) + len(vouchers)
+        ids = [r["id"] for r in db.execute("""SELECT id FROM journal_entries WHERE reversal_of IS NULL AND ((source_type='year_close' AND (entry_number LIKE ? OR source_id=?))
+            OR (source_type='journal_voucher' AND voucher_type='05' AND description LIKE ?)) ORDER BY id""", (f"CLOSE-{year}-%", year, f"CLOSING 6&7 - {year}%"))]
+        return database.remove_vouchers(ids, None, f"Closing of {year} made again")
     if connection is not None: return run(connection)
     with database.connect() as db: return run(db)
 
@@ -145,23 +140,11 @@ def cancelled_at_another_rate(database):
     return [pair for pair in found.values() if pair["left"] and pair["number"]]
 
 
-def reverse_or_remove_openings(database, year, user_id):
+def remove_openings(database, year, user_id):
+    """Delete the opening vouchers of the year with any old reversal of them (owner decision 28-12-2026: they are made again, not reversed)."""
     with database.connect() as connection:
-        entries=[dict(row) for row in connection.execute(
-            """SELECT e.id,e.entry_date,e.posting_status,
-                EXISTS(SELECT 1 FROM journal_entries r WHERE r.reversal_of=e.id) reversed
-                FROM journal_entries e WHERE e.source_type='opening' AND e.entry_number LIKE ?""",
-            (f"OPEN-{int(year)}-%",))]
-    affected=0
-    for entry in entries:
-        if entry["reversed"]:
-            continue
-        if entry["posting_status"]=="posted":
-            database.reverse_journal_voucher(entry["id"],entry["entry_date"],user_id)
-        else:
-            database.delete_opening_voucher(entry["id"],user_id)
-        affected+=1
-    return affected
+        ids = [row["id"] for row in connection.execute("SELECT id FROM journal_entries WHERE source_type='opening' AND entry_number LIKE ? ORDER BY id", (f"OPEN-{int(year)}-%",))]
+    return database.remove_vouchers(ids, user_id, f"Opening of {int(year)} made again")
 
 
 def close_year(database, year, user_id):
@@ -285,19 +268,13 @@ def post_opening(source, target, year, user_id, codes=None):
     revaluations = lines.pop("_revaluations", []); codes = codes or {}
     lines = {currency: [(codes.get(code, code), *rest) for code, *rest in items] for currency, items in lines.items()}
     revaluations = [(c, codes.get(code, code), line_currency, item) for c, code, line_currency, item in revaluations]
-    reverse_or_remove_openings(target,year,user_id)
-    left = {}
-    for pair in cancelled_at_another_rate(target):
-        if pair["opening"]:
-            for key, (lbp, usd) in pair["left"].items(): left[key] = (left.get(key, (ZERO, ZERO))[0] + lbp, left.get(key, (ZERO, ZERO))[1] + usd)
-    for line_currency, _code in left:
-        if line_currency not in lines: lines[line_currency] = []
+    remove_openings(target,year,user_id)
     with target.connect() as db:
         _bring_accounts(source, db, sorted({code for items in lines.values() for code, *_rest in items} | {code for _c, code, _l, _i in revaluations}))
         for currency in sorted({c for c, *_rest in revaluations} - set(lines)): lines[currency] = []
         for currency, items in lines.items():
             doe = [(code, line_currency, item) for c, code, line_currency, item in revaluations if c == currency]
-            if not items and not doe and not any(key[0] == currency for key in left): continue
+            if not items and not doe: continue
             base_number = f"OPEN-{year}-{currency}"
             number = base_number
             suffix = 0
@@ -308,8 +285,6 @@ def post_opening(source, target, year, user_id, codes=None):
                 VALUES(?,?,?,?,?,?,?,(SELECT id FROM branches ORDER BY id LIMIT 1),'04')""", (number, f"01-01-{year}", f"Opening balances {year} ({currency})",
                         "opening", currency, user_id, utcnow())).lastrowid
             _insert_lines(db, target, entry, currency, [(code, amount, lbp, usd, f"Opening {year}") for code, amount, lbp, usd in items])
-            _insert_lines(db, target, entry, currency, [(code, ZERO, -lbp, -usd, f"Opening {year} - equivalents left by an opening cancelled at another rate")
-                                                        for (line_currency, code), (lbp, usd) in sorted(left.items()) if line_currency == currency])
             if doe: _insert_revaluations(db, entry, doe, f"Opening {year} - exchange revaluation of {year - 1}")
             vouchers.append(number)
     return vouchers

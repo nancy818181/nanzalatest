@@ -36,7 +36,7 @@ class FxBookCentsTest(unittest.TestCase):
   import ledger_reports
   rows=ledger_reports._load_lines(self.db,{'account_from':p['account_number'],'account_to':p['account_number'],'posting_status':'posted','first_column':'USD','second_column':'LBP'})
   self.assertEqual(sum(r['signed']['USD'] for r in rows),D(0));self.assertEqual(sum(r['signed']['LBP'] for r in rows),D(0))
-  with self.db.connect() as c:self.db._reverse_payment_entry(c,c.execute('SELECT * FROM payments WHERE id=?',(second,)).fetchone(),1,'17-02-2026')
+  self.db.delete_payment(second,1)
   self.assertEqual(self.balances(p['account_number'])[:2],(D('50.07'),D('55.08')))
   self.assertFalse(self.db.unbalanced_entries())
  def test_supplier_gain_and_loss_and_full_payment(self):
@@ -91,16 +91,15 @@ class FxBookCentsTest(unittest.TestCase):
   with self.db.connect() as c:self.assertEqual(c.execute('SELECT COUNT(*) FROM journal_entries').fetchone()[0],before)
   self.assertEqual(self.balances(p['account_number']),(D(0),D(0),D(0)))
 
- def test_public_reverse_and_replace_preserves_original_entry_and_cents(self):
+ def test_edit_replaces_the_entry_and_keeps_the_cents(self):
   p,i=self.fixture();pid=self.pay(p,i,'100.15')
-  with self.db.connect() as c:
-   before=[tuple(r) for r in c.execute("SELECT j.* FROM journal_lines j JOIN journal_entries e ON e.id=j.entry_id WHERE e.source_type='payment' AND e.source_id=? ORDER BY j.id",(pid,))]
+  number=self.db.list_payments()[0]['payment_number']
   corrected=self.db.update_payment(pid,{'kind':'customer_receipt','payment_date':'15-02-2026','party_id':p['id'],'currency':'EUR','amount':'100.15','cash_account':'531','allocations':[{'invoice_id':i,'amount':'100.15'}]},1)
-  self.assertNotEqual(corrected,pid)
+  self.assertEqual([(r['id'],r['payment_number']) for r in self.db.list_payments()],[(corrected,number)])  # owner decision 28-12-2026
   self.assertEqual(self.balances(p['account_number']),(D(0),D(0),D(0)))
   with self.db.connect() as c:
-   self.assertEqual(before,[tuple(r) for r in c.execute("SELECT j.* FROM journal_lines j JOIN journal_entries e ON e.id=j.entry_id WHERE e.source_type='payment' AND e.source_id=? ORDER BY j.id",(pid,))])
-   self.assertEqual(c.execute("SELECT COUNT(*) FROM audit_log WHERE action='reverse_and_replace' AND entity_id=?",(pid,)).fetchone()[0],1)
+   self.assertEqual(c.execute("SELECT COUNT(*) FROM journal_entries WHERE source_type='payment'").fetchone()[0],1)
+   self.assertEqual(c.execute("SELECT COUNT(*) FROM audit_log WHERE action='replace' AND entity='payment' AND entity_id=?",(pid,)).fetchone()[0],1)
   self.assertFalse(self.db.unbalanced_entries())
 
  def test_locked_allocation_retry_leaves_records_unchanged_after_reopen(self):

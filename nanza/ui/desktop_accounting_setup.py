@@ -7,7 +7,7 @@ import tkinter as tk
 from tkinter import messagebox, simpledialog, ttk
 
 import accounting_setup as rules
-from desktop_common import account_code, account_label, accounting_setup, flow_toolbars
+from desktop_common import account_code, account_label, accounting_setup, flow_toolbars, reports_changed
 
 NAVY, GOLD, LIGHT = "#0A1931", "#D4A017", "#F4F7FA"
 RED, MUTED, GREEN, AMBER = "#8B1E1E", "#5f6b76", "#2E7D5B", "#8a5a00"
@@ -428,8 +428,41 @@ class AccountingSetupMixin:
         bar = tk.Frame(window, bg=LIGHT); bar.pack(fill="x", padx=12, pady=8)
         for label, fmt in (("Excel", "xlsx"), ("PDF", "pdf")):
             self.action_button(bar, label, lambda f=fmt: self.save_sections("Books Health Check", [check["summary"]], check["sections"], "Books_Health_Check", f)).pack(side="left", padx=2)
+        if (getattr(self, "current_user", None) or {}).get("role") == "admin":
+            self.action_button(bar, "Delete Void Documents", lambda: self.delete_void_documents(window)).pack(side="left", padx=12)
         self.action_button(bar, "Close", window.destroy).pack(side="left", padx=12)
         return check
+
+    def delete_void_documents(self, parent=None):
+        """Owner decision 28-12-2026: what earlier versions left as void, cancelled or reversed is listed, then deleted from the data."""
+        parent = parent or self; title = "Delete Void Documents"
+        try: items = self.client.void_documents()
+        except (RuntimeError, OSError, ValueError) as exc: return messagebox.showerror(title, str(exc), parent=parent)
+        if not items: return messagebox.showinfo(title, "No void, cancelled or reversed document in this year.", parent=parent)
+        window = tk.Toplevel(parent); window.title(title); window.configure(bg=LIGHT); window.transient(parent); self.fit_dialog(window, 860, 480)
+        tk.Label(window, text=f"{len(items)} void, cancelled or reversed document(s) in this year. Delete removes them with their entries from the company and from every report.",
+                 bg=LIGHT, fg=NAVY, anchor="w", justify="left", wraplength=820).pack(fill="x", padx=12, pady=(10, 4))
+        frame = tk.Frame(window, bg=LIGHT); frame.pack(fill="both", expand=True, padx=12, pady=4)
+        tree = ttk.Treeview(frame, columns=("kind", "number", "date", "amount", "state"), show="headings")
+        for key, label, width in (("kind", "Type", 150), ("number", "Number", 200), ("date", "Date", 100), ("amount", "Amount", 170), ("state", "Status", 110)):
+            tree.heading(key, text=label); tree.column(key, width=width, anchor="e" if key == "amount" else "w")
+        scroll = ttk.Scrollbar(frame, orient="vertical", command=tree.yview); tree.configure(yscrollcommand=scroll.set)
+        tree.grid(row=0, column=0, sticky="nsew"); scroll.grid(row=0, column=1, sticky="ns"); frame.grid_rowconfigure(0, weight=1); frame.grid_columnconfigure(0, weight=1)
+        kinds = {"invoice": "Invoice", "payment": "Receipt / Payment", "journal_voucher": "Journal Voucher", "opening": "Opening Voucher"}
+        for item in items:
+            try: amount = f'{float(item["amount"] or 0):,.2f} {item["currency"]}'
+            except (TypeError, ValueError): amount = str(item["amount"])
+            tree.insert("", "end", values=(kinds.get(item["kind"], item["kind"]), item["number"], item["date"], amount, item["state"].title()))
+        def confirm():
+            if not messagebox.askyesno(title, f"Delete these {len(items)} document(s) for good?\n\nA safety backup is made first.", parent=window): return
+            try: result = self.client.delete_void_documents()
+            except (RuntimeError, OSError, ValueError) as exc: return messagebox.showerror(title, str(exc), parent=window)
+            window.destroy(); reports_changed(self, invoices=True)
+            kept = "\n".join(f'{item["number"]}: {item["reason"]}' for item in result["kept"][:12])
+            messagebox.showinfo(title, f'{len(result["deleted"])} document(s) deleted.' + (f'\n\n{len(result["kept"])} kept:\n{kept}' if kept else ""), parent=parent)
+        bar = tk.Frame(window, bg=LIGHT); bar.pack(fill="x", padx=12, pady=8)
+        tk.Button(bar, text="Delete All", command=confirm, bg=RED, fg="white", border=0, padx=16, pady=6).pack(side="left", padx=2)
+        self.action_button(bar, "Close", window.destroy).pack(side="left", padx=12)
 
     def show_year_end_check(self, before_closing=False):
         """Shows the check; before closing, returns True when the user goes on."""

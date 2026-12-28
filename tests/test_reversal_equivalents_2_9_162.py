@@ -44,16 +44,30 @@ class Reversals(unittest.TestCase):
         for _ in range(3): self.manager.refresh_opening(self.company, 2026, 1); self.assertEqual(self.balances(2027), self.EXPECTED)
         self.manager.close_and_open_year(self.company, 2027, 1); self.assertEqual(self.balances(2028), self.EXPECTED)
 
-    def test_an_opening_cancelled_by_an_earlier_version_is_corrected(self):
+    def spoiled(self):
+        """The file of an earlier version: the refresh reversed the old opening at the rate of the day (89,500) and posted a second one."""
         self.manager.close_and_open_year(self.company, 2026, 1)
-        with mock.patch.object(Database, "_mirrored_lines", lambda self, db, entry: [None] * 50), mock.patch.object(year_end, "cancelled_at_another_rate", return_value=[]):
+        def reverse(database, year, user_id):
+            with database.connect() as db:
+                old = [r["id"] for r in db.execute("SELECT id FROM journal_entries e WHERE source_type='opening' AND NOT EXISTS(SELECT 1 FROM journal_entries r WHERE r.reversal_of=e.id)")]
+            for entry in old: database.reverse_journal_voucher(entry, f"01-01-{year}", user_id)
+        with mock.patch.object(Database, "_mirrored_lines", lambda self, db, entry: [None] * 50), mock.patch.object(year_end, "remove_openings", reverse):
             self.manager.refresh_opening(self.company, 2026, 1)
         self.assertEqual(self.balances(2027)["1013"], (D(59500000), D(-1000)))  # -15,000,000 + 89,500,000 - 15,000,000: the error
-        self.assertEqual(self.check(), "WARNING")
+        self.assertEqual(self.check(), "WARNING"); return self.manager.database(self.company, 2027)
+
+    def test_an_opening_cancelled_by_an_earlier_version_goes_with_the_refresh(self):
+        new = self.spoiled()
         for _ in range(3):
             self.manager.refresh_opening(self.company, 2026, 1); self.assertEqual(self.balances(2027), self.EXPECTED); self.assertEqual(self.check(), "OK")
-        new = self.manager.database(self.company, 2027); self.assertEqual(new.unbalanced_entries(), []); self.assertEqual(self.manager.opening_check(self.company, 2027)["differences"], [])
+            with new.connect() as db: self.assertEqual([(r[0], r[1]) for r in db.execute("SELECT entry_number,source_type FROM journal_entries")], [("OPEN-2027-USD", "opening")])
+        self.assertEqual(new.unbalanced_entries(), []); self.assertEqual(self.manager.opening_check(self.company, 2027)["differences"], [])
         self.manager.close_and_open_year(self.company, 2027, 1); self.assertEqual(self.balances(2028), self.EXPECTED)
+
+    def test_an_opening_cancelled_by_an_earlier_version_goes_with_the_void_documents(self):
+        new = self.spoiled(); self.assertEqual([(d["kind"], d["number"], d["state"]) for d in new.void_documents()], [("opening", "OPEN-2027-USD", "reversed")])
+        result = new.delete_void_documents({"id": 1, "role": "admin"}); self.assertEqual((len(result["deleted"]), result["kept"]), (1, [])); self.assertTrue(Path(result["backup"]).exists())
+        self.assertEqual(self.balances(2027), self.EXPECTED); self.assertEqual(self.check(), "OK"); self.assertEqual(new.void_documents(), [])
 
     def test_a_voucher_cancelled_on_another_day(self):
         self.old.reverse_journal_voucher(self.capital, "15-12-2026", 1); self.assertEqual(set(self.balances(2026).values()), {(D(0), D(0))})

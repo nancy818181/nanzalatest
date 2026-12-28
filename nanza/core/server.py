@@ -73,7 +73,7 @@ ADMIN_ONLY = {
              "/api/fiscal-years/close", "/api/fiscal-years/delete", "/api/fiscal-years/reopen", "/api/fiscal-years/refresh-opening",
              "/api/renumber", "/api/accounts/import", "/api/numbering", "/api/onboarding/import",
              "/api/journal/correct-date", "/api/journal/unpost-manual", "/api/journal/repost-manual",
-             "/api/journal/unpost-period", "/api/documents/delete-permanently"},
+             "/api/journal/unpost-period", "/api/documents/delete-permanently", "/api/documents/delete-void", "/api/doe/delete"},
     "PUT": {"/api/companies/*"},
     "DELETE": {"/api/opening-vouchers/*", "/api/payroll-corrections/*"},
 }
@@ -636,7 +636,7 @@ class ApiHandler(BaseHTTPRequestHandler):
             try:
                 import cfo_reports
                 options=json.loads(self._query(parsed,"options","{}") or "{}")
-                year=int(options.get("year") or iso_date(options["date_to"])[:4] if options.get("year") or options.get("date_to") else self.headers.get("X-Fiscal-Year") or datetime.now().year)
+                year=int(options.get("year") or iso_date(options["date_to"])[:4] if options.get("year") or options.get("date_to") else self.headers.get("X-Fiscal-Year") or date.today().year)
                 target=self._year_db(year)
                 if target is None: raise ValueError(f"Fiscal year {year} is not available for this company")
                 result=cfo_reports.build(target,self._query(parsed,"report",""),{**options,"year":year},self._previous_year_db(year),self.db)
@@ -919,8 +919,11 @@ class ApiHandler(BaseHTTPRequestHandler):
         if path == "/api/books-lock": return self._json(200,self.db.books_lock())
         if path == "/api/currencies": return self._json(200,{"items":self.db.currencies()})
         if path == "/api/exchange-rates": return self._json(200,{"items":self.db.list_exchange_rates(refresh=self._query(parsed,"cached","false").lower() not in ("true","1"))})
+        if path == "/api/documents/void": return self._json(200,{"items":self.db.void_documents()})
         if path == "/api/doe/candidates":
-            try: return self._json(200,self.db.doe_candidates(self._query(parsed,"date",""),self._query(parsed,"basis","LBP")))
+            try:
+                day,basis=self._query(parsed,"date",""),self._query(parsed,"basis","LBP")
+                return self._json(200,{**self.db.doe_candidates(day,basis),"vouchers":self.db.doe_vouchers(day,basis)})
             except Exception as exc: return self._json(400,{"error":str(exc)})
         if path == "/api/trial-balance":
             query = parse_qs(parsed.query)
@@ -1644,6 +1647,9 @@ class ApiHandler(BaseHTTPRequestHandler):
             try: result = self.db.correct_manual_date(int(body["id"]),user,body["old_date"],body["new_date"])
             except (ValueError,KeyError,TypeError,sqlite3.Error) as exc: return self._json(400, {"error":str(exc)})
             return self._json(200,result)
+        if path in ("/api/documents/delete-void", "/api/doe/delete"):  # owner decision 28-12-2026: administrator only
+            try: return self._json(200, self.db.delete_void_documents(user) if path.endswith("delete-void") else self.db.remove_doe(body.get("date"), body.get("basis"), user))
+            except Exception as exc: return self._json(400, {"error": str(exc)})
         if path == "/api/documents/delete-permanently":  # owner decision 22-12-2026: administrator only (see ADMIN_ONLY)
             try: return self._json(200, self.db.delete_permanently(body.get("kind"), body["id"], user))
             except PermissionError as exc: return self._json(403, {"error": str(exc)})
@@ -1697,10 +1703,11 @@ class ApiHandler(BaseHTTPRequestHandler):
         if path.startswith("/api/invoices/") and path.endswith("/cancel") and not self.master_db.user_can(user, "delete"):
             return self._json(403,{"error":"You do not have permission to cancel invoices. Ask the administrator."})
         if path.startswith("/api/invoices/") and path.endswith("/cancel"):
-            try: result=self.db.cancel_invoice(int(path.split("/")[-2]),body.get("reason"),user["id"])
+            try: result=self.db.cancel_invoice(int(path.split("/")[-2]),body.get("reason"),user["id"],role=user["role"])
+            except PermissionError as exc: return self._json(403,{"error":str(exc)})
             except KeyError: return self._json(404,{"error":"Invoice not found"})
             except Exception as exc: return self._json(400,{"error":str(exc)})
-            return self._json(200,{"invoice":result})
+            return self._json(200,result)
         if path.startswith("/api/invoices/") and path.endswith("/duplicate"):
             try: result=self.db.duplicate_invoice(int(path.split("/")[-2]),user["id"])
             except KeyError: return self._json(404,{"error":"Invoice not found"})
@@ -1927,17 +1934,16 @@ class ApiHandler(BaseHTTPRequestHandler):
             elif path.startswith("/api/production/recipes/"):
                 import production; from urllib.parse import unquote
                 result=production.delete_bom(self.db,unquote(path.rsplit("/",1)[-1]),user["id"])
-            elif path.startswith("/api/payments/"):  # 2.9.136 (F1): a posted one is voided by an administrator, with a reason
+            elif path.startswith("/api/payments/"):  # a posted one: administrator
                 reason=self._body().get("reason") if int(self.headers.get("Content-Length") or 0) else None
                 try: result=self.db.delete_payment(int(path.rsplit("/",1)[-1]),user["id"],reason=reason,role=user["role"])
                 except PermissionError as exc: return self._json(403,{"error":str(exc)})
             elif path.startswith("/api/expenses/"): result=self.db.delete_expense(int(path.rsplit("/",1)[-1]),user["id"])
             elif path.startswith("/api/invoices/"):
-                # 2.9.132 / owner decision: a posted invoice is retained and voided with a mandatory reason.
                 with self.db.connect() as connection:
                     row=connection.execute("SELECT status FROM invoices WHERE id=?",(int(path.rsplit("/",1)[-1]),)).fetchone()
                 if row and row["status"]=="posted" and user["role"]!="admin":
-                    return self._json(403,{"error":"Only an administrator can void a posted invoice."})
+                    return self._json(403,{"error":"Only an administrator can delete a posted invoice."})
                 body=self._body() if int(self.headers.get("Content-Length") or 0) else {}
                 try: result=self.db.mark_invoice_deleted(int(path.rsplit("/",1)[-1]),user["id"],reason=body.get("reason"),role=user["role"])
                 except PermissionError as exc: return self._json(403,{"error":str(exc)})

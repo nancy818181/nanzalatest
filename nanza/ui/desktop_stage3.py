@@ -9,7 +9,7 @@ from desktop_stage3_common import (  # 2.9.102: the names this module uses (no m
     read_invoice_pdf_pages, read_invoices, RED, resolve_item, run_with_progress, SALES_VAT, threading, tk, ttk, TYPES
 )
 from desktop_stage3_common import simpledialog  # noqa: F401 - desktop_stage3.simpledialog is patched by tests
-from desktop_common import reports_changed, ask_permanent_delete, main_currency  # 2.9.71
+from desktop_common import reports_changed, ask_delete, delete_document, main_currency  # 2.9.71
 from desktop_stage3_common import _dd, _num
 from desktop_common import flow_toolbar, flow_toolbars
 from desktop_common import account_label, account_code  # 2.9.79
@@ -905,8 +905,7 @@ class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
         self.load_transactions()
         saved = form.get("rows", {}).get(str(payment_id), {})
         number = saved.get("payment_number") or old_number
-        detail = f"\nReversed and replaced {old_number}" if form["id"] and number != old_number else ""
-        messagebox.showinfo("Payment & Receipt", f"{'Receipt' if form['kind'] == 'customer_receipt' else 'Payment'} {number} saved{detail}")
+        messagebox.showinfo("Payment & Receipt", f"{'Receipt' if form['kind'] == 'customer_receipt' else 'Payment'} {number} saved")
         self.new_payment(form); reports_changed(self)
 
     def edit_payment(self, form):
@@ -942,41 +941,14 @@ class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
         selected = form["tree"].selection()
         if len(selected) > 1:  # 2.9.69: several selected
             items = [(form["rows"][iid]["id"], form["rows"][iid].get("payment_number") or iid) for iid in selected if iid in form.get("rows", {})]
-            permanent = ask_permanent_delete(self, "Payment & Receipt", f"{len(items)} payments / receipts")
-            if permanent is None: return
-            if permanent:
-                bulk_action("Payment & Receipt", items, lambda payment_id: self.client.delete_permanently("payment", payment_id))
-                self.load_transactions(); self.new_payment(form); reports_changed(self); return
-            if not messagebox.askyesno("Payment & Receipt", f"Void {len(items)} payments / receipts? Posted ones stay in the journal, marked Void."): return
-            reason = self._void_reason()
-            if reason is None: return
-            bulk_action("Payment & Receipt", items, lambda payment_id: self.client.delete_payment(payment_id, reason))
+            if not ask_delete(self, "Payment & Receipt", f"{len(items)} payments / receipts"): return
+            bulk_action("Payment & Receipt", items, lambda payment_id: delete_document(self, "payment", payment_id))
             self.load_transactions(); self.new_payment(form); reports_changed(self); return
         if not form["id"]: return messagebox.showwarning("Payment & Receipt", "Double-click a saved line to open it first")
-        permanent = ask_permanent_delete(self, "Payment & Receipt", form["vars"]["number"].get())
-        if permanent is None: return
-        if permanent:
-            try:
-                self.client.delete_permanently("payment", form["id"])
-                self.load_transactions(); self.new_payment(form); reports_changed(self); return
-            except Exception as exc:
-                if "void it instead" not in str(exc): return messagebox.showerror("Payment & Receipt", str(exc))
-        if not messagebox.askyesno("Payment & Receipt", f"Void {form['vars']['number'].get()}? A posted one stays in the journal, marked Void "
-                                   "(administrator only). To correct it, edit it instead: it is reversed and a new number is posted."): return
-        reason = self._void_reason()
-        if reason is None: return
-        try: self.client.delete_payment(form["id"], reason)
+        if not ask_delete(self, "Payment & Receipt", form["vars"]["number"].get()): return
+        try: delete_document(self, "payment", form["id"])
         except Exception as exc: return messagebox.showerror("Payment & Receipt", str(exc))
         self.load_transactions(); self.new_payment(form); reports_changed(self)
-
-    def _void_reason(self):
-        """2.9.136 (F1): the reason kept in the audit log when a posted receipt / payment is voided."""
-        from tkinter import simpledialog
-        reason = simpledialog.askstring("Payment & Receipt", "Reason for voiding (kept in the audit log):", parent=self)
-        if reason is None: return None
-        if not reason.strip():
-            messagebox.showwarning("Payment & Receipt", "Enter a reason"); return None
-        return reason.strip()
 
     def refresh_transactions(self):
         self.client.clear_cache()

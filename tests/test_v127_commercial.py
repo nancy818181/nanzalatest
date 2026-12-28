@@ -126,8 +126,6 @@ class CommercialTest(unittest.TestCase):
         invoice_id = invoice["id"]
         with self.assertRaisesRegex(ValueError, "approval"):
             self.db.update_invoice(invoice_id, invoice, 1)
-        with self.assertRaises(ValueError):
-            self.db.delete_invoice(invoice_id, 1)
         self.assertEqual(self.db.approve_invoices([invoice_id], {"id": 1}, True)["approved"], [])
         self.assertEqual(self.db.approve_invoices([invoice_id], {"id": 1}, False)["approved"],
                          [invoice["invoice_number"]])
@@ -138,9 +136,11 @@ class CommercialTest(unittest.TestCase):
         receivable, = self.db.aging_report("2026-12-31", "sale")
         self.assertEqual(receivable["id"], invoice_id)
         self.db.cancel_invoice(invoice_id, "Customer cancelled", 1)
-        self.assertEqual(convert()["invoice"]["status"], "cancelled")
-        self.assertEqual(self.quantity(), 10)
-        self.assertEqual(len(c.get(self.db, quote["id"])["events"]), 1)
+        # owner decision 28-12-2026: the invoice is deleted, so the quotation is open again and can make a new one
+        self.assertEqual(c.get(self.db, quote["id"])["events"], [])
+        self.assertEqual((self.quantity(), self.db.trial_balance(), self.db.vat_report(), self.db.aging_report("2026-12-31", "sale")), before)
+        again = c.convert_quotation(self.db, quote["id"], "2026-01-17", c.get(self.db, quote["id"])["revision"], 1)
+        self.assertEqual((again["invoice"]["status"], Decimal(again["invoice"]["total"])), ("review", Decimal("25.23")))
 
     def test_convert_rejects_invoice_date_outside_selected_fiscal_year(self):
         quote = self.order("quotation")
@@ -310,8 +310,9 @@ class CommercialTest(unittest.TestCase):
         inv = self.invoice(doc)["invoice"]
         with self.assertRaisesRegex(ValueError, "Linked"):
             self.db.add_invoice_item(inv["id"], {}, 1)
-        with self.assertRaisesRegex(ValueError, "Linked"):
-            self.db.delete_invoice(inv["id"], 1)
+        self.db.delete_invoice(inv["id"], 1)  # deleted: the order can be invoiced again, its goods stay received
+        self.assertEqual([e["kind"] for e in c.get(self.db, doc["id"])["events"]], ["receipt"])
+        self.assertEqual(self.quantity(), 4)
 
     def test_confirmation_rejects_stale_revision_and_edit(self):
         doc = self.order()

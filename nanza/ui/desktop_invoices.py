@@ -9,7 +9,7 @@ from desktop_common import (  # 2.9.102: the names this module uses (no more 'im
     ROUND_HALF_UP, SALE_TREATMENTS, sortable_date, TAXABLE_LABEL, tk, tr, ttk, uuid
 )
 from tkinter import simpledialog
-from desktop_common import reports_changed, ask_permanent_delete, vat_rate, vat_rate_text, vat_currency  # 2.9.72
+from desktop_common import reports_changed, ask_delete, delete_document, vat_rate, vat_rate_text, vat_currency  # 2.9.72
 from desktop_common import main_currency  # 2.9.71
 from desktop_sales_invoice import SalesInvoiceMixin  # 2.9.94: the sales invoice screen
 from free_accounts import suggest_and_autocreate
@@ -132,8 +132,7 @@ class InvoicesMixin(SalesInvoiceMixin):
         self.action_button(lifecycle,"Duplicate",self.duplicate_selected_invoice).pack(side="left",padx=4)
         self.action_button(lifecycle,"Create Return (goods back)",self.return_selected_invoice).pack(side="left",padx=4)
         self.action_button(lifecycle,"Approve Selected",self.approve_selected_invoices).pack(side="left",padx=4)  # 2.9.93
-        tk.Button(lifecycle,text="Cancel Invoice",command=self.cancel_selected_invoice,bg="#8B1E1E",fg="white",border=0,padx=15,pady=7).pack(side="left",padx=(16,4))
-        tk.Button(lifecycle,text="Delete Selected",command=self.delete_selected_invoice,bg="#6B1010",fg="white",border=0,padx=15,pady=7).pack(side="left",padx=4)
+        tk.Button(lifecycle,text="Delete Selected",command=self.delete_selected_invoice,bg="#6B1010",fg="white",border=0,padx=15,pady=7).pack(side="left",padx=(16,4))
         accounts=group("ACCOUNTS & VAT")
         self.action_button(accounts,"One Account for Selected...",self.set_account_for_selected_invoices).pack(side="left",padx=4)
         self.action_button(accounts,"Check Sales Accounts...",self.check_sales_accounts).pack(side="left",padx=4)
@@ -487,25 +486,13 @@ class InvoicesMixin(SalesInvoiceMixin):
         return int(selected[0])
 
     def delete_selected_invoice(self):
-        """Delete drafts and void posted invoices selected with Ctrl / Shift / drag."""
-        selected=[iid for iid in self.invoice_tree.selection()
-                  if self.invoice_rows.get(iid,{}).get("status") not in ("deleted", "cancelled", "void")]
+        """Delete the invoices selected with Ctrl / Shift / drag, with their entries. One made void by an earlier version goes the same way."""
+        selected=list(self.invoice_tree.selection())
         if not selected: return messagebox.showwarning("Invoices","Select the invoice rows first (Ctrl / Shift or drag the mouse for several)")
         names=[(int(iid),self.invoice_rows.get(iid,{}).get("invoice_number") or iid) for iid in selected]
         shown=", ".join(str(n) for _i,n in names[:10])+(f" ... (+{len(names)-10})" if len(names)>10 else "")
-        permanent=ask_permanent_delete(self,"Invoices",f"{len(names)} selected invoice(s): {shown}")
-        if permanent is None: return
-        if permanent:
-            bulk_action("Invoices",names,lambda invoice_id:self.client.delete_permanently("invoice",invoice_id))
-            self.load_invoices(); reports_changed(self); return
-        posted=any(self.invoice_rows.get(iid,{}).get("status")=="posted" for iid in selected)
-        reason=simpledialog.askstring("Void Invoices", "Reason for voiding selected posted invoices (required):", parent=self) if posted else None
-        if posted and not str(reason or "").strip(): return
-        action="Void" if posted else "Delete"
-        explanation=("Original entries remain; reversing entries will be added." if posted
-                     else "Draft invoices will be deleted.")
-        if not messagebox.askyesno("Invoices",f"{action} {len(names)} selected invoice(s)?\n{shown}\n\n{explanation}"): return
-        bulk_action("Invoices",names,lambda invoice_id:self.client.delete_invoice(invoice_id,reason=reason))
+        if not ask_delete(self,"Invoices",f"{len(names)} selected invoice(s): {shown}"): return
+        bulk_action("Invoices",names,lambda invoice_id:delete_document(self,"invoice",invoice_id))
         self.load_invoices(); reports_changed(self)
 
     INVOICE_ACCOUNT_FIELDS = (("expense_account","Purchases / Expense / Sales account"),("vat_account","VAT account"),
@@ -579,23 +566,6 @@ class InvoicesMixin(SalesInvoiceMixin):
         except Exception as exc: return messagebox.showerror("Invoices",str(exc))
         self.load_invoices(); reports_changed(self)
         messagebox.showinfo("Invoices",f'Invoice duplicated as {created["invoice_number"]}')
-
-    def cancel_selected_invoice(self):
-        invoice_id=self.selected_invoice_id()
-        if invoice_id is None: return
-        row=self.invoice_rows.get(str(invoice_id),{})
-        if row.get("status")=="cancelled": return messagebox.showwarning("Invoices","Invoice is already cancelled")
-        window=tk.Toplevel(self); window.title("Cancel Invoice"); window.configure(bg=LIGHT); window.transient(self); window.grab_set()
-        reason=tk.StringVar()
-        tk.Label(window,text="Cancellation reason:",bg=LIGHT).grid(row=0,column=0,padx=14,pady=14)
-        tk.Entry(window,textvariable=reason,width=45).grid(row=0,column=1,padx=14,pady=14)
-        def confirm():
-            if not reason.get().strip(): return messagebox.showwarning("Cancel Invoice","Enter a cancellation reason",parent=window)
-            try: self.client.cancel_invoice(invoice_id,reason.get().strip())
-            except Exception as exc: return messagebox.showerror("Cancel Invoice",str(exc),parent=window)
-            window.destroy(); self.load_invoices(); reports_changed(self)
-            messagebox.showinfo("Cancel Invoice","Invoice cancelled and reversing journal entry created")
-        tk.Button(window,text="Confirm Cancellation",command=confirm,bg="#8B1E1E",fg="white",border=0,padx=18,pady=7).grid(row=1,column=0,columnspan=2,pady=12)
 
     def return_open_sales_invoice(self):
         """Sales Invoice screen: return goods of the invoice that is open (2.9.49)."""

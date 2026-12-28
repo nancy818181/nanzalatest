@@ -417,42 +417,11 @@ class InvoicesStore(InvoiceReturnsStore, InvoiceAttachmentsStore, InvoiceNumbers
             self.set_vat_recoverable("invoice", invoice_id, False, user_id)
         return invoice_id
 
-    def _void_replaced_invoice(self, db, invoice_id, new_id, user_id):
-        """Audit F-02 (owner approved 18-12-2026): a posted invoice that is edited keeps its original posting. Each of its posted
-        entries (invoice, paid-on-the-spot settlement, non-deductible VAT reclass) gets an opposite entry on the same date,
-        linked with reversal_of; the original invoice stays, marked void and pointing to its replacement; its payment
-        allocations move to the replacement. Before, the original invoice and its journal entry were physically deleted."""
-        number_of_vat = f"VATND-INV-{invoice_id}"
-        entries = [dict(row) for row in db.execute("""SELECT * FROM journal_entries WHERE posting_status='posted' AND
-            ((source_id=? AND source_type IN ('invoice','invoice_payment')) OR (source_type='vat_reclass' AND entry_number=?)) ORDER BY id""",
-            (invoice_id, number_of_vat))]
-        line_columns = [row["name"] for row in db.execute("PRAGMA table_info(journal_lines)") if row["name"] not in ("id", "entry_id")]
-        entry_columns = [row["name"] for row in db.execute("PRAGMA table_info(journal_entries)") if row["name"] != "id"]
-        reversals = []
-        for entry in entries:
-            number = f"EDIT-INV-{invoice_id}-{entry['id']}"
-            if db.execute("SELECT 1 FROM journal_entries WHERE entry_number=?", (number,)).fetchone():
-                raise ValueError(f"Edit reversal {number} already exists")
-            reversal = dict(entry)
-            reversal.update(entry_number=number, description=f"Edit of {entry.get('entry_number')}: replaced by invoice #{new_id}",
-                            source_type="invoice_void", source_id=invoice_id, reversal_of=entry["id"], posting_status="posted",
-                            posted_at=utcnow(), posted_by=user_id, rejection_reason=None, created_by=user_id, created_at=utcnow())
-            db.execute(f"INSERT INTO journal_entries({','.join(entry_columns)}) VALUES({','.join('?' for _ in entry_columns)})",
-                       [reversal.get(name) for name in entry_columns])
-            reversal_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
-            for line in [dict(r) for r in db.execute("SELECT * FROM journal_lines WHERE entry_id=? ORDER BY id", (entry["id"],))]:
-                values = {name: line.get(name) for name in line_columns}
-                values["debit"], values["credit"] = line.get("credit"), line.get("debit")
-                self._reverse_equivalent_values(values)
-                db.execute(f"INSERT INTO journal_lines(entry_id,{','.join(line_columns)}) VALUES(?,{','.join('?' for _ in line_columns)})",
-                           [reversal_id] + [values.get(name) for name in line_columns])
-            reversals.append(number)
-        moved = db.execute("UPDATE payment_allocations SET invoice_id=? WHERE invoice_id=?", (int(new_id), invoice_id)).rowcount
-        db.execute("UPDATE invoices SET status='void',voided_at=?,voided_by=?,void_reason=? WHERE id=?",
-                   (utcnow(), user_id, f"Edited: replaced by invoice #{new_id}", invoice_id))
-        db.execute("INSERT INTO audit_log(user_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?)",
-                   (user_id, "replace_void", "invoice", invoice_id, json.dumps({"replaced_by": int(new_id), "reversals": reversals,
-                    "allocations_moved": moved}), utcnow()))
+    def _erase_replaced_invoice(self, db, invoice_id, new_id, user_id):
+        """Owner decision 28-12-2026 (replaces Audit F-02 of 18-12-2026): the corrected invoice takes the place of the old one. Its payment
+        allocations move, the old entries go with it and no opposite entry is made; the audit log keeps the old document."""
+        db.execute("UPDATE payment_allocations SET invoice_id=? WHERE invoice_id=?", (int(new_id), invoice_id))
+        self._delete_document("invoice", invoice_id, user_id, replaced_by=new_id)
 
     @staticmethod
     def _assert_no_active_linked_assets(db, invoice_id, action):
@@ -470,24 +439,25 @@ class InvoicesStore(InvoiceReturnsStore, InvoiceAttachmentsStore, InvoiceNumbers
         linked=db.execute("""SELECT invoice_number FROM invoices WHERE linked_invoice_id=?
             AND doc_subtype='credit_note' AND status NOT IN ('cancelled','deleted','void') LIMIT 1""",(int(invoice_id),)).fetchone()
         if linked:
-            raise ValueError(f"Cannot {action} this invoice while active linked credit note {linked['invoice_number']} exists; cancel that credit note first")
+            raise ValueError(f"Cannot {action} this invoice while active linked credit note {linked['invoice_number']} exists; delete that credit note first")
 
     @staticmethod
     def _assert_credit_note_not_edited(db,invoice_id):
         row=db.execute("SELECT doc_subtype,status FROM invoices WHERE id=?",(int(invoice_id),)).fetchone()
         if row and row["doc_subtype"]=="credit_note" and row["status"] not in ("cancelled","deleted","void"):
-            raise ValueError("A posted credit note cannot be edited; cancel it and create a new reviewed return instead")
+            raise ValueError("A posted credit note cannot be edited; delete it and create a new reviewed return instead")
 
     @atomic  # 2.9.121
     def delete_invoice(self,invoice_id,user_id,reason=None,role="admin"):
+        """An invoice, a purchase or a credit note leaves the data of the company with its entries and its stock (posted: administrator)."""
         with self.connect() as db:
-            existing = db.execute("SELECT status FROM invoices WHERE id=?", (int(invoice_id),)).fetchone()
-        if existing and existing["status"] in ("posted", "cancelled", "void"):
-            return self.mark_invoice_deleted(invoice_id, user_id, reason=reason, role=role)
-        return self._delete_invoice_physical(invoice_id, user_id)
+            existing = db.execute("SELECT status,invoice_number FROM invoices WHERE id=?", (int(invoice_id),)).fetchone()
+        if not existing: raise KeyError(invoice_id)
+        if existing["status"] == "posted" and role != "admin": raise PermissionError("Only an administrator can delete a posted invoice")
+        return {**self._delete_document("invoice", invoice_id, user_id), "invoice_number": existing["invoice_number"]}
 
     def _delete_invoice_physical(self, invoice_id, user_id):
-        """Legacy physical replacement path used only by the existing posted-invoice edit workflow and draft cleanup."""
+        """A draft that is edited: its row goes, the new version is saved already."""
         import commercial_documents
         commercial_documents.guard_invoice_edit(self, invoice_id)
         with self.connect() as db:
@@ -514,128 +484,10 @@ class InvoicesStore(InvoiceReturnsStore, InvoiceAttachmentsStore, InvoiceNumbers
                 "status":details.get("status"),"invoice_date":details.get("invoice_date"),"journal_lines_removed":removed},default=str),utcnow()))
         return {"deleted":int(invoice_id)}
 
-    @atomic
     def mark_invoice_deleted(self, invoice_id, user_id, reason=None, role="admin", void_date=None):
-        """Delete drafts; void posted invoices with linked, balanced accounting and stock reversals."""
-        import inventory
-        invoice_id = int(invoice_id)
-        with self.connect() as db:
-            invoice = db.execute("SELECT * FROM invoices WHERE id=?", (invoice_id,)).fetchone()
-            if not invoice: raise KeyError(invoice_id)
-            if invoice["status"] in ("deleted", "void"): raise ValueError("Invoice is already deleted or void")
-            if invoice["status"] == "cancelled": raise ValueError("Cancelled invoice history cannot be deleted")
-            posted = invoice["status"] == "posted"
-            given_date = void_date; void_date = iso_date(void_date) if void_date else self._default_reversal_date(invoice["invoice_date"])
-            original = iso_date(invoice["invoice_date"]); quarter = lambda day: (day[:4], (int(day[5:7]) - 1) // 3)
-            if posted and not given_date and quarter(void_date) != quarter(original):
-                # 2.9.157: the invoice leaves the VAT return of its own quarter (still open, checked below), so its entry is reversed in that
-                # quarter too: dated today, the books kept VAT that the return no longer had, in both quarters
-                void_date = original
-            if posted:
-                if role != "admin": raise PermissionError("Only an administrator can void a posted invoice")
-                reason = str(reason or "").strip()
-            self._assert_no_active_linked_returns(db, invoice_id, "void" if posted else "delete")
-            self._assert_no_active_linked_assets(db, invoice_id, "void" if posted else "delete")
-            self._assert_period_open(invoice["invoice_date"])
-            self._assert_vat_open(invoice["invoice_date"])
-            if posted:
-                self._assert_period_open(void_date)
-                self._assert_books_unlocked(invoice["invoice_date"])
-                self._assert_books_unlocked(void_date)
-            if db.execute("SELECT 1 FROM payment_allocations WHERE invoice_id=? LIMIT 1", (invoice_id,)).fetchone():
-                raise ValueError("Invoice has allocated payments. Remove the allocation before deleting it")
-            if db.execute("SELECT 1 FROM invoices WHERE linked_invoice_id=? AND status NOT IN ('cancelled','deleted','void') LIMIT 1", (invoice_id,)).fetchone():
-                raise ValueError("Invoice has linked documents. Resolve them before deleting it")
-            if posted and not reason: raise ValueError("A reason is required to void a posted invoice")
-            invoice = dict(invoice)
-            entries = [dict(row) for row in db.execute("""SELECT * FROM journal_entries WHERE
-                (source_id=? AND source_type IN ('invoice','invoice_payment')) OR
-                (source_type='vat_reclass' AND entry_number=?) ORDER BY id""", (invoice_id, f"VATND-INV-{invoice_id}"))]
-            journal_snapshot = []; journal_lines_snapshot = []
-            for entry in entries:
-                columns = [row["name"] for row in db.execute("PRAGMA table_info(journal_lines)") if row["name"] not in ("id", "entry_id")]
-                select_columns = ",".join(f'j."{name}"' for name in columns)
-                lines = [dict(row) for row in db.execute(f"SELECT j.id line_id,{select_columns},a.code account_code FROM journal_lines j JOIN accounts a ON a.id=j.account_id WHERE j.entry_id=? ORDER BY j.id", (entry["id"],))]
-                journal_snapshot.append({"entry": entry, "lines": lines})
-                journal_lines_snapshot.extend({"entry": entry, **line} for line in lines)
-                if not posted or entry.get("posting_status") != "posted": continue
-                number = f"VOID-INV-{invoice_id}-{entry['id']}"
-                if db.execute("SELECT 1 FROM journal_entries WHERE entry_number=?", (number,)).fetchone():
-                    raise ValueError(f"Void reversal {number} already exists")
-                reversal = dict(entry)
-                reversal.update(entry_number=number, entry_date=void_date, description=f"Void {entry.get('entry_number')}: {reason}",
-                                source_type="invoice_void", source_id=invoice_id, reversal_of=entry["id"], posting_status="posted",
-                                posted_at=utcnow(), posted_by=user_id, rejection_reason=None, created_by=user_id, created_at=utcnow())
-                entry_cols = [row["name"] for row in db.execute("PRAGMA table_info(journal_entries)") if row["name"] != "id"]
-                db.execute(f"INSERT INTO journal_entries({','.join(entry_cols)}) VALUES({','.join('?' for _ in entry_cols)})",
-                           [reversal.get(name) for name in entry_cols])
-                reversal_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
-                reversal_lines = []
-                for line in lines:
-                    values = {name: line.get(name) for name in columns}
-                    values["debit"], values["credit"] = line.get("credit"), line.get("debit")
-                    self._reverse_equivalent_values(values)
-                    db.execute(f"INSERT INTO journal_lines(entry_id,{','.join(columns)}) VALUES(?,{','.join('?' for _ in columns)})",
-                               [reversal_id] + [values.get(name) for name in columns])
-                    reversal_lines.append({"entry": {**reversal, "id": reversal_id}, **values,
-                                           "line_id": db.execute("SELECT last_insert_rowid()").fetchone()[0],
-                                           "account_code": line.get("account_code")})
-                journal_lines_snapshot.extend(reversal_lines)
-            stock_snapshot = []
-            docs = [dict(r) for r in db.execute("SELECT * FROM stock_documents WHERE invoice_id=? ORDER BY id", (invoice_id,))]
-            for doc in docs:
-                movements = [dict(r) for r in db.execute("SELECT * FROM stock_movements WHERE document_id=? ORDER BY id", (doc["id"],))]
-                stock_record = {"document": doc, "movements": movements, "reversal_documents": []}
-                stock_snapshot.append(stock_record)
-                if not posted: continue
-                for movement in movements:
-                    qty = Decimal(str(movement["quantity"]))
-                    reverse_type = "issue" if qty > 0 else "receipt"
-                    movement_type = "purchase_return" if qty > 0 and invoice["kind"] == "purchase" else reverse_type
-                    number = f"VOID-INV-{invoice_id}-STK-{doc['id']}-{movement['id']}"
-                    reversal_doc = db.execute("""INSERT INTO stock_documents(number,doc_type,doc_date,warehouse_id,party_id,reference,notes,created_by,created_at,project_id,branch_id)
-                        VALUES(?,?,?,?,?,?,?,?,?,?,?)""", (number, reverse_type, void_date, movement["warehouse_id"], doc.get("party_id"),
-                        invoice["invoice_number"], f"Void invoice {invoice['invoice_number']}: {reason}", user_id, utcnow(), doc.get("project_id"), doc.get("branch_id"))).lastrowid
-                    move_cols = [row["name"] for row in db.execute("PRAGMA table_info(stock_movements)") if row["name"] != "id"]
-                    values = {name: movement.get(name) for name in move_cols}
-                    values.update(movement_date=void_date, quantity=str(-qty), source_type="stock", source_id=reversal_doc,
-                                  document_id=reversal_doc, movement_type=movement_type)
-                    try: original_layers = json.loads(movement.get("cost_layers") or "[]")
-                    except (TypeError, ValueError): original_layers = []
-                    if original_layers and qty < 0:
-                        layer_value = sum((Decimal(str(part.get("quantity") or 0)) * Decimal(str(part.get("unit_cost") or part.get("cost") or 0))
-                                           for part in original_layers), Decimal("0"))
-                        if abs(qty): values["unit_cost"] = str(layer_value / abs(qty))
-                    if movement_type == "purchase_return":
-                        values["cost_layers"] = json.dumps([{"quantity": str(abs(qty)), "unit_cost": str(movement["unit_cost"]),
-                            "source_document_id": doc["id"], "source_line_no": movement.get("line_no")}])
-                    db.execute(f"INSERT INTO stock_movements({','.join(move_cols)}) VALUES({','.join('?' for _ in move_cols)})",
-                               [values.get(name) for name in move_cols])
-                    reversal_movement = {**values, "id": db.execute("SELECT last_insert_rowid()").fetchone()[0]}
-                    stock_record["reversal_documents"].append({
-                        "document": dict(db.execute("SELECT * FROM stock_documents WHERE id=?", (reversal_doc,)).fetchone()),
-                        "movement": reversal_movement})
-            snapshot = {key: invoice.get(key) for key in ("invoice_number", "kind", "invoice_date", "party_id", "currency", "subtotal", "vat", "total", "status")}
-            if posted:
-                inventory._assert_nonnegative_history(db)
-                inventory.run_costing(self)
-                db.execute("UPDATE invoices SET status='void',voided_at=?,voided_by=?,void_reason=? WHERE id=?",
-                           (utcnow(), user_id, reason, invoice_id))
-                action = "void"
-            else:
-                inventory.remove_invoice_documents(db, invoice_id)
-                inventory._assert_nonnegative_history(db)
-                db.execute("DELETE FROM journal_entries WHERE source_type IN ('invoice','journal_voucher','invoice_reversal','invoice_payment') AND source_id=?", (invoice_id,))
-                db.execute("DELETE FROM journal_entries WHERE source_type='vat_reclass' AND entry_number=?", (f"VATND-INV-{invoice_id}",))
-                db.execute("UPDATE invoices SET status='deleted',cancelled_at=?,cancellation_reason='Deleted' WHERE id=?", (utcnow(), invoice_id))
-                action = "mark_deleted"
-            details = {"invoice_number": invoice["invoice_number"], "invoice": snapshot, "reason": reason if posted else None,
-                       "journal_entries": journal_snapshot, "journal_lines": journal_lines_snapshot, "stock_movements": stock_snapshot}
-            db.execute("INSERT INTO audit_log(user_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?)",
-                       (user_id, action, "invoice", invoice_id, json.dumps(details, default=str), utcnow()))
-        return {"voided" if posted else "deleted": invoice_id, "invoice_number": invoice["invoice_number"]}
+        """The name earlier versions used; since 28-12-2026 it is the same real delete."""
+        return self.delete_invoice(invoice_id, user_id, role=role)
 
-    @atomic  # 2.9.121
     def approve_invoices(self, invoice_ids, user, require_other=True):
         """2.9.93: approval - the selected drafts (review) are posted by a user with the "approve" permission; a draft is
         never approved by the user who prepared it (administrators excepted). Each approval is in the audit trail."""
@@ -903,44 +755,10 @@ class InvoicesStore(InvoiceReturnsStore, InvoiceAttachmentsStore, InvoiceNumbers
         return updated
 
     @atomic  # 2.9.121
-    def cancel_invoice(self, invoice_id, reason, user_id):
-        reason = str(reason or "").strip()
-        if not reason:
-            raise ValueError("Cancellation reason is required")
-        with self.connect() as db:
-            invoice = db.execute("SELECT * FROM invoices WHERE id=?", (invoice_id,)).fetchone()
-            if not invoice:
-                raise KeyError(invoice_id)
-            if invoice["status"] in ("cancelled","deleted","void"):
-                raise ValueError("Cancelled, deleted, or void invoices cannot be cancelled")
-            self._assert_no_active_linked_returns(db,invoice_id,"cancel")
-            self._assert_no_active_linked_assets(db,invoice_id,"cancel")
-            self._assert_period_open(invoice["invoice_date"]); self._assert_vat_open(invoice["invoice_date"])
-            original = db.execute("SELECT * FROM journal_entries WHERE source_type IN ('invoice','journal_voucher') AND source_id=?", (invoice_id,)).fetchone()
-            if not original:
-                raise ValueError("Invoice journal entry was not found")
-            reverse = db.execute("""INSERT INTO journal_entries(entry_number,entry_date,description,source_type,source_id,currency,created_by,created_at)
-                VALUES(?,?,?,?,?,?,?,?)""", (f"REV-{invoice_id}", invoice["invoice_date"],
-                f"Cancellation of invoice {invoice['invoice_number']}", "invoice_reversal", invoice_id,
-                invoice["currency"], user_id, utcnow()))
-            lines = db.execute("SELECT * FROM journal_lines WHERE entry_id=?", (original["id"],)).fetchall()
-            for line in lines:
-                values={key:line[key] for key in line.keys() if key not in ('id','entry_id')}
-                values['debit'],values['credit']=line['credit'],line['debit']
-                self._reverse_equivalent_values(values)
-                db.execute(f"INSERT INTO journal_lines(entry_id,{','.join(values)}) VALUES(?,{','.join('?' for _ in values)})",(reverse.lastrowid,*values.values()))
-            db.execute("UPDATE invoices SET status='cancelled',cancelled_at=?,cancellation_reason=? WHERE id=?",
-                       (utcnow(), reason, invoice_id))
-            db.execute("DELETE FROM journal_entries WHERE source_type='invoice_payment' AND source_id=?", (invoice_id,))  # a void invoice has no payment
-            db.execute("DELETE FROM journal_entries WHERE source_type='vat_reclass' AND entry_number=?",(f"VATND-INV-{int(invoice_id)}",))
-            import inventory
-            inventory.remove_invoice_documents(db,invoice_id)
-            inventory._assert_nonnegative_history(db)
-            db.execute("INSERT INTO audit_log(user_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?)",
-                       (user_id,"cancel","invoice",invoice_id,json.dumps({"reason":reason}),utcnow()))
-        return self.get_invoice(invoice_id)
+    def cancel_invoice(self, invoice_id, reason, user_id, role="admin"):
+        """Cancel is Delete since 28-12-2026: no opposite entry stays in the books."""
+        return self.delete_invoice(invoice_id, user_id, role=role)
 
-    @atomic  # 2.9.121
     def duplicate_invoice(self, invoice_id, user_id):
         with self.connect() as db:
             row = db.execute("""SELECT i.*,p.name party_name FROM invoices i
@@ -1121,7 +939,7 @@ class InvoicesStore(InvoiceReturnsStore, InvoiceAttachmentsStore, InvoiceNumbers
                 self.set_vat_recoverable("invoice", new_id, False, user_id)
             before = {k: old[k] for k in self.SNAPSHOT_FIELDS}
             if old["status"] == "posted":
-                self._void_replaced_invoice(db, int(invoice_id), new_id, user_id)  # Audit F-02: history kept in the ledger
+                self._erase_replaced_invoice(db, int(invoice_id), new_id, user_id)
             else:
                 self._delete_invoice_physical(invoice_id, user_id)
             try: self._log_change(user_id, invoice_id, before, self._invoice_snapshot(new_id), new_id)  # 2.9.93

@@ -1,4 +1,4 @@
-"""Owner-approved void behavior for posted invoices; all data is synthetic."""
+"""Delete of a posted invoice (owner decision 28-12-2026, it replaces the void of 25-10-2026); all data is synthetic."""
 import tests_setup  # noqa: F401
 import json
 import tempfile
@@ -18,39 +18,22 @@ class PostedInvoiceVoidTest(unittest.TestCase):
         self.addCleanup(self.db.release)
         self.user = self.db.user_for_token(self.db.login("admin", "Synthetic-Only-2026!")["token"])["id"]
 
-    def test_posted_invoice_requires_reason_and_void_reverses_without_deleting_original(self):
+    def test_posted_invoice_leaves_nothing_but_its_copy_in_the_audit_log(self):
         invoice_id = self.db.import_invoice({"invoice_number": "S-VOID-1", "kind": "sale", "invoice_date": "10-02-2026",
             "party_name": "Synthetic customer", "currency": "USD", "subtotal": "100", "vat": "11", "total": "111",
             "status": "posted"}, self.user)
-        with self.assertRaisesRegex(ValueError, "reason"):
-            self.db.mark_invoice_deleted(invoice_id, self.user, role="admin")
-        self.db.mark_invoice_deleted(invoice_id, self.user, reason="synthetic correction", role="admin", void_date="2026-02-11")
+        with self.assertRaises(PermissionError): self.db.mark_invoice_deleted(invoice_id, self.user, role="accountant")
+        self.db.mark_invoice_deleted(invoice_id, self.user, role="admin")
         with self.db.connect() as connection:
-            invoice = connection.execute("SELECT * FROM invoices WHERE id=?", (invoice_id,)).fetchone()
-            original = connection.execute("SELECT id FROM journal_entries WHERE source_type='invoice' AND source_id=?", (invoice_id,)).fetchall()
-            reversals = connection.execute("SELECT id,reversal_of FROM journal_entries WHERE source_type='invoice_void' AND source_id=?", (invoice_id,)).fetchall()
+            for table in ("invoices", "invoice_items", "journal_entries", "journal_lines"):
+                self.assertEqual(connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0], 0, table)
             audit = json.loads(connection.execute("SELECT details FROM audit_log WHERE entity='invoice' AND entity_id=? ORDER BY id DESC LIMIT 1", (invoice_id,)).fetchone()[0])
-            lines = list(connection.execute("SELECT debit,credit FROM journal_lines WHERE entry_id IN (SELECT id FROM journal_entries WHERE source_type='invoice_void' AND source_id=?)", (invoice_id,)))
-            source_line = dict(connection.execute("SELECT * FROM journal_lines WHERE entry_id=?", (original[0]["id"],)).fetchone())
-            reverse_line = dict(connection.execute("SELECT * FROM journal_lines WHERE entry_id=?", (reversals[0]["id"],)).fetchone())
-        self.assertEqual(invoice["status"], "void")
-        self.assertEqual(invoice["void_reason"], "synthetic correction")
-        self.assertTrue(invoice["voided_at"])
-        self.assertEqual(invoice["voided_by"], self.user)
-        listed = next(row for row in self.db.list_invoices() if row["id"] == invoice_id)
-        self.assertEqual((listed["subtotal"], listed["vat"], listed["total"], listed["outstanding"]), ("0", "0", "0", 0))
-        self.assertEqual(len(original), 1)
-        self.assertEqual(len(reversals), 1)
-        self.assertEqual(reversals[0]["reversal_of"], original[0]["id"])
-        self.assertEqual(sum((Decimal(r["debit"]) for r in lines), Decimal(0)), Decimal("111"))
-        self.assertEqual(sum((Decimal(r["credit"]) for r in lines), Decimal(0)), Decimal("111"))
-        self.assertEqual(audit["reason"], "synthetic correction")
-        self.assertTrue(audit["journal_lines"])
-        for key in source_line.keys() - {"id", "entry_id", "debit", "credit"}:
-            self.assertEqual(source_line[key], reverse_line[key], key)
-        self.assertEqual((source_line["debit"], source_line["credit"]), (reverse_line["credit"], reverse_line["debit"]))
+        self.assertEqual((audit["number"], audit["document"]["total"]), ("S-VOID-1", "111.00"))
+        lines = audit["entries"][0]["lines"]
+        self.assertEqual((sum(Decimal(r["debit"]) for r in lines), sum(Decimal(r["credit"]) for r in lines)), (Decimal("111"), Decimal("111")))
+        self.assertEqual((self.db.list_invoices(), self.db.journal(), self.db.trial_balance()), ([], [], []))
 
-    def test_sales_vat_stock_reports_and_full_audit_reverse(self):
+    def test_sales_vat_stock_reports_and_full_audit_copy(self):
         import inventory
         import vat_return
         self.db.save_party({"kind": "customer", "name": "Stock customer", "currency": "USD"}, self.user)
@@ -77,21 +60,18 @@ class PostedInvoiceVoidTest(unittest.TestCase):
                              sum((Decimal(str(r["credit"])) for r in tb_rows if r["currency"] == currency), Decimal("0")))
         self.assertEqual((Decimal(str(after_stock["quantity"])), Decimal(str(after_stock["stock_value"]))), (Decimal("5"), Decimal("100")))
         self.assertNotEqual(before_tb, after_tb)
-        self.assertTrue(all(value == Decimal("0") for value in after_tb.values()))
+        self.assertEqual(after_tb, {})  # no line of 0.00 either
         self.assertEqual(after_tb.get(("4427", "USD"), Decimal("0")), Decimal("0"))
         with self.db.connect() as connection:
-            party_id = connection.execute("SELECT party_id FROM invoices WHERE id=?", (invoice_id,)).fetchone()[0]
-            self.assertEqual(connection.execute("SELECT COUNT(*) FROM stock_documents WHERE invoice_id=?", (invoice_id,)).fetchone()[0], 1)
-            self.assertEqual(connection.execute("SELECT COUNT(*) FROM stock_documents WHERE reference=?", (invoice["invoice_number"],)).fetchone()[0], 2)
-            audit = json.loads(connection.execute("SELECT details FROM audit_log WHERE action='void' AND entity_id=?", (invoice_id,)).fetchone()[0])
+            party_id = connection.execute("SELECT id FROM parties WHERE name='Stock customer'").fetchone()[0]
+            self.assertEqual(connection.execute("SELECT COUNT(*) FROM stock_documents WHERE invoice_id=? OR reference=?", (invoice_id, invoice["invoice_number"])).fetchone()[0], 0)
+            audit = json.loads(connection.execute("SELECT details FROM audit_log WHERE action='delete_permanently' AND entity_id=?", (invoice_id,)).fetchone()[0])
         self.assertEqual(self.db.statement_of_account(party_id, to_date="2026-12-31")["items"], [])
         self.assertEqual(self.db.aging_report("31-12-2026", kind="sale"), [])
         result = vat_return.build_vat_return(self.db, 2026, 1)
         self.assertFalse(any(doc.get("invoice_number") == "S-STOCK-VOID" for doc in result["documents"]))
-        self.assertEqual(audit["reason"], "synthetic stock correction")
-        self.assertTrue(audit["stock_movements"][0]["movements"])
-        self.assertTrue(audit["stock_movements"][0]["reversal_documents"])
-        self.assertIn("reference", audit["journal_lines"][0])
+        self.assertEqual(Decimal(audit["stock"][0]["movements"][0]["quantity"]), Decimal("-2"))
+        self.assertIn("reference", audit["entries"][0]["lines"][0])
 
     def test_void_obeys_period_locks_and_allocations(self):
         party_id = self.db.save_party({"kind": "customer", "name": "Lock customer", "currency": "USD"}, self.user)["id"]

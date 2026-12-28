@@ -522,15 +522,14 @@ class Stage3PaymentsPurchasesExpensesTest(unittest.TestCase):
         self.assertEqual(rows[receipt]["party_account"], self.client_party["account_number"])  # the customer's own account
         self.assertEqual(self.db.next_document_number("customer_receipt", "01-04-2025"), "RV-2025-000002")
         new_id = self.db.update_payment(receipt, {"party_id": self.client_party["id"], "payment_date": "10-03-2025", "currency": "USD", "amount": "150"}, self.user)
-        # 2.9.136 (F1, owner decision): editing a POSTED receipt reverses it and posts a NEW number; the original stays
+        # owner decision 28-12-2026: editing a posted receipt replaces it under the same number, no reversal stays
         edited = next(r for r in self.db.list_payments() if r["id"] == new_id)
-        self.assertEqual((edited["payment_number"], edited["amount"]), ("RV-2025-000002", 150))
-        original = next(r for r in self.db.list_payments() if r["id"] == receipt)
-        self.assertEqual((original["status"], original["reversal_entry_number"]), ("Reversed", "REV-RV-2025-000001"))
-        # 2.9.136: an administrator VOIDS a posted payment (reason required); its entry stays in the journal
+        self.assertEqual((edited["payment_number"], edited["amount"]), ("RV-2025-000001", 150))
+        self.assertEqual([(e["entry_number"], e["debit"] + e["credit"]) for e in self.db.journal() if e["source_type"].startswith("payment") and e["entry_number"].endswith("RV-2025-000001")],
+                         [("RV-2025-000001", 150)] * 2)
         self.db.delete_payment(payment, self.user, reason="Synthetic test", role="admin")
-        self.assertTrue([e for e in self.db.journal() if e["entry_number"] == "PV-2025-000001"])
-        self.assertEqual(next(r for r in self.db.list_payments() if r["id"] == payment)["status"], "Void")
+        self.assertEqual([e for e in self.db.journal() if e["entry_number"] == "PV-2025-000001"], [])
+        self.assertEqual([r["payment_number"] for r in self.db.list_payments()], ["RV-2025-000001"])
 
     def test_expense_edit_delete_keeps_attachments(self):
         expense = self.db.add_expense({"expense_date": "05-03-2025", "description": "Rent", "currency": "USD", "with_vat_subtotal": "500", "vat": "55"}, self.user)
@@ -647,9 +646,9 @@ class YearEndClosingTest(unittest.TestCase):
         self.manager.close_and_open_year(self.company, 2024, 1)
         reopened = self.manager.reopen_year(self.company, 2024, 1)
         self.assertEqual((reopened["reversed_closing_entries"], reopened["reversed_opening_entries"]), (2, 2))
-        closing = [e for e in self.db.journal() if (e["description"] or "").startswith(("CLOSING 6&7", "Reversal of JV-2024"))]
-        self.assertEqual(len({e["entry_id"] for e in closing}), 4)
-        self.assertAlmostEqual(sum(e["debit"] - e["credit"] for e in closing), 0)
+        # owner decision 28-12-2026: the two closings and the two openings are deleted, nothing is reversed
+        self.assertEqual([e for e in self.db.journal() if (e["description"] or "").startswith(("CLOSING 6&7", "Reversal of JV-2024"))], [])
+        self.assertEqual([e for e in self.manager.database(self.company, 2025).journal() if e["source_type"] == "opening" or "Reversal" in (e["description"] or "")], [])
         refreshed = self.manager.refresh_opening(self.company, 2024, 1)
         self.assertTrue(refreshed["provisional"])
         lines = {(e["currency"], e["account_code"]): e["debit"] - e["credit"] for e in self.manager.database(self.company, 2025).journal() if e["source_type"] == "opening"}
@@ -1115,9 +1114,8 @@ class DeleteYearTest(unittest.TestCase):
         self.assertEqual(years, [2024]); self.assertEqual(manager.year_status(company, 2024), "open")
         # 2.9.20: company files live in companies/<Company Name>/ (the deleted-years copies too)
         self.assertTrue(list((manager.company_folder(manager.list_companies()[0]) / "deleted_years").glob("2025_deleted_*.db")))
-        closing = [e for e in db.journal() if (e["description"] or "").startswith(("CLOSING 6&7", "Reversal of JV-2024"))]
-        self.assertTrue(closing)
-        self.assertAlmostEqual(sum(e["debit"] - e["credit"] for e in closing), 0)
+        # owner decision 28-12-2026: the closing is deleted, not reversed
+        self.assertEqual([e for e in db.journal() if (e["description"] or "").startswith(("CLOSING 6&7", "Reversal of JV-2024"))], [])
         manager.close_and_open_year(company, 2024, 1)
         fresh = manager.database(company, 2025)
         self.assertEqual(len(fresh.list_invoices()), 0)  # the deleted 2025 data is gone, the new opening is there

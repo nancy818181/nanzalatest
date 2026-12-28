@@ -1,6 +1,6 @@
 """Purchases & Expenses tab and the purchases page (moved out of desktop_stage3.py in 2.9.42, unchanged)."""
 from __future__ import annotations
-from desktop_common import reports_changed, ask_permanent_delete, bulk_action, search_arrows  # 2.9.78
+from desktop_common import reports_changed, ask_delete, delete_document, bulk_action, search_arrows  # 2.9.78
 from desktop_tax_flag import tax_tick, save_tax_flag, load_tax_flag, place as place_tick  # 2.9.113
 import logging
 import re
@@ -456,7 +456,7 @@ class PurchasesMixin:
         f["items_sheet"].tree._saber_flexible = {"name": 150, "item_code": 90}
         f["items_sheet"].tree.bind("<F2>", lambda _e: self.purchase_item_lookup())
         f["items_sheet"].tree.master.pack_configure(expand=True, fill="both", padx=0, pady=(1, 0))
-        self.action_button(tax_options, "Delete / void multiple purchases", self.delete_multiple_purchases).pack(anchor="w")
+        self.action_button(tax_options, "Delete several purchases", self.delete_multiple_purchases).pack(anchor="w")
         tax_options.pack_forget()
         more_state={"shown":False}
         def toggle_purchase_more():
@@ -480,7 +480,6 @@ class PurchasesMixin:
         tk.Button(r4, text="Auto Calculate", command=self.purchase_auto_calculate, bg=NAVY, fg="white", border=0, padx=12, pady=6).pack(side="left", padx=3)  # 2.9.90
         free_read = self.action_button(r5, "Free PDF Read", self.ai_read_purchase_pdf); free_read.pack(side="left", padx=3)
         self.action_button(r5, "Attachments", lambda: self.purchase_attachments()).pack(side="left", padx=3)
-        tk.Button(r5, text="Cancel Purchase", command=self.cancel_purchase, bg=RED, fg="white", border=0, padx=12, pady=6).pack(side="left", padx=3)  # 2.9.97 (under More: Delete is the daily button)
         self.azure_button(r5, self.azure_read_purchase, free_read)  # 2.9.120: only where Azure is set up
         ocr_notice=tk.Label(r5, text="Review OCR values before saving.", bg=LIGHT, fg=RED, justify="left")
         ocr_notice.pack(side="left", padx=6)
@@ -1333,7 +1332,7 @@ class PurchasesMixin:
         f["org"].set(row["org"])
         f["id"] = row["id"]; f["pdf"] = None; f["vat_typed"] = True
         if "status_label" in f:
-            f["status_label"].config(text={"posted":"POSTED","review":"DRAFT","void":"VOID","cancelled":"REVERSED"}.get(row.get("status"),str(row.get("status") or "").upper()))
+            f["status_label"].config(text={"posted":"POSTED","review":"DRAFT","void":"VOID","cancelled":"CANCELLED"}.get(row.get("status"),str(row.get("status") or "").upper()))
         if "not_deductible" in f: load_tax_flag(self.client, "invoice", row["id"], f["not_deductible"])
         discount=_num(row.get("invoice_discount_amount")) or 0
         net_taxable=float(row.get("deductible_subtotal") or 0)
@@ -1399,15 +1398,14 @@ class PurchasesMixin:
                            lambda item: self.client.download_attachment(item["id"])["content"])
 
     def delete_multiple_purchases(self):
-        rows = [row for row in self.purchase_form["rows"].values()
-                if row.get("status") not in ("deleted", "cancelled", "void")]
+        rows = list(self.purchase_form["rows"].values())
         if not rows:
             return messagebox.showinfo("Purchases", "No purchases available.", parent=self)
         window = tk.Toplevel(self)
-        window.title("Delete / void purchases")
+        window.title("Delete purchases")
         window.transient(self)
         window.grab_set()
-        tk.Label(window, text="Select purchases with Ctrl or Shift. Posted purchases will be voided.").pack()
+        tk.Label(window, text="Select purchases with Ctrl or Shift.").pack()
         choices = tk.Listbox(window, selectmode="extended", width=80, height=16)
         choices.pack(fill="both", expand=True)
         for row in rows:
@@ -1417,19 +1415,10 @@ class PurchasesMixin:
             selected = [rows[index] for index in choices.curselection()]
             if not selected:
                 return
-            reason = None
-            permanent = ask_permanent_delete(self, "Purchases", f"the {len(selected)} selected purchases", parent=window)
-            if permanent is None:
-                return
-            if not permanent and any(row["status"] == "posted" for row in selected):
-                reason = simpledialog.askstring("Void purchases", "Reason for voiding posted purchases:", parent=window)
-                if not reason or not reason.strip():
-                    return
-            if not permanent and not messagebox.askyesno("Purchases", f"Delete or void the {len(selected)} selected purchases?", parent=window):
+            if not ask_delete(self, "Purchases", f"the {len(selected)} selected purchases", parent=window):
                 return
             done = bulk_action("Purchases", [(row["id"], row["invoice_number"]) for row in selected],
-                               lambda key: self.client.delete_permanently("invoice", key) if permanent
-                               else self.client.delete_invoice(key, reason=reason), parent=window)
+                               lambda key: delete_document(self, "invoice", key), parent=window)
             window.destroy()
             if done:
                 if self.purchase_form["id"] in done:
@@ -1439,49 +1428,15 @@ class PurchasesMixin:
                 self.load_journal()
                 self.load_trial()
 
-        self.action_button(window, "Delete / void selected", confirm).pack()
+        self.action_button(window, "Delete selected", confirm).pack()
 
     def delete_purchase(self):
         row = self.selected_purchase() if not self.purchase_form["id"] else self.purchase_form["rows"].get(str(self.purchase_form["id"]))
         if not row: return messagebox.showwarning("Purchases", "Select a purchase first")
-        permanent = ask_permanent_delete(self, "Purchases", f"purchase {row['invoice_number']}")
-        if permanent is None: return
-        if permanent:
-            try: self.client.delete_permanently("invoice", row["id"])
-            except Exception as exc: return messagebox.showerror("Purchases", str(exc))
-            self.new_purchase(); self.load_purchases(); PurchasesMixin._refresh_loaded_invoice_reports(self); return
-        posted = row.get("status")=="posted"
-        reason = simpledialog.askstring("Void Purchase", f"Reason for voiding {row['invoice_number']} (required):", parent=self) if posted else None
-        if posted and reason is None: return
-        action="Void" if posted else "Delete"
-        if not messagebox.askyesno("Purchases", f"{action} purchase {row['invoice_number']}? Original entries and its number will remain when posted."): return
-        try: self.client.delete_invoice(row["id"], reason=reason)
+        if not ask_delete(self, "Purchases", f"purchase {row['invoice_number']}"): return
+        try: delete_document(self, "invoice", row["id"])
         except Exception as exc: return messagebox.showerror("Purchases", str(exc))
         self.new_purchase(); self.load_purchases(); PurchasesMixin._refresh_loaded_invoice_reports(self)
-
-    def cancel_purchase(self):
-        """2.9.97: a saved purchase that came out wrong is CANCELLED: a reversing journal entry is posted, the purchase stays in
-        the list as Cancelled (its number and the reason are kept for the audit). Then enter it again correctly."""
-        row = self.selected_purchase() if not self.purchase_form["id"] else self.purchase_form["rows"].get(str(self.purchase_form["id"]))
-        if not row: return messagebox.showwarning("Cancel Purchase", "Select the purchase in the list first")
-        if str(row.get("status") or "") in ("cancelled", "deleted"): return messagebox.showwarning("Cancel Purchase", f"Purchase {row['invoice_number']} is already {row['status']}")
-        window = tk.Toplevel(self); window.title("Cancel Purchase"); window.configure(bg=LIGHT); window.transient(self); window.grab_set()
-        tk.Label(window, text=f"Cancel purchase {row['invoice_number']} ({row.get('party_name') or ''}, {row.get('currency') or ''} {row.get('total') or ''})",
-                 bg=LIGHT, fg=NAVY, font=("Segoe UI", 10, "bold")).grid(row=0, column=0, columnspan=2, padx=14, pady=(14, 4), sticky="w")
-        tk.Label(window, text="A reversing entry is posted; the purchase stays in the list as Cancelled. Then enter it again correctly.",
-                 bg=LIGHT, fg=MUTED).grid(row=1, column=0, columnspan=2, padx=14, sticky="w")
-        reason = tk.StringVar(value="Wrong total")
-        tk.Label(window, text="Reason", bg=LIGHT).grid(row=2, column=0, padx=14, pady=12, sticky="w")
-        entry = tk.Entry(window, textvariable=reason, width=45); entry.grid(row=2, column=1, padx=14, pady=12); entry.focus_set(); entry.select_range(0, "end")
-        def confirm():
-            if not reason.get().strip(): return messagebox.showwarning("Cancel Purchase", "Enter the reason", parent=window)
-            try: self.client.cancel_invoice(row["id"], reason.get().strip())
-            except Exception as exc: return messagebox.showerror("Cancel Purchase", str(exc), parent=window)
-            window.destroy(); self.new_purchase(); self.load_purchases(); PurchasesMixin._refresh_loaded_invoice_reports(self)
-            messagebox.showinfo("Cancel Purchase", f"Purchase {row['invoice_number']} cancelled: the reversing entry was posted.")
-        buttons = tk.Frame(window, bg=LIGHT); buttons.grid(row=3, column=0, columnspan=2, pady=(0, 12))
-        tk.Button(buttons, text="Confirm Cancellation", command=confirm, bg=RED, fg="white", border=0, padx=18, pady=7, font=("Segoe UI", 9, "bold")).pack(side="left", padx=4)
-        tk.Button(buttons, text="Keep the purchase", command=window.destroy, bg=NAVY, fg="white", border=0, padx=18, pady=7).pack(side="left", padx=4)
 
     def purchase_attachments(self):
         f = self.purchase_form

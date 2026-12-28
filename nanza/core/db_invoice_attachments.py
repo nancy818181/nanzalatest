@@ -34,7 +34,10 @@ class InvoiceAttachmentsStore:
             return dict(row)
 
     def invoice_history(self, invoice_id):
+        """A new invoice can take the internal number of a deleted one: only what happened after that delete is its own history."""
         with self.connect() as db:
-            return [dict(row) for row in db.execute("""SELECT l.id,l.action,l.details,l.created_at,u.username
+            rows = [dict(row) for row in db.execute("""SELECT l.id,l.action,l.details,l.created_at,u.username
                 FROM audit_log l LEFT JOIN users u ON u.id=l.user_id
                 WHERE l.entity='invoice' AND l.entity_id=? ORDER BY l.id DESC""", (invoice_id,))]
+        gone = next((n for n, row in enumerate(rows) if n and row["action"] in ("delete_permanently", "delete", "replace")), None)
+        return rows if gone is None else rows[:gone]

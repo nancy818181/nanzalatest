@@ -860,7 +860,10 @@ def post_settlement(db, year, quarter, user_id, previous_year_db=None, payable_a
     for old in old_entries:
         if old["posting_status"]!="posted":
             raise ValueError("An existing VAT settlement is not posted and must be resolved before replacing it")
-        db.reverse_journal_voucher(old["id"], old["entry_date"], user_id)
+    with db.connect() as connection:  # with the ones an earlier version reversed
+        gone = [row["id"] for row in connection.execute("""SELECT id FROM journal_entries WHERE source_type='journal_voucher' AND reversal_of IS NULL
+            AND (description=? OR description=?) ORDER BY id""", (plan["description"], plan["closing_description"]))]
+    db.remove_vouchers(gone, user_id, "VAT settlement made again")
     closing_number = None
     if plan.get("closing_lines"):  # 2.9.97: customer / supplier VAT accounts -> closing accounts (44210 / 44270 / 44265 / 44263)
         closing = db.save_journal_voucher({"entry_date": display_date(plan["date"]), "description": plan["closing_description"], "currency": plan["currency"],

@@ -8,7 +8,7 @@ from desktop_common import (  # 2.9.102: the names this module uses (no more 'im
     datetime, export_excel, export_pdf, filedialog, flow_toolbar, formatted_user_date, GOLD, LIGHT, messagebox, NAVY,
     parse_user_date, print_rows, safe_display_date, SALE_TREATMENTS, sortable_date, TAXABLE_LABEL, tk, ttk
 )
-from desktop_common import reports_changed, ask_permanent_delete, vat_rate, vat_rate_text, vat_currency  # 2.9.72
+from desktop_common import reports_changed, ask_delete, delete_document, vat_rate, vat_rate_text, vat_currency  # 2.9.72
 from desktop_common import invoice_discount_editor, main_currency  # 2.9.71
 
 
@@ -1065,22 +1065,8 @@ class SalesInvoiceMixin:
     def delete_sales_invoice(self):
         if not self.sales_edit_id: return messagebox.showwarning("Sales Invoice","Open a saved invoice first")
         number=self.sales_no.get()
-        row=next((item for item in self.sales_open_map.values() if item.get("id")==self.sales_edit_id),{})
-        permanent=ask_permanent_delete(self,"Sales Invoice",f"invoice {number}")
-        if permanent is None: return
-        if permanent:
-            try: self.client.delete_permanently("invoice",self.sales_edit_id)
-            except Exception as exc: return messagebox.showerror("Sales Invoice",str(exc))
-            self.new_sales_invoice(confirm=False)
-            reports_changed(self, invoices=True); return
-        posted=row.get("status")=="posted"
-        reason = simpledialog.askstring("Void Invoice", f"Reason for voiding {number} (required):", parent=self) if posted else None
-        if posted and reason is None: return
-        prompt=(f"Void invoice {number}? Its number and original journal entries will remain; reversing entries will be added."
-                if posted else f"Delete draft invoice {number}?")
-        if not messagebox.askyesno("Void Invoice" if posted else "Delete Invoice", prompt):
-            return
-        try: self.client.delete_invoice(self.sales_edit_id, reason=reason)
+        if not ask_delete(self,"Sales Invoice",f"invoice {number}"): return
+        try: delete_document(self,"invoice",self.sales_edit_id)
         except Exception as exc: return messagebox.showerror("Sales Invoice",str(exc))
         self.new_sales_invoice(confirm=False)
         reports_changed(self, invoices=True)

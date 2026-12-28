@@ -823,12 +823,10 @@ def post_stock_variation(database, year, user_id):
     (37 -> 6051 / 6052, 31 -> 6151 / 6152, 33 -> 7211, 35 -> 7255)."""
     year = int(year); inv = settings(database); currency = inv["currency"]
     with database.connect() as db:
-        old_entries = [dict(row) for row in db.execute("""SELECT e.id,e.entry_date FROM journal_entries e
-            WHERE e.source_type='journal_voucher' AND e.voucher_type='06' AND e.description LIKE ?
-            AND NOT EXISTS(SELECT 1 FROM journal_entries r WHERE r.reversal_of=e.id)""", (f"STOCK VARIATION - {year}%",))]
+        old_entries = [row["id"] for row in db.execute("""SELECT id FROM journal_entries WHERE source_type='journal_voucher' AND voucher_type='06'
+            AND reversal_of IS NULL AND description LIKE ? ORDER BY id""", (f"STOCK VARIATION - {year}%",))]
         accounts = {r["id"]: (r["stock_account"] or STOCK_ACCOUNT) for r in db.execute("SELECT id,stock_account FROM inventory_items")}
-    for old in old_entries:
-        database.reverse_journal_voucher(old["id"], old["entry_date"], user_id)
+    database.remove_vouchers(old_entries, user_id, f"Stock variation of {year} made again")
     # The stock already in the ledger (at year end, before this voucher) is cancelled; the counted closing stock replaces it.
     state = run_costing(database, f"{year}-12-31")
     groups = {STOCK_ACCOUNT: {"opening": ZERO, "closing": ZERO}}
@@ -911,11 +909,11 @@ def post_monthly_stock_variation(database, month_end, user_id):
     with database.connect() as db:
         old_entries = [dict(row) for row in db.execute("""SELECT e.id,e.entry_date,e.description FROM journal_entries e
             WHERE e.source_type='journal_voucher' AND e.voucher_type='06' AND e.description LIKE ?
-            AND NOT EXISTS(SELECT 1 FROM journal_entries r WHERE r.reversal_of=e.id)""", (f"STOCK VARIATION MONTH - {year}-%",))]
-        posted = sorted({r["description"][len("STOCK VARIATION MONTH - "):][:7] for r in old_entries})
+            AND e.reversal_of IS NULL""", (f"STOCK VARIATION MONTH - {year}-%",))]
+        undone = {row[0] for row in db.execute("SELECT reversal_of FROM journal_entries WHERE reversal_of IS NOT NULL")}
+        posted = sorted({r["description"][len("STOCK VARIATION MONTH - "):][:7] for r in old_entries if r["id"] not in undone})
     months = sorted({f"{year}-{month:02d}"} | {m for m in posted if m > f"{year}-{month:02d}"})
-    for old in old_entries:
-        database.reverse_journal_voucher(old["id"], old["entry_date"], user_id)
+    database.remove_vouchers([old["id"] for old in old_entries], user_id, f"Monthly stock variation of {year} made again")
     results = []
     for m in months:
         y, mo = int(m[:4]), int(m[5:7]); end = f"{y}-{mo:02d}-{monthrange(y, mo)[1]:02d}"

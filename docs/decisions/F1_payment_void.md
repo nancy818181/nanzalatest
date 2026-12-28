@@ -1,3 +1,5 @@
+> Replaced on 28 December 2026 by the owner: a deleted receipt / payment or invoice leaves the books; nothing stays void. See `docs/CHANGES_20261228_reversals_vat_credit.md`.
+
 # F1 – Posted receipts / payments are never removed (owner decision, 25-10-2026)
 
 Decided by the owner (Bassam Saber, LACPA). Implemented in 2.9.136 for **receipts / payments**.

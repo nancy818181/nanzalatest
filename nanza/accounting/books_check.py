@@ -71,7 +71,7 @@ def run(db, year=None, quick=False):
         _entries(db, connection, add)
         _documents_have_entries(connection, add)
         _orphan_entries(connection, add)
-        _voided_payments(connection, add)
+        _void_documents(db, add)
         _invoice_arithmetic(connection, add)
         _numbering(connection, add)
         _accounts(connection, add)
@@ -113,21 +113,17 @@ def _assets_of_the_year_before(db, connection, add):
 
 def _cancelled_vouchers(db, add):
     """2.9.162: before, the reversal of a voucher or of an opening was converted at the rate of its own day: a difference stayed in LBP or USD.
-    The refresh corrects an opening with a line of its own, so its pair is asked for again only while the opening does not carry that line."""
+    Such a pair goes with Delete Void Documents; an opening also with Refresh Opening, which deletes the old ones and makes the opening again."""
     from year_end import cancelled_at_another_rate
     pairs = cancelled_at_another_rate(db)
-    with db.connect() as connection:
-        corrected = connection.execute("SELECT 1 FROM journal_lines l JOIN journal_entries e ON e.id=l.entry_id WHERE e.source_type='opening' AND l.description LIKE ?"
-                                       " AND NOT EXISTS(SELECT 1 FROM journal_entries r WHERE r.reversal_of=e.id)", ("%equivalents left by an opening%",)).fetchone()
     rows = []
     for pair in pairs:
-        if pair["opening"] and corrected: continue
         lbp = max((abs(v[0]) for v in pair["left"].values()), default=0); usd = max((abs(v[1]) for v in pair["left"].values()), default=0)
         if lbp >= 1000 or usd >= Decimal("0.05"): rows.append({"number": pair["number"], "lbp": float(lbp), "usd": float(usd)})
     if rows:
         add(WARNING, "Cancelled vouchers leave nothing", f"{len(rows)} cancelled voucher(s) left a difference in LBP or USD (the largest on one account): "
             + ", ".join(f"{r['number']} ({r['lbp']:,.0f} LBP, {r['usd']:,.2f} USD)" for r in rows[:SHOWN]) + (f" (+{len(rows) - SHOWN} more)" if len(rows) > SHOWN else ""),
-            "OPEN-...: press Refresh Opening in the year before, it corrects them. Other vouchers: the voucher's own currency is right, show the list to your accountant", rows)
+            "Press Delete Void Documents below. A reversal of another date stays: open it in the General Journal and delete the original, both go", rows)
     else: add(OK, "Cancelled vouchers leave nothing", "Every cancelled voucher is zero in every currency")
 
 
@@ -194,7 +190,7 @@ def _documents_have_entries(connection, add):
         WHERE p.status='posted' AND (p.journal_entry_id IS NULL OR NOT EXISTS (SELECT 1 FROM journal_entries e WHERE e.id=p.journal_entry_id))""")]
     if missing:
         add(ERROR, "Every document in the books", f"{len(missing)} posted document(s) without their journal entry: " + _quote(missing),
-            "Open each document and save it again (the entry is written again); if it should not count, delete or cancel it", missing)
+            "Open each document and save it again (the entry is written again); if it should not count, delete it", missing)
     else: add(OK, "Every document in the books", "Every posted invoice, receipt / payment, expense and payroll has its journal entry")
 
 
@@ -210,20 +206,15 @@ def _orphan_entries(connection, add):
     else: add(OK, "No entry without its document", "Every invoice, receipt / payment and expense entry has its document")
 
 
-def _voided_payments(connection, add):
-    """2.9.136 (F1, owner decision): a receipt / payment voided by an administrator keeps its entry in the ledger, while the
-    statement of account and the ageing leave it out - shown here so the difference is never silent."""
-    if "voided_at" not in _columns(connection, "payments"): return
-    rows = [dict(r) for r in connection.execute("""SELECT x.id, x.payment_number number, x.currency, x.amount FROM payments x
-        WHERE x.voided_at IS NOT NULL AND x.reversal_entry_number IS NULL ORDER BY x.payment_date, x.id""")]
+def _void_documents(db, add):
+    """Owner decision 28-12-2026: nothing stays void in the books. What an earlier version left there is listed until it is deleted."""
+    name = "No void document in the books"; rows = db.void_documents()
     if rows:
-        add(WARNING, "Voided receipts / payments still in the ledger",
-            f"{len(rows)} voided document(s) keep their posted entry in the trial balance but are left out of statements and ageing: " + _quote(rows),
-            "Report: Voided payments still in GL. If the ledger should not include them, post a reversal with a journal voucher", rows)
-    else: add(OK, "Voided receipts / payments still in the ledger", "No voided receipt / payment")
+        add(WARNING, name, f"{len(rows)} void, cancelled or reversed document(s) of an earlier version still in the books: " + _quote(rows),
+            "Press Delete Void Documents below: they go with their entries, after a safety backup", rows)
+    else: add(OK, name, "Nothing void, cancelled or reversed")
 
 
-# ---------------------------------------------------------------- 4. invoice arithmetic
 def _invoice_arithmetic(connection, add):
     invoices = [dict(r) for r in connection.execute("""SELECT id, invoice_number number, currency, subtotal, vat, total FROM invoices
         WHERE status='posted'""")]
@@ -294,7 +285,7 @@ def _numbering(connection, add):
         missing = sorted(set(range(min(values), max(values) + 1)) - values)
         gaps += [{"number": f"{prefix}{value:0{width}d}"} for value in missing]
     if gaps: add(WARNING, "Sales invoices numbered without gaps", f"{len(gaps)} number(s) missing in the sequence: " + _quote(gaps),
-                 "A deleted invoice leaves a gap: cancel invoices instead of deleting them, or renumber (Settings > Numbering)", gaps)
+                 "A deleted invoice leaves a gap: use its number again for the next invoice, or renumber (Settings > Numbering)", gaps)
     else: add(OK, "Sales invoices numbered without gaps", "Every sequence of sales invoice numbers is unbroken")
 
 

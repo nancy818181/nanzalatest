@@ -530,7 +530,7 @@ class CompanyManager:
         if next_year:
             next_database=Database(self._database_path(next_year["database"]))
             import year_end
-            reversed_opening=year_end.reverse_or_remove_openings(next_database,year+1,user_id)
+            reversed_opening=year_end.remove_openings(next_database,year+1,user_id)
         self._write(data); return {**result,"company":company,"removed_opening_entries":reversed_opening,
                                    "reversed_opening_entries":reversed_opening}
 
@@ -553,7 +553,7 @@ class CompanyManager:
         if not source_record or not target_record: raise ValueError(f"Both fiscal years {source_year} and {target_year} must exist")
         source=Database(self._database_path(source_record["database"])); target=Database(self._database_path(target_record["database"]))
         import year_end
-        replaced=year_end.reverse_or_remove_openings(target,target_year,user_id)
+        replaced=year_end.remove_openings(target,target_year,user_id)
         with target.connect() as db:
             db.execute("INSERT INTO audit_log(user_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?)",
                 (user_id,"refresh_opening","fiscal_year",target_year,json.dumps({"source_year":source_year,"replaced":replaced}),utcnow()))
@@ -582,12 +582,7 @@ class CompanyManager:
             close_result=source.close_fiscal_year(year,user_id)
             current["status"]="closed"
             if next_record:
-                path=next_path; target=Database(path)
-                with target.connect() as db:
-                    # 2.9.162: an opening already cancelled by a reversal stays with it: deleting it stopped the closing (FOREIGN KEY constraint failed)
-                    ids=[row["id"] for row in db.execute("""SELECT id FROM journal_entries e WHERE source_type='opening' AND entry_number LIKE ?
-                        AND NOT EXISTS(SELECT 1 FROM journal_entries r WHERE r.reversal_of=e.id)""",(f"OPEN-{next_year}-%",))]
-                    for entry_id in ids: db.execute("DELETE FROM journal_entries WHERE id=?",(entry_id,))
+                path=next_path; target=Database(path)  # its opening is deleted and made again (year_end.post_opening)
             else:
                 path=self.year_file(company,next_year,data); path.parent.mkdir(parents=True,exist_ok=True)
                 target=Database(path); target.initialize(secrets.token_urlsafe(24)); self._copy_master_data(source,target)

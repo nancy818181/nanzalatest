@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import nanza_paths  # noqa: F401
 import inventory
@@ -66,20 +66,18 @@ class PermanentDeleteTest(unittest.TestCase):
         self.invoice(total="4213.10"); before = self.ledger(); ids = [self.pay("4213.10")]
         for amount in ("3661.10", "552.00"):
             ids.append(self.db.update_payment(ids[-1], {"party_id": self.party["id"], "payment_date": DAY, "currency": "USD", "amount": amount}, 1))
-        self.db.delete_payment(ids[-1], 1, reason="synthetic")
-        self.assertNotEqual(self.ledger(), before)
-        for payment_id in ids: self.db.delete_permanently("payment", payment_id, self.admin)
+            self.assertEqual(self.one("SELECT COUNT(*) FROM payments")[0], 1)
+        self.db.delete_payment(ids[-1], 1)
         self.assertEqual(self.ledger(), before)
         self.assertEqual(self.one("SELECT COUNT(*) FROM payments")[0], 0)
 
     def test_invoice_posted_or_voided_goes_and_its_number_is_free(self):
         before = self.ledger(); posted, voided = self.invoice("S-1"), self.invoice("S-2")
-        self.db.mark_invoice_deleted(voided, 1, reason="synthetic")
-        for invoice_id in (posted, voided): self.db.delete_permanently("invoice", invoice_id, self.admin)
+        self.db.mark_invoice_deleted(voided, 1); self.db.delete_permanently("invoice", posted, self.admin)
         self.assertEqual(self.ledger(), before)
         self.assertEqual(self.one("SELECT COUNT(*) FROM journal_entries")[0], 0)
+        with self.assertRaises(KeyError): self.db.delete_permanently("invoice", posted, self.admin)
         self.assertTrue(self.invoice("S-1"))
-        with self.assertRaisesRegex(ValueError, "already deleted"): self.db.delete_permanently("invoice", posted, self.admin)
 
     def test_posted_voucher_and_its_reversal_go_and_the_protection_stays(self):
         first = self.voucher(); self.db.delete_permanently("journal_voucher", first, self.admin)
@@ -126,8 +124,11 @@ class PermanentDeleteTest(unittest.TestCase):
         import server
         self.assertTrue(server.admin_only("POST", "/api/documents/delete-permanently"))
         with patch.object(desktop_common.messagebox, "askyesno", return_value=True) as question:
-            self.assertFalse(desktop_common.ask_permanent_delete(SimpleNamespace(current_user={"role": "accountant"}), "T", "x")); question.assert_not_called()
-            self.assertTrue(desktop_common.ask_permanent_delete(SimpleNamespace(current_user={"role": "admin"}), "T", "x")); question.assert_called_once()
+            self.assertTrue(desktop_common.ask_delete(SimpleNamespace(), "T", "x")); question.assert_called_once()
+        for role, wanted in (("admin", "delete_permanently"), ("accountant", "delete_payment")):
+            client = Mock(); desktop_common.delete_document(SimpleNamespace(current_user={"role": role}, client=client), "payment", 7)
+            self.assertEqual([call[0] for call in client.method_calls], [wanted])
+        for path in ("/api/documents/delete-void", "/api/doe/delete"): self.assertTrue(server.admin_only("POST", path))
 
     # ---- one Save, no Post / Unpost
     LINES = [{"account_code": "601100001", "debit": "25"}, {"account_code": "530000001", "credit": "25"}]

@@ -104,12 +104,12 @@ class SyntheticReportCertification(unittest.TestCase):
 
         # Independently hand-aggregated incremental expectations from the literal document inputs.
         # Sale: AR 111 / income 100 / VAT payable 11; purchase: expense 50 / input VAT 5.5 / AP 55.5.
-        # Receipt and supplier payment settle 40 and 20; the voided receipt remains in GL by owner design.
+        # Receipt and supplier payment settle 40 and 20; the deleted receipt (7.00) and invoice (27.75) are in no report (owner, 28-12-2026).
         tb = self.db.trial_balance(to_date="2026-02-28")
         debit = sum((Decimal(str(r["debit"])) for r in tb if r["currency"] == "USD"), Decimal(0))
         credit = sum((Decimal(str(r["credit"])) for r in tb if r["currency"] == "USD"), Decimal(0))
         self.assertEqual(debit, credit)
-        tb_expected = {"USD": Decimal("1795.74"), "LBP": Decimal("9039500"), "EUR": Decimal("4.45")}
+        tb_expected = {"USD": Decimal("1733.24"), "LBP": Decimal("9039500"), "EUR": Decimal("4.45")}
         tb_actual = {}
         for currency, expected_total in tb_expected.items():
             currency_rows = [r for r in tb if r["currency"] == currency]
@@ -192,11 +192,6 @@ class SyntheticReportCertification(unittest.TestCase):
             "status":"posted"}, self.user)
         self.db.mark_invoice_deleted(sale, self.user, reason="Synthetic void for reader certification",
                                      role="admin", void_date="2026-02-14")
-        # A deliberately mismatched VAT account on the voided synthetic document
-        # makes the VAT-ledger check prove that the void row is excluded.
-        with self.db.connect() as connection:
-            connection.execute("UPDATE invoices SET vat_account='442100001' WHERE id=?", (sale,))
-
         tb = self.db.trial_balance(to_date="2026-12-31")
         currencies = {row["currency"] for row in tb}
         for currency in currencies:

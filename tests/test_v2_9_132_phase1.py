@@ -99,17 +99,17 @@ class NewUserDeleteTest(_Books):
 
 
 class PostedInvoiceDeleteAuditTest(_Books):
-    """H-02: a posted invoice is voided and the audit retains its original lines."""
+    """H-02: a posted invoice is deleted and the audit retains its original lines."""
     def test_audit_keeps_what_is_voided(self):
         invoice = self.db.import_invoice({"invoice_number": "S-1", "kind": "sale", "invoice_date": "10-02-2026", "party_name": "C", "currency": "USD",
                                           "subtotal": "100", "vat": "11", "total": "111", "status": "posted"}, self.user)
         self.db.mark_invoice_deleted(invoice, self.user, reason="synthetic test void")
         with self.db.connect() as connection:
-            details = json.loads(connection.execute("SELECT details FROM audit_log WHERE action='void'").fetchone()[0])
-        self.assertEqual(Decimal(details["invoice"]["total"]), Decimal("111"))
-        lines = {(l["account_code"], Decimal(l["debit"]), Decimal(l["credit"])) for l in details["journal_lines"]}
+            details = json.loads(connection.execute("SELECT details FROM audit_log WHERE action='delete_permanently'").fetchone()[0])
+        self.assertEqual(Decimal(details["document"]["total"]), Decimal("111"))
+        lines = {(l["account_code"], Decimal(l["debit"]), Decimal(l["credit"])) for l in details["entries"][0]["lines"]}
         self.assertIn(("4427", Decimal("0"), Decimal("11")), lines)
-        self.assertEqual(len(lines), 6)  # original and reversal snapshots
+        self.assertEqual(len(lines), 3)
 
 
 class ServerControlsTest(unittest.TestCase):
@@ -156,14 +156,10 @@ class ServerControlsTest(unittest.TestCase):
         self.clerk._send=record_status
         with self.assertRaisesRegex(Exception, "administrator"): self.clerk.delete_invoice(invoice, reason="synthetic test void")
         self.assertEqual(statuses[-1], 403)
-        statuses.clear(); admin_send=self.admin._send
-        def record_admin_status(*args,**kwargs):
-            result=admin_send(*args,**kwargs); statuses.append(result[0]); return result
-        self.admin._send=record_admin_status
-        with self.assertRaisesRegex(Exception, "reason"): self.admin.delete_invoice(invoice)
-        self.assertEqual(statuses[-1], 400)
-        self.admin.delete_invoice(invoice, reason="synthetic test void")
-        self.assertEqual(next(i for i in self.admin.invoices() if i["id"] == invoice)["status"], "void")
+        with self.assertRaisesRegex(Exception, "administrator"): self.clerk.cancel_invoice(invoice, "synthetic")  # the old Cancel request too
+        self.assertIn(invoice, [i["id"] for i in self.admin.invoices()])
+        self.admin.delete_invoice(invoice)  # owner decision 28-12-2026: no reason asked, it leaves the data
+        self.assertNotIn(invoice, [i["id"] for i in self.admin.invoices()])
 
     def test_non_admin_cannot_change_a_posted_sale(self):
         invoice = self.sale("SYN-EDIT-1")
