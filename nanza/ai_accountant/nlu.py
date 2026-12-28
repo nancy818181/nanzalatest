@@ -10,6 +10,8 @@ import re
 import unicodedata
 from datetime import date, timedelta
 
+from nanza.ai_accountant import question_words
+
 ACCOUNT_KEYWORDS = {
     "fuel": ("fuel", "petrol", "gasoline", "diesel", "carburant", "essence", "banzin", "benzin", "mazout",
              "بنزين", "مازوت", "وقود", "محروقات"),
@@ -17,33 +19,34 @@ ACCOUNT_KEYWORDS = {
     "salary": ("salary", "salaries", "payroll", "wage", "wages", "staff",
                "personnel", "salaire", "salaires", "ma3ash", "ma3ashet", "rawatib", "rawateb",
                "رواتب", "راتب", "أجور", "معاش"),
+    **{name: words for name, (_prefixes, words) in question_words.EXPENSES.items()},  # 2.9.157
 }
 PERIOD_KEYWORDS = {
     "last_month": ("last month", "previous month", "le mois dernier", "mois precedent", "shaher l madi", "shahr l madi",
-                   "shaher el madi", "shahr el madi", "shaher lmadi", "الشهر الماضي", "الشهر السابق"),
+                   "shaher el madi", "shahr el madi", "shaher lmadi", "shaher l fet", "shaher lfet", "shahr l fet", "الشهر الفائت", "الشهر الماضي", "الشهر السابق"),
     "this_month": ("this month", "current month", "ce mois", "hal shaher", "hal shahr", "hayda l shaher", "haida l shaher",
                    "هيدا الشهر", "هذا الشهر", "هالشهر"),
     "last_quarter": ("last quarter", "previous quarter", "dernier trimestre", "trimestre precedent", "الربع الماضي", "الربع السابق",
-                     "الفصل الماضي"),
-    "this_quarter": ("this quarter", "current quarter", "ce trimestre", "هذا الربع", "هذا الفصل", "الربع الحالي"),
-    "last_year": ("last year", "previous year", "annee derniere", "an dernier", "sene l madye", "sene l madiye", "sene lmadye",
+                     "الفصل الماضي", "fasl l madi", "fasl el madi", "fasel l madi"),
+    "this_quarter": ("this quarter", "current quarter", "ce trimestre", "hal fasl", "hal fasel", "هالفصل", "هذا الربع", "هذا الفصل", "الربع الحالي"),
+    "last_year": ("last year", "previous year", "annee derniere", "an dernier", "sene l madye", "sene l madiye", "sene lmadye", "sene l fetet", "l3am l madi",
                   "السنة الماضية", "السنة السابقة", "العام الماضي"),
-    "this_year": ("this year", "current year", "cette annee", "year to date", "ytd", "hal sene", "hayde l sene", "haydi l sene",
+    "this_year": ("this year", "current year", "cette annee", "year to date", "ytd", "hal sene", "hayde l sene", "haydi l sene", "de l'annee", "had l sene", "hal sine", "la hal sene",
                   "هذه السنة", "هالسنة", "هذا العام", "السنة الحالية"),
 }
 MONTHS = {
-    1: ("january", "jan", "janvier", "kanoun l tene", "كانون الثاني", "يناير"),
-    2: ("february", "feb", "fevrier", "shbat", "chbat", "شباط", "فبراير"),
-    3: ("march", "mars", "azar", "آذار", "مارس"),
-    4: ("april", "apr", "avril", "nisan", "نيسان", "أبريل"),
-    5: ("may", "mai", "ayar", "أيار", "مايو"),
-    6: ("june", "jun", "juin", "hzayran", "7zayran", "حزيران", "يونيو"),
-    7: ("july", "jul", "juillet", "tammouz", "tamouz", "تموز", "يوليو"),
-    8: ("august", "aug", "aout", "آب", "أغسطس"),
-    9: ("september", "sep", "sept", "septembre", "ayloul", "أيلول", "سبتمبر"),
-    10: ("october", "oct", "octobre", "teshrin l awal", "تشرين الأول", "أكتوبر"),
-    11: ("november", "nov", "novembre", "teshrin l tene", "تشرين الثاني", "نوفمبر"),
-    12: ("december", "dec", "decembre", "kanoun l awal", "كانون الأول", "ديسمبر"),
+    1: ("january", "jan", "janvier", "kanoun l tene", "kanoun l teni", "kenoun l tene", "kanun l tene", "jenvier", "كانون الثاني", "يناير"),
+    2: ("february", "feb", "fevrier", "shbat", "shubat", "sbat", "chbat", "شباط", "فبراير"),
+    3: ("march", "mars", "azar", "adar", "2azar", "آذار", "مارس"),
+    4: ("april", "apr", "avril", "nisan", "nissan", "nisen", "نيسان", "أبريل"),
+    5: ("may", "mai", "ayar", "ayyar", "2ayar", "أيار", "مايو"),
+    6: ("june", "jun", "juin", "hzayran", "hzeiran", "7zeiran", "hzeran", "7zeran", "7zayran", "حزيران", "يونيو"),
+    7: ("july", "jul", "juillet", "tammouz", "tammuz", "tamuz", "tamouz", "تموز", "يوليو"),
+    8: ("august", "aug", "aout", "ab", "2ab", "aab", "آب", "أغسطس"),
+    9: ("september", "sep", "sept", "septembre", "ayloul", "aylol", "aylool", "eylul", "eyloul", "أيلول", "سبتمبر"),
+    10: ("october", "oct", "octobre", "teshrin l awal", "teshrin l awwal", "tishrin l awal", "tishrin l awwal", "تشرين الأول", "أكتوبر"),
+    11: ("november", "nov", "novembre", "teshrin l tene", "teshrin l teni", "tishrin l tene", "tishrin l teni", "تشرين الثاني", "نوفمبر"),
+    12: ("december", "dec", "decembre", "kanoun l awal", "kanoun l awwal", "kenoun l awal", "kanun l awal", "كانون الأول", "ديسمبر"),
 }
 # The first intent whose words are found wins: the precise questions come before the general ones.
 INTENT_KEYWORDS = {
@@ -65,7 +68,7 @@ INTENT_KEYWORDS = {
                    "why loss", "why a loss", "baisse du bénéfice", "leish l rebe7", "lesh l rebe7", "leish rebe7", "lesh rebe7",
                    "baisse du benefice", "pourquoi le résultat", "pourquoi le resultat", "pourquoi le benefice",
                    "لماذا انخفض الربح", "سبب انخفاض الربح", "سبب الخسارة", "ليش الربح"),
-    "vat_summary": ("vat", "tva", "value added tax", "dariba", "daribe", "ضريبة القيمة المضافة", "القيمة المضافة", "tva due"),
+    "vat_summary": ("vat", "tva", "value added tax", "dariba", "daribe", "الضريبة", "ضريبة", "ضريبة القيمة المضافة", "القيمة المضافة", "tva due"),
     "stock_value": ("stock", "inventory", "stock value", "makhzoun", "bda3a", "boda3a", "inventaire", "المخزون", "البضاعة", "بضاعة"),
     "top_customers": ("top customer", "top customers", "top client", "top clients", "best customer", "best customers", "best clients",
                       "biggest customers", "biggest clients", "meilleurs clients", "akbar zboun", "akbar zabeyen",
@@ -76,15 +79,16 @@ INTENT_KEYWORDS = {
                 "impayes", "factures impayees", "met2akher", "met2akhra", "ma ndafa3", "ma dafa3", "ma dafa3o",
                 "متأخرة", "متأخر", "غير مدفوعة", "المستحقات المتأخرة", "ما دفع"),
     "net_profit": ("income statement", "p&l", "pnl", "profit", "net profit", "net result", "net loss", "loss", "are we making money", "benefice", "resultat net", "resultat",
-                   "rebe7", "ribe7", "rebeh", "rebhna", "khsara", "khesara", "khserna", "الربح", "أرباح", "ربح", "خسارة", "النتيجة"),
+                   "rebe7", "ribe7", "rebeh", "rebhna", "rbe7na", "rebe7na", "rbehna", "marbou7", "kheserna", "khsara", "khesara", "khserna", "الربح", "أرباح", "ربح", "خسارة", "النتيجة"),
     "sales_total": ("sales", "sale", "revenue", "turnover", "ventes", "vente", "chiffre d affaires", "chiffre d'affaires", "mabi3at", "mabee3at",
-                    "mbi3at", "be3na", "bi3na", "المبيعات", "مبيعات", "بعنا"),
-    "purchases_total": ("purchase", "purchases", "achats", "achat", "mashtarayet", "moshtarayet", "mushtarayat", "shtarayna", "shtrayna",
+                    "mbi3at", "be3na", "bi3na", "mabi3aat", "mabi3et", "bay3na", "المبيعات", "مبيعات", "بعنا"),
+    "purchases_total": ("purchase", "purchases", "achats", "achat", "mashtarayet", "moshtarayet", "mushtarayat", "meshtarayet", "meshtareyet", "mishtarayet",
+        "moushtarayet", "shtarayna", "shtareyna", "shtrayna",
                         "المشتريات", "مشتريات", "اشترينا"),
     "expense_report": ("expense", "expenses", "spend", "spent", "cost", "costs", "dépense", "dépenses", "charges", "masarif", "masareef",
-                       "msarif", "masrouf", "sarafna", "مصاريف", "مصروف", "صرفنا"),
+                       "msarif", "masrouf", "sarafna", "srafna", "sarfna", "depenser", "nefa2at", "نفقات", "مصاريف", "مصروف", "صرفنا"),
     "cash_balance": ("cash", "bank", "banks", "bank balance", "cash balance", "tresorerie", "banque", "caisse", "sandou2", "sandouk", "bnouke",
-                     "bnouk", "masari", "massari", "الصندوق", "صندوق", "البنك", "بنك", "السيولة", "مصاري"),
+                     "bnouk", "masari", "massari", "masare", "maseri", "الرصيد النقدي", "رصيد الصندوق", "رصيد البنك", "نقد", "الصندوق", "صندوق", "البنك", "بنك", "السيولة", "مصاري"),
     "account_balance": ("balance", "owe", "owes", "owed", "solde", "raseed", "rasid", "statement", "releve", "7sab", "hseb", "7seb",
                         "رصيد", "حساب", "كشف"),
 }
@@ -135,8 +139,9 @@ def _named_period(text, day):
     year_match = re.search(r"(?<!\d)(20\d{2})(?!\d)", text)
     year = int(year_match.group(1)) if year_match else day.year
     quarter = re.search(r"(?<![a-z0-9])(?:q|t|quarter|trimestre)\s?([1-4])(?!\d)", text) or re.search(r"(?<![a-z0-9])([1-4])(?:st|nd|rd|th|er|e|eme)?\s(?:quarter|trimestre)", text)
-    if quarter:
-        number = int(quarter.group(1)); start = date(year, 3 * number - 2, 1)
+    if len(set(re.findall(r"(?<![a-z0-9])[qt]\s?([1-4])(?!\d)", text))) > 1: return None  # two quarters: _several_periods
+    if quarter or question_words.quarter_of(text):
+        number = int(quarter.group(1)) if quarter else question_words.quarter_of(text); start = date(year, 3 * number - 2, 1)
         return f"q{number}_{year}", start, _month_range(year, 3 * number)[1]
     # "may" is also a verb ("may I see ..."): the month needs a preposition or a year beside it
     months = [number for number, words in MONTHS.items() if any(contains_word(text, word) for word in words if word != "may")]
@@ -148,6 +153,52 @@ def _named_period(text, day):
     return None
 
 
+def _several_periods(text, day):
+    """'march and april', 'q1 vs q2': [(name, from, to)], the latest first; 'may' alone is a verb and does not count."""
+    year_match = re.search(r"(?<!\d)(20\d{2})(?!\d)", text); year = int(year_match.group(1)) if year_match else day.year
+    months = [number for number, words in MONTHS.items() if any(contains_word(text, word) for word in words if word != "may")]
+    if len(months) > 1: return [(f"{year}-{number:02d}", *_month_range(year, number)) for number in sorted(months, reverse=True)]
+    years = sorted({int(y) for y in re.findall(r"(?<!\d)(20\d{2})(?!\d)", text)}, reverse=True)
+    if len(years) > 1: return [(str(y), date(y, 1, 1), date(y, 12, 31)) for y in years]
+    quarters = sorted({int(q) for q in re.findall(r"(?<![a-z0-9])[qt]\s?([1-4])(?!\d)", text)}, reverse=True)
+    if len(quarters) > 1: return [(f"q{q}_{year}", date(year, 3 * q - 2, 1), _month_range(year, 3 * q)[1]) for q in quarters]
+    return []
+
+
+def _order(text):
+    """Does the question ask to do something ('delete invoice S1', 'please post the entry')? Only its first word after the polite ones counts."""
+    words = [word.strip("?!.,:;'\"") for word in text.split()]
+    polite = {"please", "can", "could", "you", "i", "want", "to", "need", "fik", "fike", "baddeh", "baddi", "badde", "pls", "plz", "tfaddal", "svp", "peux", "tu", "je", "veux", "بدي", "فيك", "ممكن"}
+    while words and words[0] in polite: words = words[1:]
+    return bool(words) and words[0] in {_normalize(word) for word in question_words.ORDERS}
+
+
+def _without_shorter(text, accounts):
+    """'bank charges' is not also 'bank'; a word that is only a part of the words of another subject does not count."""
+    phrases = {name: max((word for word in ACCOUNT_KEYWORDS[name] if contains_word(text, word)), key=len) for name in accounts}
+    return [name for name in accounts if not any(other != name and contains_word(phrases[other], phrases[name]) and phrases[other] != phrases[name] for other in accounts)]
+
+
+_KNOWN = set()
+
+
+def unknown_words(text):
+    """The words of the question that the assistant does not know: a name, a project, a subject it must not leave out in silence."""
+    if not _KNOWN:
+        for groups in (ACCOUNT_KEYWORDS, PERIOD_KEYWORDS, INTENT_KEYWORDS, MONTHS):
+            for phrases in groups.values(): _KNOWN.update(word for phrase in phrases for word in re.findall(r"\w+", _normalize(phrase)))
+        _KNOWN.update(re.findall(r"\w+", _normalize(question_words.COMMON)))
+    found = []
+    for word in re.findall(r"\w+", _normalize(text)):
+        if len(word) < 3 or any(ch.isdigit() for ch in word) and not re.search(r"[a-z]{2}", word) or word in _KNOWN or word in found: continue
+        if _ARABIC.search(word):
+            bare = re.sub(r"^(?:[وبلف]?(?:ال)|لل|[وبلف])", "", word)
+            if bare in _KNOWN or "ال" + bare in _KNOWN or len(bare) < 3: continue
+        elif word.endswith("s") and word[:-1] in _KNOWN: continue
+        found.append(word)
+    return found
+
+
 def parse_question(text, today=None):
     normalized = _normalize(text).strip()
     if not normalized:
@@ -155,6 +206,11 @@ def parse_question(text, today=None):
     accounts = _found(normalized, ACCOUNT_KEYWORDS)
     periods = _found(normalized, PERIOD_KEYWORDS)
     intent = next(iter(_found(normalized, INTENT_KEYWORDS)), None)
+    if any(contains_word(normalized, word) for word in question_words.INCOME_TAX): return {"intent": "income_tax", "entities": {}, "unsupported": ["income tax"]}
+    if _order(normalized): return {"intent": "order", "entities": {}, "unsupported": ["the assistant only reads the books"]}
+    if intent != "cash_forecast" and any(contains_word(normalized, word) for word in question_words.FUTURE):
+        return {"intent": "future", "entities": {}, "unsupported": ["a time that has not come"]}
+    if len(accounts) > 1: accounts = _without_shorter(normalized, accounts)
     if intent in (None, "account_balance", "cash_balance", "purchases_total") and accounts:
         intent = "expense_report"  # "how much for fuel", "cash paid for rent"
     if intent == "net_profit" and set(periods) == {"this_month", "last_month"}: intent = "profit_why"  # this month against last month
@@ -185,8 +241,15 @@ def parse_question(text, today=None):
         reference_day = date.fromisoformat(str(reference_day)[:10])
     dates = _period_dates(entities.get("period"), reference_day) if isinstance(entities.get("period"), str) else None
     if dates is None and not periods:
-        named = _named_period(normalized, reference_day)
+        # 2.9.157: written days, today, last week, last 3 months; two months or quarters are two ranges, never the whole year
+        named = question_words.exact_range(normalized, reference_day) or _named_period(normalized, reference_day)
         if named: entities["period"], dates = named[0], named[1:]
+        else:
+            ranges = _several_periods(normalized, reference_day)
+            if ranges: entities["period"], entities["ranges"] = [name for name, *_days in ranges], [(name, *(d.isoformat() for d in days)) for name, *days in ranges]
+    elif isinstance(entities.get("period"), list):
+        ranges = sorted(((name, *_period_dates(name, reference_day)) for name in periods), key=lambda item: item[1], reverse=True)
+        entities["ranges"] = [(name, *(d.isoformat() for d in days)) for name, *days in ranges]
     if dates:
         entities["date_from"], entities["date_to"] = dates[0].isoformat(), dates[1].isoformat()
     return {"intent": intent, "entities": entities, "unsupported": []}

@@ -5,6 +5,7 @@ from datetime import date, timedelta
 
 from nanza.ai_accountant import books_answers
 from nanza.ai_accountant.nlu import ACCOUNT_KEYWORDS, PERIOD_KEYWORDS, INTENT_KEYWORDS, _normalize, contains_word, parse_question
+from nanza.ai_accountant.question_words import ACCOUNT_PREFIXES
 from nanza.reports import cash_forecast_13_week
 
 
@@ -26,15 +27,12 @@ def _matching_account_ids(connection, category):
                     if column in account_columns]
     if not name_columns:
         raise ValueError("Account names are unavailable for account filtering")
-    terms = [f"LOWER(COALESCE(a.{column},'')) LIKE ?" for column in name_columns for _ in aliases]
-    parameters = [f"%{word.casefold()}%" for _column in name_columns for word in aliases]
-    posting_clause = ("AND NOT EXISTS (SELECT 1 FROM accounts child WHERE child.parent_id=a.id)"
-                      if "parent_id" in account_columns else "")
-    rows = connection.execute(
-        f"SELECT a.id,{','.join('a.'+column for column in name_columns)} FROM accounts a WHERE a.type='expense' AND COALESCE(a.active,1)=1 "
-        f"{posting_clause} AND ({' OR '.join(terms)})", parameters).fetchall()
-    # LIKE finds "rent" inside "Current ...": only whole words count
-    return [int(row["id"]) for row in rows if any(contains_word(row[column], word) for column in name_columns for word in aliases)]
+    # 2.9.157: by the words of the name, or by the number of the Lebanese chart ("Lighting Expenses" 6263.4 is the electricity). A main account
+    # that has entries of its own counts too (it was left out when it had sub-accounts).
+    prefixes = ACCOUNT_PREFIXES.get(category, ())
+    rows = connection.execute(f"SELECT a.id,a.code,{','.join('a.'+column for column in name_columns)} FROM accounts a WHERE a.type='expense' AND COALESCE(a.active,1)=1").fetchall()
+    return [int(row["id"]) for row in rows if str(row["code"]).replace(".", "").startswith(prefixes or ("?",))
+            or any(contains_word(row[column], word) for column in name_columns for word in aliases)]
 
 
 def _named_expense_accounts(connection, question):
@@ -66,8 +64,16 @@ def _match_named_entity(connection, table, candidate):
     return dict(rows) if rows else None
 
 
-def query_expenses(database, question, user=None, today=None):
-    parsed = parse_question(question, today=today)
+def _employee_named(connection, question):
+    text = _normalize(question)
+    for row in connection.execute("SELECT full_name FROM employees") if _table_names(connection, "employees") else ():
+        name = _normalize(row["full_name"]).strip()
+        if len(name) > 2 and (contains_word(text, name) or (len(name.split()[0]) > 2 and contains_word(text, name.split()[0]))): return row["full_name"]
+    return ""
+
+
+def query_expenses(database, question, user=None, today=None, parsed=None):
+    parsed = parsed or parse_question(question, today=today)
     if parsed["intent"] != "expense_report":
         supported = "expense report"
         return {"ok": False, "message": f"That request is not supported yet. Supported: {supported}.",
@@ -85,10 +91,22 @@ def query_expenses(database, question, user=None, today=None):
         return {"ok": False, "message": "You do not have permission to view payroll accounts.",
                 "intent": parsed["intent"], "filters_applied": [], "rows": [], "totals": {}}
 
+    if not entities.get("date_from"):  # 2.9.157: like every other answer, the year up to today when no time is named
+        day = books_answers.reference_day(database, today)
+        entities = {**entities, "date_from": f"{day.year}-01-01", "date_to": day.isoformat()}
+    if account_filter == "salary":
+        with database.connect() as connection: employee = _employee_named(connection, question)
+        if employee:
+            return {"ok": False, "message": f"I do not answer the salary of one person. Open Payroll and choose {employee}.",
+                    "intent": parsed["intent"], "filters_applied": [], "rows": [], "totals": {}}
     conditions = ["a.type='expense'", "COALESCE(a.active,1)=1", "e.posting_status='posted'",
                   "(e.source_type!='invoice' OR i.status IN ('posted','cancelled','void') OR i.status IS NULL)"]
     parameters = []
     filters = []
+    unknown = []
+    if not entities.get("vendor") and not entities.get("project"):
+        parties, unknown = books_answers.subject_parties(database, question)
+        if len(parties) == 1: entities = {**entities, "vendor": _normalize(parties[0]["name"])}
     with database.connect() as connection:
         if user and (user["role"] == "viewer" or not database.user_can(user, "payroll")):
             conditions.append("e.source_type!='payroll'")
@@ -116,7 +134,7 @@ def query_expenses(database, question, user=None, today=None):
             named_ids, named = _named_expense_accounts(connection, question)
             if named_ids:
                 conditions.append(f"a.id IN ({','.join('?' for _ in named_ids)})"); parameters.extend(named_ids)
-                account_filter = ", ".join(named[:5]); filters.append(f"account={account_filter}")
+                unknown = []; account_filter = ", ".join(named[:5]); filters.append(f"account={account_filter}")
         if entities.get("vendor"):
             vendor = _match_named_entity(connection, "parties", entities["vendor"])
             if not vendor:
@@ -154,7 +172,8 @@ def query_expenses(database, question, user=None, today=None):
                 COALESCE(pr.name,'') project,COALESCE(j.line_currency,e.currency) currency,
                 CASE WHEN j.line_currency IS NOT NULL AND j.amount IS NOT NULL
                      THEN CAST(j.amount AS REAL) * CASE WHEN CAST(j.debit AS REAL)-CAST(j.credit AS REAL)<0 THEN -1 ELSE 1 END
-                     ELSE CAST(j.debit AS REAL)-CAST(j.credit AS REAL) END amount
+                     ELSE CAST(j.debit AS REAL)-CAST(j.credit AS REAL) END amount,
+                CASE WHEN CAST(j.debit AS REAL)<CAST(j.credit AS REAL) THEN -1 ELSE 1 END*CAST(j.amount_usd AS REAL) amount_usd
                 FROM journal_lines j JOIN journal_entries e ON e.id=j.entry_id
                 JOIN accounts a ON a.id=j.account_id
                 LEFT JOIN invoices i ON e.source_type='invoice' AND i.id=e.source_id
@@ -170,7 +189,8 @@ def query_expenses(database, question, user=None, today=None):
         currency = str(row.get("currency") or "USD").upper()
         totals[currency] = round(totals.get(currency, 0.0) + row["amount"], 2)
     return {"ok": True, "intent": parsed["intent"], "filters_applied": filters,
-            "period": {"from": start, "to": end}, "rows": rows, "totals": totals}
+            "period": {"from": start, "to": end}, "rows": rows, "totals": totals, "unknown": unknown,
+            "together": books_answers.together(database, [(row["amount"], row["currency"], row["entry_date"], row["amount_usd"]) for row in rows])}
 
 
 def _aging(database, kind, today=None, currency=None):
@@ -279,8 +299,9 @@ def _profit_comparison(database, today=None, user=None):
             "change": round(current-prior, 2),
         })
         currency_totals = totals.setdefault(row["currency"], {"current_month": 0.0, "previous_month": 0.0})
-        currency_totals["current_month"] += current
-        currency_totals["previous_month"] += prior
+        sign = 1 if row["type"] == "income" else -1  # 2.9.157: the result (income less expenses), not their sum
+        currency_totals["current_month"] += sign * current
+        currency_totals["previous_month"] += sign * prior
     return {
         "ok": True, "intent": "profit_why", "rows": result_rows,
         "totals": {currency: {key: round(value, 2) for key, value in values.items()}
@@ -298,8 +319,45 @@ def query_accountant(database, question, user=None, today=None):
     today = books_answers.reference_day(database, today)
     parsed = parse_question(question, today=today)
     intent = parsed["intent"]
+    if intent == "order":
+        return books_answers.refused(intent, "I only read the books: I do not enter, change, delete or post anything. Use the screen of this document; it asks you before it saves.")
+    if intent == "income_tax":
+        return books_answers.refused(intent, "I do not calculate the income tax here. The net profit is in my answers; the tax itself is in the income tax report, with the expenses that are not deductible.")
+    if intent == "future":
+        return books_answers.refused(intent, "I do not know: this time has not come and nothing is posted for it. Financial Projection and Cash Budget calculate an estimate from your own percentages.")
+    if parsed["entities"].get("account") and not any(contains_word(_normalize(question), word) for word in INTENT_KEYWORDS["expense_report"]):
+        if books_answers.named_party(database, question):  # "balance of Cedar Insurance": a supplier, not the insurance expense
+            parsed = {**parsed, "intent": "account_balance", "entities": {k: v for k, v in parsed["entities"].items() if k != "account"}}; intent = "account_balance"
+    away = books_answers.other_year(database, parsed["entities"])
+    if away and intent not in ("unknown", "order", "ar_aging", "ap_aging", "duplicate_check", "cash_forecast"): return books_answers.refused(intent, away)
+    ranges = parsed["entities"].get("ranges") or []
+    if len(ranges) == 2 and intent in ("expense_report", "net_profit", "sales_total", "purchases_total"): return _two_periods(database, question, parsed, user, today)
+    return _one_answer(database, question, parsed, user, today)
+
+
+def _two_periods(database, question, parsed, user, today):
+    """2.9.157: 'sales march vs april': the same answer for each period, and the difference."""
+    from nanza.ai_accountant.responder import respond
+    answers = []
+    for name, start, end in parsed["entities"]["ranges"]:
+        entities = {k: v for k, v in parsed["entities"].items() if k != "ranges"} | {"period": name, "date_from": start, "date_to": end}
+        result = _one_answer(database, question, {**parsed, "entities": entities}, user, today)
+        if not result.get("ok"): return result
+        answers.append((f"{books_answers.shown(start)} to {books_answers.shown(end)}", respond(result)))
+    totals = [answer.get("totals") or {} for _period, answer in answers]; codes = sorted({*totals[0], *totals[1]})
+    change = {code: round(float(totals[0].get(code, 0)) - float(totals[1].get(code, 0)), 2) for code in codes}
+    headline = " | ".join(f"{period}: {answer.get('headline') or answer['message']}" for period, answer in answers)
+    rows = [[code, float(totals[0].get(code, 0)), float(totals[1].get(code, 0)), change[code]] for code in codes]
+    tables = [books_answers.table("Comparison", ["Currency", answers[0][0], answers[1][0], "Change"], rows)]
+    for period, answer in answers: tables += [{**item, "heading": item["heading"] if period in item["heading"] else f"{item['heading']} - {period}"} for item in answer.get("tables") or []]
+    return {"ok": True, "intent": parsed["intent"], "headline": headline, "tables": tables, "where": answers[0][1].get("where", ""), "filters_applied": [p for p, _a in answers],
+            "notes": list(dict.fromkeys(note for _p, answer in answers for note in answer.get("notes") or [])), "rows": [], "totals": change}
+
+
+def _one_answer(database, question, parsed, user, today):
+    intent = parsed["intent"]
     if intent == "expense_report":
-        return query_expenses(database, question, user=user, today=today)
+        return query_expenses(database, question, user=user, today=today, parsed=parsed)
     if intent in ("ar_aging", "ap_aging"):
         return _aging(database, "sale" if intent == "ar_aging" else "purchase",
                       today=today)
@@ -319,6 +377,6 @@ def query_accountant(database, question, user=None, today=None):
     if result: return result
     if intent == "unknown":  # "electricity last month": no verb, but it names an expense account
         with database.connect() as connection: named, _names = _named_expense_accounts(connection, question)
-        if named: return query_expenses(database, f"expenses {question}", user=user, today=today)
-    return {"ok": False, "intent": intent, "message": "I did not understand this question. You can ask, for example: " + "; ".join(EXAMPLES) + ".",
+        if named: return query_expenses(database, question, user=user, today=today, parsed={**parsed, "intent": "expense_report"})
+    return {"ok": False, "intent": intent, "message": "I do not know: I did not understand this question, or the books do not hold it. You can ask, for example: " + "; ".join(EXAMPLES) + ".",
             "filters_applied": [], "rows": [], "totals": {}}
