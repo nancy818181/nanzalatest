@@ -3519,7 +3519,7 @@ AR.update({
         "أكّد هذا التوزيع مع محاسبك. تطبّق الضريبة فقط فوق الحد الخاضع.",
     "Roles: Admin = everything; Accountant = enter and post; Viewer = read only. New non-admin users are valid for 1 year; "
     "leave 'Valid until' empty for no expiry. Payroll and VAT access can be removed per user. 'Can delete' allows "
-    "deleting drafts (new users: off); only the administrator deletes a posted invoice, receipt, payment or voucher.":
+    "deleting drafts (new users: off); only the administrator deletes a posted document.":
         "الأدوار: مدير النظام = كل شيء؛ محاسب = إدخال وترحيل؛ مشاهد = قراءة فقط. المستخدمون الجدد من غير المدراء صالحون "
         "لسنة واحدة؛ اترك 'صالح حتى' فارغاً لعدم الانتهاء. يمكن سحب صلاحية الرواتب والضريبة لكل مستخدم. "
         "'يمكنه الحذف' يسمح بحذف المسودات (المستخدمون الجدد: معطّل)؛ وحده مدير النظام يحذف مستنداً مرحّلاً.",

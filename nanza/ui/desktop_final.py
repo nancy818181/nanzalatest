@@ -1004,7 +1004,7 @@ class FinalFeaturesMixin:
         self.action_button(form, "Companies...", self.choose_user_companies).grid(row=2, column=0, sticky="w", padx=4)
         tk.Label(users, text="Roles: Admin = everything; Accountant = enter and post; Viewer = read only. New non-admin users are valid for 1 year; "
                  "leave 'Valid until' empty for no expiry. Payroll and VAT access can be removed per user. 'Can delete' allows "
-                 "deleting drafts (new users: off); only the administrator deletes a posted invoice, receipt, payment or voucher.",
+                 "deleting drafts (new users: off); only the administrator deletes a posted document.",
                          bg=LIGHT, fg=MUTED, wraplength=1050, justify="left").pack(fill="x", padx=12)
         self.users_tree = self.table(users, [("id", "ID", 50), ("username", "Username", 160), ("role", "Role", 95), ("language", "Language", 70), ("status", "Status", 80),
             ("expires", "Valid Until", 95), ("days", "Days Left", 75), ("payroll", "Payroll", 65), ("vat", "VAT", 55), ("delete", "Delete", 60), ("approve", "Approve", 65)])
