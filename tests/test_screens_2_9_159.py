@@ -45,6 +45,37 @@ class Screens(unittest.TestCase):
         with mock.patch.object(app, "fiscal_today", return_value=f"20-06-{year}"): app.duplicate_current_voucher()
         self.assertEqual([(float(r["rate_lbp"]), r["amount_lbp"]) for r in self.rows(app)], [(89500.0, 89500000.0)] * 2)
 
+    def test_the_health_check_finds_a_voucher_with_the_rate_of_another_date(self):
+        app, year = self.voucher(); client = app.client
+        def line(account, side, rate): return {"account_code": account, "side": side, "amount": "1000", "line_currency": "USD", "rate_lbp": rate, "rate_usd": "1"}
+        for day, rate in ((f"16-01-{year}", "89500"), (f"17-01-{year}", "15000")):
+            client.save_journal_voucher({"entry_date": day, "description": "rate " + rate, "currency": "USD", "voucher_type": "01"}, [line("531", "D", rate), line("1013", "C", rate)])
+        point = next(r for r in client.books_check(int(year))["results"] if r["check"] == "Exchange rate of the vouchers")
+        wrong = [i for i in point["items"] if i["date"].startswith(("16-01", "17-01"))]
+        self.assertEqual((point["status"], [(i["used"], i["rate_of_the_date"]) for i in wrong]), ("WARNING", [(89500.0, 15000.0)]))
+
+    def test_accounts_with_a_point_can_be_chosen(self):
+        import tkinter as tk
+        from desktop_common import account_suggestions
+        app = self.open(); value = tk.StringVar(app); box = app.account_search_box(app, value)
+        self.assertTrue(any(str(v).startswith("6512.5 - ") for v in box["values"]))
+        value.set("6512.5"); box.event_generate("<FocusOut>"); app.update(); self.assertTrue(value.get().startswith("6512.5 - "), value.get())
+        self.assertIn("6512.5", [code for code, _name in account_suggestions(app.client.accounts(), "6512")])
+
+    def test_the_journal_opens_on_the_open_year_with_a_total_for_each_currency(self):
+        app = self.open(); year = int(app.current_fiscal_year)
+        for currency, amount in (("USD", "100"), ("LBP", "7000000")):
+            app.client.save_journal_voucher({"entry_date": f"05-05-{year}", "description": "totals", "currency": currency, "voucher_type": "01"},
+                                            [{"account_code": "531", "side": "D", "amount": amount, "line_currency": currency}, {"account_code": "1013", "side": "C", "amount": amount, "line_currency": currency}])
+        app.go_to_main_tab(app.journal_tab); app.update(); app.load_journal(); text = str(app.journal_totals.cget("text"))
+        self.assertRegex(text, r"USD  Debit: [\d,.]+  Credit: [\d,.]+   LBP  Debit: [\d,.]+  Credit: [\d,.]+")
+        app.show_fiscal_year(year + 1); self.assertEqual((app.journal_view_year.get(), app.journal_from_date.get()), (str(year + 1), f"01-01-{year + 1}")); app.show_fiscal_year(year)
+
+    def test_an_empty_trial_balance_says_that_the_opening_is_left_out(self):
+        app = self.open(); year = app.current_fiscal_year; base = {"date_from": f"03-02-{year}", "date_to": f"03-02-{year}", "first_column": "USD", "second_column": "LBP"}
+        said = lambda options: app.client.account_report(options)["sections"][0]["rows"][0][0]
+        self.assertIn("Include opening vouchers", said({**base, "without_opening": True})); self.assertNotIn("Include opening", said({**base, "without_opening": False}))
+
     def test_oldest_first_is_by_date(self):
         app = self.open(); year = app.current_fiscal_year; client = app.client
         for number, day in (("LATE", f"22-12-{year}"), ("EARLY", f"15-11-{year}"), ("FIRST", f"02-03-{year}")):

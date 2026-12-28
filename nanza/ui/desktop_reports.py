@@ -175,11 +175,15 @@ class ReportsMixin:
             self.journal_tree.insert("","end",values=(f'{row["entry_number"]}{CLIP if str(row.get("entry_id")) in papers else ""}',row["entry_date"],row["description"],
                 "DOE" if row.get("voucher_type")=="07" else row["source_type"],row["source_id"],row["currency"],row["account_code"],row["account_name"],
                 row["party_name"],f'{row["debit"]:,.2f}',f'{row["credit"]:,.2f}',f'{row["balance"]:,.2f}',row.get("posting_status") or "posted"))
-        debit=sum(float(row["debit"] or 0) for row in rows); credit=sum(float(row["credit"] or 0) for row in rows)
-        state="Balanced" if abs(debit-credit)<0.005 else "UNBALANCED"
+        totals={}  # 2.9.159: one total for each currency (USD and LBP were added together)
+        for row in rows:
+            total=totals.setdefault(str(row.get("currency") or ""),[Decimal("0"),Decimal("0")])
+            total[0]+=Decimal(str(row["debit"] or 0)); total[1]+=Decimal(str(row["credit"] or 0))
+        state="Balanced" if all(abs(debit-credit)<Decimal("0.005") for debit,credit in totals.values()) else "UNBALANCED"
+        amounts="   ".join(f"{currency}  Debit: {debit:,.2f}  Credit: {credit:,.2f}" for currency,(debit,credit) in sorted(totals.items(),reverse=True)) or "Debit: 0.00  Credit: 0.00"
         mode="Current Year" if view_year==int(self.current_fiscal_year) else f"{view_year} Read-Only"
         more=f"   (showing the first {JOURNAL_SHOWN:,} of {len(rows):,} lines - narrow the dates or search; totals are for all lines)" if len(rows)>JOURNAL_SHOWN else ""
-        self.journal_totals.config(text=f"{mode}   Debit: {debit:,.2f}   Credit: {credit:,.2f}   {state}{more}")
+        self.journal_totals.config(text=f"{mode}   {amounts}   {state}{more}")
         return True
 
     def delete_selected_journal_voucher(self):
@@ -383,8 +387,7 @@ class ReportsMixin:
         try: result=self.client.close_fiscal_year(year)
         except Exception as exc: return messagebox.showerror("Close Fiscal Year",str(exc))
         self.client.select_company_year(self.current_company["id"],year+1)
-        self.current_company=result.get("company",self.current_company); self.current_fiscal_year=year+1
-        self.pnl_from_date.set(f"01-01-{year+1}"); self.pnl_to_date.set(f"31-12-{year+1}"); self.close_year.set(str(year+1))
+        self.current_company=result.get("company",self.current_company); self.show_fiscal_year(year+1)
         vouchers=", ".join(result.get("opening_vouchers",[])) or "No opening balance required"
         closing_vouchers=", ".join(result.get("closing_vouchers",[])) or "no P&L balances"
         summary=" / ".join(f"{code}: {amount:,.2f}" for code,amount in result.get("net_results",{}).items()) or "No P&L activity"
@@ -400,7 +403,7 @@ class ReportsMixin:
                 f"Delete ALL closing entries of {year} and open it again?\n\nThe opening vouchers of {year+1} are removed too, until you close {year} again."): return
         try: result=self.client.reopen_fiscal_year(year)
         except Exception as exc: return messagebox.showerror("Reopen Fiscal Year",str(exc))
-        self.current_company=result.get("company",self.current_company); self.current_fiscal_year=year
+        self.current_company=result.get("company",self.current_company); self.show_fiscal_year(year)
         self.client.select_company_year(self.current_company["id"],year); self.main_screen()
         messagebox.showinfo("Fiscal Year",
                 f"Fiscal year {year} is open again.\nReversed closing entries: {result.get('reversed_closing_entries',0)}\nReversed old opening entries: {result.get('reversed_opening_entries',0)}")

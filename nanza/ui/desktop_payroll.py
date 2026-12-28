@@ -64,7 +64,7 @@ class PayrollMixin:
         card,form=design.card(run,"Monthly Payroll","one employee, one salary month"); card.pack(fill="x",padx=10,pady=8)
         C=design.CARD
         self.payroll_extra_allowances={}; self.payroll_allowance_accounts={}
-        self.payroll_employee=tk.StringVar(); self.payroll_period=tk.StringVar(value=datetime.now().strftime("%Y-%m-%d"))
+        self.payroll_employee=tk.StringVar(); self.payroll_period=tk.StringVar(value=datetime.now().strftime("%d-%m-%Y"))
         self.payroll_vars={name:tk.StringVar(value="0") for name in ("salary","transport","overtime","commission","retro_salary","schooling","bonus","thirteenth_month","director_remuneration")}
         self.payroll_family_override=tk.StringVar()
         self.payroll_retro_from=tk.StringVar(); self.payroll_retro_to=tk.StringVar()
@@ -243,7 +243,7 @@ class PayrollMixin:
 
     def employee_dialog(self,employee=None):
         window=tk.Toplevel(self); window.title("Employee File"); window.configure(bg=LIGHT); window.transient(self); window.grab_set()
-        self.fit_dialog(window,960,760,480,360)
+        self.fit_dialog(window,1040,760,480,360)  # 2.9.159: the right column was cut
         save_bar=tk.Frame(window,bg=LIGHT); save_bar.pack(side="bottom",fill="x")  # 2.9.108: Save stays visible whatever the screen size
         outer,form=self.scrollable_page(window); outer.pack(fill="both",expand=True)
         data=employee or {}; fields={key:tk.StringVar(value=safe_display_date(data.get(key)) if key in ("birth_date","hire_date","leave_date")

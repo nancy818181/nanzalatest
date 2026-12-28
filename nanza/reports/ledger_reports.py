@@ -440,7 +440,9 @@ def build_account_report(db, options):
                          "print_currency_groups": [{"label": currency.split(" | ")[0] if c == "account" else c,
                              "start": 2 + index * per_currency, "count": per_currency}
                              for index, c in enumerate(columns)]})
-    if not sections: sections = [{"heading": "No movements", "headers": ["Note"], "rows": [["No accounts match these options"]], "total_rows": []}]
+    if not sections: sections = [{"heading": "No movements", "headers": ["Note"], "rows": [["No accounts match these options" + (
+        ". The opening vouchers are not included: tick Include opening vouchers to see the balances of the year before." if _truthy(options.get("without_opening",
+            False)) else "")]], "total_rows": []}]
     company = db.settings()
     if classic:
         for section in sections:

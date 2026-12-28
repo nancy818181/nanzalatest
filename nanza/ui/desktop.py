@@ -3,7 +3,7 @@ import sys as _sys
 from pathlib import Path as _Path
 if str(_Path(__file__).resolve().parents[2]) not in _sys.path: _sys.path.insert(0, str(_Path(__file__).resolve().parents[2]))
 import nanza_paths  # noqa: E402,F401  2.9.117: run directly (python nanza/core/server.py) the other folders are found too
-from desktop_common import bind_account_suggestions, search_arrows  # 2.9.78
+from desktop_common import account_number, bind_account_suggestions, search_arrows  # 2.9.78
 
 from desktop_common import (  # 2.9.102: the names this module uses (no more 'import *')
     ApiClient, auto_dash_date, datetime, enable_drag_select, export_excel, export_pdf, filedialog, flow_toolbars,
@@ -500,15 +500,7 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, CfoReportsMixin,
                 year=int(year_var.get())
                 self.client.select_company_year(company["id"],year)
                 self.client.dashboard()  # Verify the selected year's data before replacing the current screen.
-                self.current_company=company; self.current_fiscal_year=year
-                self.journal_view_year.set(str(year))
-                for name in ("pnl_from_date", "report_from_date", "trial_from_date", "journal_from_date"):
-                    variable=getattr(self,name,None)
-                    if variable is not None: variable.set(f"01-01-{year}")
-                for name in ("pnl_to_date", "report_to_date", "trial_to_date", "journal_to_date"):
-                    variable=getattr(self,name,None)
-                    if variable is not None: variable.set(f"31-12-{year}")
-                self.close_year.set(str(year))
+                self.current_company=company; self.show_fiscal_year(year)
                 self.main_screen()
             except Exception as exc:
                 self.client.company_id,self.client.fiscal_year=old_company,old_year
@@ -1037,6 +1029,15 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, CfoReportsMixin,
             # can undo a wheel/keyboard scroll made just after opening the page.
             self._scroll_to_top(page)
 
+    def show_fiscal_year(self,year):
+        """Every report opens on the year that is open: a company opened, a year closed or reopened (2.9.159: the last two left the journal
+        on the year before)."""
+        self.current_fiscal_year=int(year); self.journal_view_year.set(str(year)); self.close_year.set(str(year))
+        for start,day in (("from","01-01"),("to","31-12")):
+            for name in ("pnl","report","trial","journal"):
+                variable=getattr(self,f"{name}_{start}_date",None)
+                if variable is not None: variable.set(f"{day}-{year}")
+
     def _scroll_to_top(self,widget):
         try:
             for child in widget.winfo_children():
@@ -1397,7 +1398,7 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, CfoReportsMixin,
             except Exception:
                 accounts, choices = [], []
             else:
-                accounts = [row for row in rows if len(str(row.get("code") or "")) >= 3 and str(row["code"]).isdigit()]
+                accounts = [row for row in rows if len(str(row.get("code") or "")) >= 3 and account_number(row["code"])]
                 choices = [f'{row["code"]} - {row["name_en"]}' for row in accounts]
                 if cache is not None:
                     cache.update(context=context, choices=(accounts, choices))
@@ -1512,7 +1513,7 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, CfoReportsMixin,
         read_only = account_rows is not None
         try: all_accounts=account_rows if read_only else self.client.accounts()
         except Exception as exc: return messagebox.showerror("Account Search",str(exc))
-        accounts=[row for row in all_accounts if str(row.get("code") or "").isdigit() and len(str(row["code"])) >= (3 if include_groups else 9)]
+        accounts=[row for row in all_accounts if account_number(row.get("code")) and ("." in str(row["code"]) or len(str(row["code"])) >= (3 if include_groups else 9))]
         parents={str(row["code"]):row for row in all_accounts if len(str(row.get("code") or ""))==4 and str(row["code"]).isdigit()}
         previous_grab=self.grab_current()
         window=tk.Toplevel(self); window.title("Account Search" if read_only else "Find or Create Account - F2")

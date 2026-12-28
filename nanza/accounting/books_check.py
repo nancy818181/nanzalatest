@@ -14,6 +14,7 @@ depreciation...); this one looks at the consistency of the data itself and can r
  8. saved VAT returns still match the documents (nothing changed after filing)
  9. the audit trail chain is intact
 10. no EUR rate of 1 USD left by an offline start of an earlier version (and the EUR documents of those days)
+11. journal vouchers written at another exchange rate than the one saved for their date (2.9.159)
 """
 from __future__ import annotations
 
@@ -75,6 +76,7 @@ def run(db, year=None, quick=False):
         _dates(connection, add, year)
         _rates(connection, add)
     if not quick:
+        _voucher_rates(db, add)
         _vat_returns(db, add)
         _audit_trail(db, add)
     errors = sum(1 for r in results if r["status"] == ERROR); warnings = sum(1 for r in results if r["status"] == WARNING)
@@ -86,6 +88,32 @@ def run(db, year=None, quick=False):
 def sections(check, title="Books Health Check"):
     rows = [[r["status"], r["check"], r["detail"], r["fix"]] for r in check["results"]]
     return [{"heading": f"{title} - {check['summary']}", "headers": ["Status", "Check", "Result", "What to do"], "rows": rows, "total_rows": []}]
+
+
+# ---------------------------------------------------------------- 11. exchange rate of the vouchers
+def _voucher_rates(db, add):
+    """Before 2.9.159 the lines of a voucher kept the rate of the date shown first when another date was typed. General vouchers only: an
+    opening, a closing, a depreciation (rate of the purchase) and a DOE have another rate on purpose."""
+    with db.connect() as connection:
+        connection.row_factory = sqlite3.Row
+        lines = [dict(r) for r in connection.execute("""SELECT e.entry_number number, e.entry_date day, l.line_currency currency, l.amount, l.amount_lbp, l.amount_usd
+            FROM journal_lines l JOIN journal_entries e ON e.id=l.entry_id WHERE e.source_type='journal_voucher' AND e.reversal_of IS NULL
+            AND COALESCE(e.voucher_type,'01') NOT IN ('04','05','06','07') AND l.amount IS NOT NULL AND l.line_currency IS NOT NULL ORDER BY e.id""")]
+    found = {}
+    for line in lines:
+        amount, lbp, usd = _d(line["amount"]), _d(line["amount_lbp"]), _d(line["amount_usd"])
+        foreign = line["currency"] != "LBP"
+        base, other = (amount, lbp) if foreign else (usd, amount)  # LBP for one unit of the line's currency, or for one USD on an LBP line
+        if abs(base) < 1 or not other: continue
+        used = abs(other / base); saved = _d(db.suggested_rates(line["currency"] if foreign else "USD", line["day"])["rate_lbp"])
+        if saved and abs(used / saved - 1) > Decimal("0.005"):
+            found.setdefault(line["number"], {"number": line["number"], "date": line["day"], "used": float(round(used, 2)), "rate_of_the_date": float(round(saved, 2))})
+    rows = list(found.values())
+    if rows:
+        add(WARNING, "Exchange rate of the vouchers", f"{len(rows)} voucher(s) at another rate than the one saved for their date: "
+            + ", ".join(f"{r['number']} ({r['used']:,.0f}, the date has {r['rate_of_the_date']:,.0f})" for r in rows[:SHOWN]) + (f" (+{len(rows) - SHOWN} more)" if len(rows) > SHOWN else ""),
+            "If you typed that rate, leave it. Else open the voucher, Show Rates, correct the rate of each line and save", rows)
+    else: add(OK, "Exchange rate of the vouchers", "Every general voucher has the exchange rate of its date")
 
 
 # ---------------------------------------------------------------- 1. balance

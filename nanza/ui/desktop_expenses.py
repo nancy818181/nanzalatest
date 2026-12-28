@@ -351,7 +351,7 @@ class ExpensesMixin:
             try:
                 accounts = self.client.accounts()
                 def in_range(code): code = str(code); return code[:3] in ("626", "627", "628", "629") or code[:2] in ("63", "64", "65", "66", "67", "68", "69")
-                self._expense_accounts = [f'{a["code"]} - {a["name_en"]}' for a in accounts if in_range(a["code"]) and str(a["code"]).isdigit()]
+                self._expense_accounts = [f'{a["code"]} - {a["name_en"]}' for a in accounts if in_range(a["code"]) and str(a["code"]).replace(".", "").isdigit()]
                 self._cash_accounts = self._cash_accounts if getattr(self, "_cash_accounts",
                         None) else [f'{a["code"]} - {a["name_en"]}' for a in accounts if str(a["code"]).startswith(("511", "512", "519", "53"))]
             except Exception: self._expense_accounts = []

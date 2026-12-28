@@ -50,6 +50,11 @@ def row_matches_search(values, query):
     searchable = f"{searchable} {searchable.replace(',', '')} {searchable.replace('-', '').replace('/', '')}"
     return all(term in searchable or term.replace(",", "") in searchable for term in terms)
 
+def account_number(code):
+    """2.9.159: 6512.5 is an account of the Lebanese chart as 6512 is; the lists of accounts left every number with a point out."""
+    return str(code or "").replace(".", "").isdigit()
+
+
 def account_suggestions(accounts, query):
     query = str(query or "").strip()
     if not query:
@@ -57,10 +62,10 @@ def account_suggestions(accounts, query):
     matches = []
     for account in accounts:
         code = str(account.get("code") or "")
-        if len(code) < 9 or not code.isdigit():
+        if not account_number(code) or (len(code) < 9 and "." not in code):
             continue
         names = (account.get("name_en"), account.get("name_ar"), account.get("name_fr"))
-        matched = code.startswith(query) if query.isdigit() else row_matches_search(names, query)
+        matched = code.startswith(query) if account_number(query) else row_matches_search(names, query)
         if matched:
             matches.append((code, " / ".join(dict.fromkeys(name for name in names if name))))
     return sorted(matches)
