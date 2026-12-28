@@ -355,7 +355,7 @@ class JournalStore(VoucherAttachmentsStore):
             gains={EXCHANGE_GAIN_ACCOUNT,chosen["exchange_gain"]}; losses={EXCHANGE_LOSS_ACCOUNT,chosen["exchange_loss"]}
             offsets=[(code,debit,credit) for code,_desc,debit,credit,_extra,_raw in normalized if code in gains|losses]
             if not affected or not offsets or len(affected)+len(offsets)!=len(normalized):
-                raise ValueError("DOE needs class 4 or 5 accounts and the exchange gain (7751) or loss (6751) account only")
+                raise ValueError(f"DOE needs class 4 or 5 accounts and the exchange gain ({chosen['exchange_gain']}) or loss ({chosen['exchange_loss']}) account only")
             for code,debit,credit in offsets:
                 if (code in gains and not credit) or (code in losses and not debit):
                     raise ValueError("DOE gains credit 7751 and losses debit 6751")
