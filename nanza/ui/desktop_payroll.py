@@ -877,12 +877,12 @@ class PayrollMixin:
         if not day: return
         show=lambda part: ", ".join(f"{code} {value:,.2f}" for code,value in part.items())
         try: found=self.client.move_nssf_balance(day,preview=True)
-        except Exception as exc: return messagebox.showerror(title,str(exc))
+        except (RuntimeError,OSError) as exc: return messagebox.showerror(title,str(exc))
         other=f"\nOther entries on 4431, not from the payroll, stay there: {show(found['other'])}" if found["other"] else ""
         if not found["nssf"]: return messagebox.showinfo(title,f"The payroll left no NSSF balance on 4431 at {day}."+other)
         if not messagebox.askyesno(title,f"Balance of the NSSF on 4431 at {day}: {show(found['nssf'])}{other}\n\nSave a journal voucher that moves it to 4311?"): return
         try: saved=self.client.move_nssf_balance(day)
-        except Exception as exc: return messagebox.showerror(title,str(exc))
+        except (RuntimeError,OSError) as exc: return messagebox.showerror(title,str(exc))
         messagebox.showinfo(title,"Saved: "+", ".join(row["voucher"] for row in saved["vouchers"]))
 
     def load_payroll_settings(self):

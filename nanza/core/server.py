@@ -1613,7 +1613,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     found = nssf_account.old_balance(self.db, day)
                     return self._json(200, {key: {code: float(value) for code, value in found[key].items()} for key in ("nssf", "other")})
                 return self._json(201, nssf_account.move(self.db, day, user["id"]))
-            except Exception as exc: return self._json(400, {"error": str(exc)})
+            except (ValueError, KeyError, TypeError, sqlite3.Error) as exc: return self._json(400, {"error": str(exc)})
         if path == "/api/payroll/delete-period":
             if user["role"]!="admin": return self._json(403,{"error":"Administrator permission required"})
             try: return self._json(200,{"items":self.db.delete_payroll_period(body.get("date_from"),user["id"])})
