@@ -146,7 +146,7 @@ class ScreenTest(unittest.TestCase):
                 app.build_projection_page(notebook); app.pj["base_year"].set("2025")
                 app.pj["all_growth"].set("12"); app.apply_projection_growth_to_all(); app.refresh_projection()
                 self.assertEqual(box.showwarning.call_count + box.showerror.call_count, 0)
-                self.assertIn("revenue 27,818", app.pj_info.cget("text"))   # 19,800 x 1.12^3
+                self.assertIn("revenue 27,817.57", app.pj_info.cget("text"))   # 19,800 x 1.12^3 = 27,817.5744 (2.9.163: with its cents)
                 window = app.show_projection_charts(); app.update()
                 box.askyesno.return_value = True; app.pj["budget_year"].set("2026"); app.save_projection_as_budget()
                 saved = app.client.save_budget.call_args[0][0]

@@ -241,19 +241,30 @@ def year_end_check(db, year, previous_year_db=None):
     # 7. negative stock
     try:
         items = inventory.list_items(db, end)
-        negative = [f"{i['sku']} {i['quantity']:g}" for i in items if i["quantity"] < -0.0005]
+        negative = [f"{i['sku']} {i['quantity']:,.3f}" for i in items if i["quantity"] < -0.0005]
         add(ERROR if negative else OK, "Stock not negative", ("Negative on 31-12: " + ", ".join(negative[:6])) if negative else f"{len(items)} item(s) checked",
             "Inventory: enter the missing receipts / opening stock, or correct the issues" if negative else "")
     except Exception as exc: add(WARNING, "Stock", f"Could not be checked: {exc}")
     # 8. cash and bank accounts not negative (in their own currency)
-    cash = {}
+    cash, days = {}, {}
     for r in lines:
         digits = ledger_reports._digits(r["code"])
         if digits.startswith(("51", "53")):
-            key = (str(r["code"]), r["account_currency"]); cash[key] = cash.get(key, ZERO) + (r["signed"].get("account") or ZERO)
+            key = (str(r["code"]), r["account_currency"]); amount = r["signed"].get("account") or ZERO; cash[key] = cash.get(key, ZERO) + amount
+            day = days.setdefault(key, {}); day[r["iso_date"]] = day.get(r["iso_date"], ZERO) + amount
+    below = []  # 2.9.163: an account may end the year right and be below zero for months before (a receipt entered on 31-12)
+    for (code, cur), moves in sorted(days.items()):
+        balance = lowest = ZERO; when = ""; count = 0
+        for day in sorted(moves):
+            balance += moves[day]
+            if day >= start and balance < Decimal("-0.005"): count += 1
+            if day >= start and balance < lowest: lowest, when = balance, day
+        if count and code.startswith("53"): below.append(f"{code} {cur} {lowest:,.2f} on {when[8:]}-{when[5:7]}-{when[:4]}")
     negative_cash = [f"{code} {cur} {value:,.2f}" for (code, cur), value in sorted(cash.items()) if value < Decimal("-0.005")]
     add(ERROR if negative_cash else OK, "Cash and bank not negative", ("Negative: " + ", ".join(negative_cash[:6])) if negative_cash else "No cash / bank account below zero",
         "A receipt or a bank statement line is missing; check the cash book / bank reconciliation" if negative_cash else "")
+    if below and not negative_cash:
+        add(WARNING, "Cash below zero during the year", "Lowest: " + ", ".join(below[:6]), "The cash book cannot be below zero on any day: check the dates of the receipts and payments")
     # 9. suspense / transit accounts (47) cleared
     suspense = {}
     for r in lines:
@@ -262,15 +273,21 @@ def year_end_check(db, year, previous_year_db=None):
     add(WARNING if suspense else OK, "Suspense accounts (47) cleared", ("Left: " + ", ".join(f"{k} {v:,.2f} USD" for k, v in sorted(suspense.items()))) if suspense else "Nothing left on 47...",
         "Journal Voucher: move each amount to its final account" if suspense else "")
     # 10. depreciation of the year posted
-    missing = []
+    missing = []; registered = []
     try:
-        for asset in fixed_assets.list_assets(db):
+        registered = fixed_assets.list_assets(db)
+        for asset in registered:
             if asset.get("status", "active") != "active": continue
             for row in fixed_assets.schedule(db, asset["id"]):
                 if start <= row["period_end"] <= end and not row["posted"] and Decimal(str(row["amount"])) > 0:
                     missing.append(asset["asset_code"]); break
     except Exception as exc: missing.append(f"(not checked: {exc})")
-    add(WARNING if missing else OK, "Depreciation posted", ("Months not posted for: " + ", ".join(missing[:8])) if missing else "Every month of the year is posted",
+    owned = sum((r["signed"]["USD"] or ZERO for r in lines if 222 <= int(ledger_reports._digits(r["code"])[:3] or 0) <= 226), ZERO)  # tangible assets that wear out, not the land
+    worn = any(ledger_reports._digits(r["code"]).startswith("28") for r in lines)
+    if owned >= 1 and not registered and not worn and not missing:  # 2.9.163: "every month is posted" was said of a company without any asset in the register
+        add(WARNING, "Depreciation posted", f"Fixed assets of {owned:,.2f} USD in the accounts, none in the asset register: no depreciation",
+            "Purchases & Expenses > Assets: enter the assets with their rate, then post the months")
+    else: add(WARNING if missing else OK, "Depreciation posted", ("Months not posted for: " + ", ".join(missing[:8])) if missing else "Every month of the year is posted",
         "Purchases & Expenses > Assets > 3. Monthly Depreciation Table: post each month" if missing else "")
     # 11. foreign-currency balances revalued (DOE) at 31-12
     try:

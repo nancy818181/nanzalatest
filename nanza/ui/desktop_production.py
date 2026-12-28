@@ -8,7 +8,7 @@ from datetime import datetime
 from tkinter import messagebox, ttk
 
 from desktop_brains import EditableSheet
-from desktop_common import flow_toolbars
+from desktop_common import flow_toolbars, exact
 
 NAVY, GOLD, LIGHT = "#0A1931", "#D4A017", "#F4F7FA"
 RED, MUTED, AMBER = "#8B1E1E", "#5f6b76", "#B7791F"
@@ -139,7 +139,7 @@ class ProductionMixin:
         self.rc_vars["product"].set(self.item_label(item)); self.rc_unit.config(text=f'{item["unit"]}(s)')
         try: bom = self.client.production_recipe(item["sku"])
         except Exception as exc: return messagebox.showerror("Recipes", str(exc))
-        self.rc_vars["output_qty"].set(_qty(bom["output_qty"]) or "1"); self.rc_vars["overhead"].set(f'{bom["overhead_per_unit"]:g}'); self.rc_vars["notes"].set(bom.get("notes") or "")
+        self.rc_vars["output_qty"].set(_qty(bom["output_qty"]) or "1"); self.rc_vars["overhead"].set(exact(bom["overhead_per_unit"])); self.rc_vars["notes"].set(bom.get("notes") or "")
         self.rc_sheet.clear()
         for line in bom["lines"]:
             stock = self.production_item(line["sku"]) or {}

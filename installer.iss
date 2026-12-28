@@ -1,5 +1,5 @@
 #define MyAppName "Nanza Accounting"
-#define MyAppVersion "2.9.162"
+#define MyAppVersion "2.9.163"
 #define MyAppPublisher "Saber for Audit"
 
 [Setup]

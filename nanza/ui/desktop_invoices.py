@@ -9,7 +9,7 @@ from desktop_common import (  # 2.9.102: the names this module uses (no more 'im
     ROUND_HALF_UP, SALE_TREATMENTS, sortable_date, TAXABLE_LABEL, tk, tr, ttk, uuid
 )
 from tkinter import simpledialog
-from desktop_common import reports_changed, ask_delete, delete_document, vat_rate, vat_rate_text, vat_currency  # 2.9.72
+from desktop_common import exact, reports_changed, ask_delete, delete_document, vat_rate, vat_rate_text, vat_currency  # 2.9.72
 from desktop_common import main_currency  # 2.9.71
 from desktop_sales_invoice import SalesInvoiceMixin  # 2.9.94: the sales invoice screen
 from free_accounts import suggest_and_autocreate
@@ -615,7 +615,7 @@ class InvoicesMixin(SalesInvoiceMixin):
             original=float(line.get("quantity") or 0); already=float(line.get("returned_quantity") or 0); available=max(0,original-already)
             tk.Label(grid,text=line["description"],bg=LIGHT,anchor="w").grid(row=index,column=0,sticky="w",padx=4,pady=3)
             for col,value in ((1,original),(2,already),(3,available)):
-                tk.Label(grid,text=f"{value:g}",bg=LIGHT).grid(row=index,column=col,padx=4,pady=3)
+                tk.Label(grid,text=exact(value),bg=LIGHT).grid(row=index,column=col,padx=4,pady=3)
             var=tk.StringVar(value="0"); qty_vars[int(line["id"])]=(var,line,available)
             entry=tk.Entry(grid,textvariable=var,width=10,justify="right"); entry.grid(row=index,column=4,padx=4,pady=3)
             amount=tk.StringVar(value="0.00")
@@ -645,7 +645,7 @@ class InvoicesMixin(SalesInvoiceMixin):
                 selections=[]
                 for item_id,(var,line,available) in qty_vars.items():
                     value=float(var.get().replace(",","") or 0)
-                    if value<0 or value>available: raise ValueError(f"{line['description']}: quantity must be from 0 to {available:g}")
+                    if value<0 or value>available: raise ValueError(f"{line['description']}: quantity must be from 0 to {exact(available)}")
                     if value: selections.append({"item_id":item_id,"quantity":str(value)})
                 if not selections: raise ValueError("Enter at least one quantity to return")
                 if not messagebox.askyesno(title,f"Save the reviewed return against {invoice['invoice_number']}?\n"

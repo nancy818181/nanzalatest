@@ -8,7 +8,7 @@ from desktop_common import (  # 2.9.102: the names this module uses (no more 'im
     datetime, export_excel, export_pdf, filedialog, flow_toolbar, formatted_user_date, GOLD, LIGHT, messagebox, NAVY,
     parse_user_date, print_rows, safe_display_date, SALE_TREATMENTS, sortable_date, TAXABLE_LABEL, tk, ttk
 )
-from desktop_common import reports_changed, ask_delete, delete_document, vat_rate, vat_rate_text, vat_currency  # 2.9.72
+from desktop_common import exact, reports_changed, ask_delete, delete_document, vat_rate, vat_rate_text, vat_currency  # 2.9.72
 from desktop_common import invoice_discount_editor, main_currency  # 2.9.71
 
 
@@ -560,7 +560,7 @@ class SalesInvoiceMixin:
     def sales_row_values(self,item):
         price=Decimal(str(item.get("unit_price") or 0))
         price_text=format(price,",f") if price!=price.quantize(Decimal(".01")) else format(price,",.2f")
-        return (item.get("item_code") or "",item.get("description",""),f'{float(item.get("quantity") or 0):g}',item.get("unit") or "",price_text,
+        return (item.get("item_code") or "",item.get("description",""),exact(item.get("quantity")),item.get("unit") or "",price_text,
                 f'{float(item.get("gross_amount") or 0):,.2f}',f'{float(item.get("discount_percent") or 0):g}%' if float(item.get("discount_percent") or 0) else "",
                 f'{float(item.get("vat_rate") or 0):g}',f'{float(item.get("net") or 0):,.2f}')
 
@@ -709,7 +709,7 @@ class SalesInvoiceMixin:
         if item is None: return
         value=item.get(key,"")
         editor=tk.Entry(tree,justify="left" if key in ("description","item_code","unit") else "right"); editor.insert(0,str(value if key in ("description",
-                "item_code","unit") else f"{float(value or 0):g}"))
+                "item_code","unit") else exact(value)))
         editor.place(x=bbox[0],y=bbox[1],width=bbox[2],height=bbox[3]); editor.focus_set(); editor.select_range(0,"end")
         committed=False
         editor._nanza_valid=False
@@ -956,7 +956,7 @@ class SalesInvoiceMixin:
             category="Goods" if revenue_code.startswith("701") else "Products" if revenue_code.startswith("711") else "Services"
             self.sales_category_box["values"]=["Goods","Products","Services"]
         self.sales_category.set(category)
-        self.sales_discount_percent.set(f'{float(detail.get("invoice_discount_percent") or 0):g}'); self.sales_discount_amount.set(f'{float(detail.get("invoice_discount_amount") or 0):g}')
+        self.sales_discount_percent.set(exact(detail.get("invoice_discount_percent"))); self.sales_discount_amount.set(exact(detail.get("invoice_discount_amount")))
         self.select_sales_discount("amount" if Decimal(self.sales_discount_amount.get()) else "percent")
         for line in items or [{"description":"Invoice total","quantity":1,"unit_price":float(detail["subtotal"] or 0),"vat_rate":11}]:
             item={"item_code":line.get("item_code") or "","description":line["description"],"quantity":float(line["quantity"]),"unit":line.get("unit") or "",

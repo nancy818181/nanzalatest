@@ -131,7 +131,7 @@ class CfoReportsMixin:
 
     @staticmethod
     def _forecast_row(row):
-        row["_display"] = {f"m{i}": f"{float(row.get(f'm{i}') or 0):,.0f}" if row.get(f"m{i}") else "" for i in range(1, 13)}
+        row["_display"] = {f"m{i}": f"{float(row.get(f'm{i}') or 0):,.2f}".removesuffix(".00") if row.get(f"m{i}") else "" for i in range(1, 13)}
         return row
 
     def _forecast_plan_changed(self, iid, key, text):

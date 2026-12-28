@@ -680,6 +680,14 @@ def enable_drag_select(tree):
     return tree
 
 
+def exact(value):
+    """A number as it is saved, for a box or a cell that is edited (2.9.163). f"{x:g}" keeps 6 digits: 154,321.98 opened as 154322 and
+    LBP 1,234,567 as 1.23457e+06, and Save wrote that."""
+    text = format(Decimal(str(value or 0)), "f")
+    if "." in text: text = text.rstrip("0").rstrip(".")
+    return text if text not in ("", "-0") else "0"
+
+
 def _amount(value):
     text = str(value if value is not None else "").replace(",", "").strip()
     if text.startswith("(") and text.endswith(")"): text = "-" + text[1:-1]

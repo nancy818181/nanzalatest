@@ -12,7 +12,7 @@ from desktop_common import account_names, account_label, account_code  # 2.9.79
 from desktop_brains import EditableSheet
 from multi_select import MultiSelect, chosen_values
 from inventory import ANALYSIS_DIMENSIONS
-from desktop_common import flow_toolbars
+from desktop_common import flow_toolbars, exact
 
 NAVY, GOLD, LIGHT = "#0A1931", "#D4A017", "#F4F7FA"
 RED, MUTED = "#8B1E1E", "#5f6b76"
@@ -230,7 +230,7 @@ class InventoryMixin:
         for key in self.item_vars: self.item_vars[key].set("" if item.get(key) in (None, 0.0) and key in ("barcode", "notes", "category",
                 "brand") else str(item.get(key) if item.get(key) is not None else ""))
         self.item_vars["default_vat"].set("0%" if str(item.get("default_vat") or "11").strip() in ("0", "0.0", "0%") else vat_rate_text(self))
-        self.item_vars["sales_price"].set(f'{item["sales_price"]:g}'); self.item_vars["reorder_level"].set(f'{item["reorder_level"]:g}'); self.item_active.set(bool(item["active"]))
+        self.item_vars["sales_price"].set(exact(item["sales_price"])); self.item_vars["reorder_level"].set(exact(item["reorder_level"])); self.item_active.set(bool(item["active"]))
         self.item_vars["stock_account"].set(self.item_stock_choice(item.get("stock_account") or "37"))
         self.item_vars["cost_account"].set(account_label(self, item.get("cost_account") or "")); self.item_stock_account_chosen(False)
         if hasattr(self, "item_customs"): self.item_customs.set(CUSTOMS_LABELS.get(str(item.get("customs_group") or ""), "No customs"))

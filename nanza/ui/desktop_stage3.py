@@ -9,7 +9,7 @@ from desktop_stage3_common import (  # 2.9.102: the names this module uses (no m
     read_invoice_pdf_pages, read_invoices, RED, resolve_item, run_with_progress, SALES_VAT, threading, tk, ttk, TYPES
 )
 from desktop_stage3_common import simpledialog  # noqa: F401 - desktop_stage3.simpledialog is patched by tests
-from desktop_common import reports_changed, ask_delete, delete_document, main_currency  # 2.9.71
+from desktop_common import exact, reports_changed, ask_delete, delete_document, main_currency  # 2.9.71
 from desktop_stage3_common import _dd, _num
 from desktop_common import flow_toolbar, flow_toolbars
 from desktop_common import account_label, account_code  # 2.9.79
@@ -917,11 +917,11 @@ class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
         if 'taxable_advance' in form: form['taxable_advance'].set(bool(row.get('taxable_advance')))
         if "not_deductible" in form: load_tax_flag(self.client, "payment", row["id"], form["not_deductible"])
         label = next((name for name, p in form.get("party_map", {}).items() if p["id"] == row["party_id"]), row["party_name"])
-        for key, value in (("number", row.get("payment_number") or ""), ("date", _dd(row["payment_date"])), ("party", label), ("currency", row["currency"]), ("amount", f'{row["amount"]:g}'),
+        for key, value in (("number", row.get("payment_number") or ""), ("date", _dd(row["payment_date"])), ("party", label), ("currency", row["currency"]), ("amount", exact(row["amount"])),
                            ("method", row.get("payment_method") or "Cash"), ("cash_account", account_label(self, row["cash_account"])), ("reference",
                                    row.get("reference") or ""), ("description", row.get("description") or ""),
-                           ("bank_commission", f'{row.get("bank_commission") or 0:g}' if (row.get("bank_commission") or 0) else ""), ("exchange_difference",
-                                   f'{row.get("exchange_difference") or 0:g}' if (row.get("exchange_difference") or 0) else "")):
+                           ("bank_commission", exact(row["bank_commission"]) if (row.get("bank_commission") or 0) else ""), ("exchange_difference",
+                                   exact(row["exchange_difference"]) if (row.get("exchange_difference") or 0) else "")):
             v[key].set(value)
         self.reset_payment_accounts(form)
         for key in ("commission_account", "exchange_gain_account", "exchange_loss_account"):
@@ -980,10 +980,8 @@ class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
                         " / ".join(x for x in (r.get("department"), r.get("project")) if x), r.get("status", "Active"))
 
     def filter_payments(self, form):
-        from desktop import row_matches_search
-        needle = (form["find"].get() if form.get("find") else "").strip()
+        # 2.9.163: every row goes in - the Search box of the table hides the others itself. Leaving them out here lost them until the company was opened again
         form["tree"].delete(*form["tree"].get_children())
         for r in form.get("rows", {}).values():
             values = self._payment_tree_values(r)
-            if not row_matches_search(values, needle): continue
             form["tree"].insert("", "end", iid=str(r["id"]), values=values)

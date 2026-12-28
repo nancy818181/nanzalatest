@@ -691,6 +691,18 @@ def _quarter_vat_lines(db, result):
     return lines
 
 
+def _closed_by_hand(connection):
+    """2.9.163: the vouchers that close the VAT of a quarter without the settlement: every line on 442..., with 4425 / 4428 / 4429,
+    or output against deductible VAT when nothing is left to pay.
+    Counted as VAT of the quarter they brought its accounts to 0, and every quarter closed that way "differed from the books"."""
+    entries = {}
+    for row in connection.execute("""SELECT j.entry_id,a.code FROM journal_lines j JOIN journal_entries e ON e.id=j.entry_id JOIN accounts a ON a.id=j.account_id
+            WHERE e.source_type='journal_voucher' AND e.source_id IS NULL"""):
+        entries.setdefault(row["entry_id"], set()).add("".join(ch for ch in str(row["code"]) if ch.isdigit()))
+    return {entry for entry, codes in entries.items() if all(c.startswith("442") for c in codes) 
+            and (any(c.startswith(_SETTLEMENT_CODES) for c in codes) or {"output", "input"} <= {vat_account_role(c) for c in codes})}
+
+
 def ledger_check(db, result):
     """The quarterly return against the books: VAT accounts of the quarter (number - name), the return's output and deductible VAT
     against the ledger, and the documents whose VAT in the books differs from the VAT on the document."""
@@ -700,6 +712,8 @@ def ledger_check(db, result):
         if line["entry_id"] in vouchers: line["source"] = ("voucher", line["entry_id"])  # 2.9.154
     with db.connect() as connection:
         names = {row["code"]: row["name_en"] for row in connection.execute("SELECT code,name_en FROM accounts")}
+        closing = _closed_by_hand(connection)
+    lines = [line for line in lines if line["entry_id"] not in closing]
     by_account = {}
     for line in lines:
         values = by_account.setdefault(str(line["code"]), {"role": line["role"], "debit": ZERO, "credit": ZERO})

@@ -15,7 +15,7 @@ import chart3d
 import projection_model as pm
 from desktop_brains import EditableSheet
 
-from desktop_common import GOLD, LIGHT, NAVY
+from desktop_common import GOLD, LIGHT, NAVY, exact
 
 MUTED = "#5f6b76"
 log = logging.getLogger("saber")
@@ -87,7 +87,7 @@ class ProjectionMixin:
         self.pj_assumptions = stored or pm.default_assumptions(int(self.pj["base_year"].get() or datetime.now().year), int(self.pj["years"].get() or 3))
         for key, field in (("base_year", "base_year"), ("years", "years"), ("spread", "scenario_spread"), ("tax", "tax_rate"), ("dso", "dso"), ("dpo", "dpo"), ("life", "asset_life")):
             value = self.pj_assumptions.get(field)
-            if value not in (None, ""): self.pj[key].set(f"{value:g}" if isinstance(value, float) else str(value))
+            if value not in (None, ""): self.pj[key].set(exact(value) if isinstance(value, float) else str(value))
         if self.pj_assumptions.get("currency"): self.pj["currency"].set(self.pj_assumptions["currency"])
 
     def collect_projection_assumptions(self):
@@ -202,8 +202,8 @@ class ProjectionMixin:
         self.pj_assumptions = assumptions; self.pj_projections = projections; self.pj_sections = sections
         self.show_sections(self.pj_viewer, sections)
         p = projections[self.pj["scenario"].get()]; last = p["years"][-1]
-        self.pj_info.config(text=f"{label} -> {p['years'][0]}-{last}   |   {self.pj['scenario'].get()}: revenue {p['rows'][last]['revenue']:,.0f}, "
-                                 f"net profit {p['rows'][last]['net_profit']:,.0f}, closing cash {p['cash'][last]['closing']:,.0f} {currency} in {last}")
+        self.pj_info.config(text=f"{label} -> {p['years'][0]}-{last}   |   {self.pj['scenario'].get()}: revenue {p['rows'][last]['revenue']:,.2f}, "
+                                 f"net profit {p['rows'][last]['net_profit']:,.2f}, closing cash {p['cash'][last]['closing']:,.2f} {currency} in {last}")
         self.save_projection_assumptions(quiet=True)
 
     def _projection_ready(self):

@@ -32,6 +32,9 @@ PL = (("revenue", "Revenue", False, 1), ("cost_of_sales", "Cost of sales", False
 def _r(value): return round(float(value or 0), 2)
 def _cents(value): return Decimal(str(value or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 def _pct(part, whole): return round(part / whole * 100, 1) if abs(whole) > 0.004 else None
+def _amount(value, currency):
+    """2.9.163: the cents of USD and EUR are shown; LBP has none."""
+    return f"{value:,.0f}" if currency == "LBP" else f"{value:,.2f}"
 def _show(percent): return "" if percent is None else f"{percent:+,.1f}%"
 def _share(part, whole): return "" if abs(whole) <= 0.004 else f"{part / whole * 100:,.1f}%"
 def _month_end(year, month): return f"{year}-{month:02d}-{calendar.monthrange(year, month)[1]:02d}"
@@ -403,7 +406,7 @@ def rolling_forecast(db, options, prior_db=None, home_db=None):
                  "chart": {"title": "Cash of the next 12 months", "series": ["Net change", "Closing cash"], "categories": [x[:3] for x in labels],
                            "values": [[x["net"] for x in base], [x["closing"] for x in base]]}},
                 {"heading": f"Scenarios: revenue {spread:g} points lower or higher ({currency})",
-                 "headers": ["Scenario", "Revenue", "Net profit", "Cash after 12 months", "Lowest cash", "In", f"First month under {floor:,.0f}"], "rows": rows, "total_rows": [1],
+                 "headers": ["Scenario", "Revenue", "Net profit", "Cash after 12 months", "Lowest cash", "In", f"First month under {_amount(floor, currency)}"], "rows": rows, "total_rows": [1],
                  "chart": {"title": "Closing cash by scenario", "series": [n for n, _m in scenarios], "categories": [x[:3] for x in labels],
                      "values": [[x["closing"] for x in m] for _n, m in scenarios]}},
                 {"short": "Assumptions", "heading": "How the forecast is made", "headers": ["Assumption", "Value"], "total_rows": [], "rows": [
@@ -503,7 +506,7 @@ def cfo_summary(db, options, prior_db=None, home_db=None):
     def judge(condition, text):
         if condition: alerts.append(text)
         return "Attention" if condition else "Good"
-    def money(value): return f"{value:,.0f} {currency}"
+    def money(value): return f"{_amount(value, currency)} {currency}"
     def row(label, value, budgeted="", earlier="", reading=""): return [label, value, budgeted, earlier, reading]
     def pl(key, label, good=1):
         gap = _pct(ytd[key] - plan[key], abs(plan[key])) if has_budget else None; reading = ""
@@ -556,17 +559,17 @@ def cfo_summary(db, options, prior_db=None, home_db=None):
         data = parties["sides"][side]
         if data["rows"]: sections.append({"heading": f"{label}, year to date (HT + VAT, USD)", "headers": ["Name", "Total USD", "Share"], "total_rows": [],
                                           "rows": [[name, _r(value), _share(value, data["total"])] for name, value in data["rows"][:5]]})
-    def short(value): return f"{value:,.0f} {currency}"
+    short = money
     def against(key):
-        if has_budget: return f"Budget {plan[key]:,.0f}   {_show(_pct(ytd[key] - plan[key], abs(plan[key])))}"
-        return f"Last year {before[key]:,.0f}   {_show(_pct(ytd[key] - before[key], abs(before[key])))}" if before else ""
+        if has_budget: return f"Budget {_amount(plan[key], currency)}   {_show(_pct(ytd[key] - plan[key], abs(plan[key])))}"
+        return f"Last year {_amount(before[key], currency)}   {_show(_pct(ytd[key] - before[key], abs(before[key])))}" if before else ""
     tiles = [{"label": "REVENUE TO DATE", "value": short(ytd["revenue"]), "note": against("revenue"), "reading": results[0][4]},
              {"label": "NET PROFIT TO DATE", "value": short(ytd["net_profit"]), "note": against("net_profit"), "reading": results[6][4]},
-             {"label": f"PROFIT FORECAST {year}", "value": short(full["net_profit"]), "note": f"Budget {full_b['net_profit']:,.0f}" if has_budget else "",
+             {"label": f"PROFIT FORECAST {year}", "value": short(full["net_profit"]), "note": f"Budget {_amount(full_b['net_profit'], currency)}" if has_budget else "",
                  "reading": "Attention" if full["net_profit"] < 0 else ""},
              {"label": "CASH AND BANKS", "value": short(groups["cash"]), "note": f"{runway:,.1f} month(s) of costs" if runway is not None and runway > 0 else "", "reading": cash[0][2]},
-             {"label": "CUSTOMERS", "value": short(groups["customers"]), "note": f"Overdue {late['receivables']:,.0f}", "reading": "Attention" if (late_share or 0) > 25 else ""},
-             {"label": "SUPPLIERS", "value": short(groups["suppliers"]), "note": f"Overdue {late['payables']:,.0f}", "reading": ""}]
+             {"label": "CUSTOMERS", "value": short(groups["customers"]), "note": f"Overdue {_amount(late['receivables'], currency)}", "reading": "Attention" if (late_share or 0) > 25 else ""},
+             {"label": "SUPPLIERS", "value": short(groups["suppliers"]), "note": f"Overdue {_amount(late['payables'], currency)}", "reading": ""}]
     meta = [f"Company: {_company(db)}   Currency: {currency}   Jan - {_name(year, month)}", *budget["meta"][1:2],
             "Attention: more than 5% worse than the budget, a loss, cash under one month of costs or under the minimum, more than 25% of the customers overdue, DSO over 90 days, "
             "current ratio under 1, one client over 40% of the sales."]

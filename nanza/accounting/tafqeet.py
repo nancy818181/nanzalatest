@@ -29,7 +29,7 @@ def english(n):
     for value, name in ((10 ** 12, "trillion"), (10 ** 9, "billion"), (10 ** 6, "million"), (1000, "thousand"), (1, "")):
         if n >= value:
             chunk, n = divmod(n, value)
-            parts.append(_en_below_thousand(chunk) + (f" {name}" if name else ""))
+            parts.append((_en_below_thousand(chunk) if chunk < 1000 else english(chunk)) + (f" {name}" if name else ""))
     return " ".join(parts)
 
 
@@ -37,7 +37,7 @@ _AR_ONES = ["", "واحد", "اثنان", "ثلاثة", "أربعة", "خمسة"
             "خمسة عشر", "ستة عشر", "سبعة عشر", "ثمانية عشر", "تسعة عشر"]
 _AR_TENS = ["", "", "عشرون", "ثلاثون", "أربعون", "خمسون", "ستون", "سبعون", "ثمانون", "تسعون"]
 _AR_HUNDREDS = ["", "مئة", "مئتان", "ثلاثمئة", "أربعمئة", "خمسمئة", "ستمئة", "سبعمئة", "ثمانمئة", "تسعمئة"]
-_AR_SCALES = [(10 ** 9, ("مليار", "ملياران", "مليارات")), (10 ** 6, ("مليون", "مليونان", "ملايين")), (1000, ("ألف", "ألفان", "آلاف"))]
+_AR_SCALES = [(10 ** 12, ("تريليون", "تريليونان", "تريليونات")), (10 ** 9, ("مليار", "ملياران", "مليارات")), (10 ** 6, ("مليون", "مليونان", "ملايين")), (1000, ("ألف", "ألفان", "آلاف"))]
 
 
 def _ar_below_thousand(n):
@@ -59,7 +59,7 @@ def arabic(n):
             if chunk == 1: parts.append(one)
             elif chunk == 2: parts.append(two)
             elif 3 <= chunk <= 10: parts.append(f"{_ar_below_thousand(chunk)} {plural}")
-            else: parts.append(f"{_ar_below_thousand(chunk)} {one}")
+            else: parts.append(f"{arabic(chunk)} {one}")
     if n: parts.append(_ar_below_thousand(n))
     return " و".join(parts)
 
@@ -76,10 +76,12 @@ def amount_in_words(amount, currency="USD"):
     """{'en': 'One thousand three hundred ... US Dollars and 20 Cents only', 'ar': 'فقط ... لا غير'}"""
     value = Decimal(str(amount or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     whole = int(value); cents = int((value - whole) * 100)
-    names = CURRENCIES.get(str(currency).upper(), CURRENCIES["USD"])
+    code = str(currency).upper(); names = CURRENCIES.get(code) or {"en": (code, code, "", ""), "ar": (f"واحد {code}", f"اثنان {code}", code, code, "", "")}  # 2.9.163: GBP was written "US Dollars"
     en_one, en_many, en_cent, en_cents = names["en"]; ar = names["ar"]
     english_text = f"{english(whole).capitalize()} {en_one if whole == 1 else en_many}"
+    if cents and code not in CURRENCIES: english_text += f" and {cents:02d}/100"
     if cents and en_cent: english_text += f" and {english(cents)} {en_cent if cents == 1 else en_cents}"
     arabic_text = _ar_counted(whole, ar[:4]) if whole else f"صفر {ar[2]}"
+    if cents and code not in CURRENCIES: arabic_text += f" و{cents:02d}/100"
     if cents and ar[4]: arabic_text += f" و{_ar_counted(cents, (ar[4], ar[4] + 'ان', ar[4] + 'ات', ar[5]))}"
     return {"en": english_text + " only", "ar": f"فقط {arabic_text} لا غير"}

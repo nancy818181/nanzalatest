@@ -296,7 +296,7 @@ def export_invoice_pdf(path, invoice, items, logo_path=None, company=None):
         qty=float(x.get("quantity") or 0); price=float(x.get("unit_price") or 0); gross=float(x.get("gross_amount") or qty*price)
         percent=float(x.get("discount_percent") or 0); discount=float(x.get("discount_amount") or 0) or gross*percent/100
         net=gross-discount; net_total+=net; unit=x.get("unit") or ""
-        qty_text=f"{qty:g}"+(f" {unit}" if unit else "")
+        qty_text=f"{qty:,.6f}".rstrip("0").rstrip(".")+(f" {unit}" if unit else "")
         rows.append([x.get("item_code") or "",pdf_paragraph(x.get("description",""),cell),qty_text,money(price),money(net)])
     if not rows: rows=[["",pdf_paragraph(_ar("Invoice total"),cell),"1","",money(invoice.get("subtotal"))]]; net_total=float(invoice.get("subtotal") or 0)
     col_w=[22*mm,None,26*mm,26*mm,30*mm]

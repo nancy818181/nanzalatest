@@ -90,7 +90,7 @@ class CfoReportsTest(Books):
 
     def test_summary_says_what_is_wrong(self):
         self.jv(f"10-01-{Y}", "531", "713", 100); self.jv(f"12-01-{Y}", "6311", "531", 900); result = self.report("summary", month=1)
-        self.assertTrue(any("loss of 800 USD" in a for a in result["alerts"])); self.assertTrue(any("negative" in a for a in result["alerts"])); self.assertEqual(len(result["tiles"]), 6)
+        self.assertTrue(any("loss of 800.00 USD" in a for a in result["alerts"])); self.assertTrue(any("negative" in a for a in result["alerts"])); self.assertEqual(len(result["tiles"]), 6)
 
 
 class ClosingTest(Books):

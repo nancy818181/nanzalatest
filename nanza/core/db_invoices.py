@@ -682,13 +682,13 @@ class InvoicesStore(InvoiceReturnsStore, InvoiceAttachmentsStore, InvoiceNumbers
             old_cash = self._payment_account(old_method, existing["payment_account"])
             new_cash = self._payment_account(new_method, item.get("cash_account") or existing["payment_account"])
             payment_changed = (Decimal(str(existing["amount_paid"] or 0)) != amount_paid
-                or old_method != new_method or old_cash != new_cash
-                or any(str(existing[key] or "") != str(value or "") for key, value in (
-                    ("invoice_date", item["invoice_date"]), ("currency", currency),
-                    ("kind", kind), ("party_id", party["id"]), ("status", status))))
+                or old_method != new_method or old_cash != new_cash or str(existing["status"] or "") != str(status or ""))
+            details_changed = existing["supplier_account"] != supplier_account or any(str(existing[key] or "") != str(value or "") for key, value in (
+                ("invoice_date", item["invoice_date"]), ("currency", currency), ("kind", kind), ("party_id", party["id"])))
             has_inline_payment = db.execute("SELECT 1 FROM journal_entries WHERE source_type='invoice_payment' AND source_id=?",
                                             (invoice_id,)).fetchone()
-            if payment_changed or (has_inline_payment and existing["supplier_account"] != supplier_account):
+            # 2.9.163: a new date alone makes no payment for an invoice that has none of its own (it is paid by a receipt / payment voucher): it was paid twice
+            if payment_changed or (has_inline_payment and details_changed):
                 self._post_invoice_payment(db, invoice_id, user_id, item.get("cash_account"))
             row = db.execute("""SELECT i.id,i.org,i.invoice_number,i.invoice_date,p.name party_name,i.kind,i.currency,
                 i.subtotal,i.deductible_subtotal,i.non_deductible_subtotal,i.vat,i.total,i.status,i.currency_issue,i.supplier_account,i.vat_account,
