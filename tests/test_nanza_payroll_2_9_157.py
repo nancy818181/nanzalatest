@@ -68,6 +68,8 @@ class NanzaPayroll(unittest.TestCase):
             app.payroll_notebook.select(1); app.payroll_tree.selection_set(str(row["id"])); app.salary_payment_dialog(); app.employee_dialog(employee); app.update()
             deadline = time.time() + 5
             while time.time() < deadline and not all(getattr(w, "_payroll_words", False) for w in app.winfo_children() if isinstance(w, tk.Toplevel)): app.update()
+            law = app.open_rule_updates(); app.update()  # the salary tax and the NSSF, no VAT
+            self.assertFalse([w for w in product.walk(law) if "VAT" in product._text(w) or "القيمة المضافة" in product._text(w)]); law.destroy()
             app.go_to_main_tab(app.settings_tab); app.update()
             self.assertEqual(len(app.settings_notebook.tabs()) - sum(str(app.settings_notebook.tab(t, "state")) == "hidden" for t in app.settings_notebook.tabs()), 6)
             if language == "en":
