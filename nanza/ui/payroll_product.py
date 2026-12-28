@@ -168,7 +168,17 @@ class PayrollApp(SaberApp):
         for item in self.payroll_tree.get_children() if "payroll_tree" in self.__dict__ else ():
             if self.payroll_tree.set(item, "status") == "posted": self.payroll_tree.set(item, "status", _translated("approved"))
 
-    def open_rule_updates(self, topic="payroll"): return super().open_rule_updates("payroll")
+    def open_rule_updates(self, topic="payroll"):
+        """Law Update: the salary tax and the NSSF only."""
+        window = super().open_rule_updates("payroll")
+        for widget in list(walk(window)):
+            if not widget.winfo_exists(): continue
+            text = _text(widget)
+            if text.startswith(("VAT •", "Other accounting rules", "القواعد المحاسبية الأخرى")): widget.master.destroy()
+            elif text.startswith(("Law Update -", "تحديث القوانين -")):
+                widget.configure(text="Law Update - NSSF and salary tax" if self.language.get() != "ar" else "تحديث القوانين - الضمان وضريبة الرواتب")
+        return window
+
     def show_document_alerts(self, startup=False): return None
     def open_board_dashboard(self): return None
 
