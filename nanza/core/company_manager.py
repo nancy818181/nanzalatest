@@ -188,6 +188,7 @@ class CompanyManager:
             if self.prepare and Path(path).exists() and Path(path)!=self.master_path: database.initialize_if_needed(secrets.token_urlsafe(24))
             database.selected_fiscal_year = int(selected["year"])
             database.other_years = lambda company_id=company["id"],path=path: self._other_files(company_id,path)  # 2.9.160
+            database.year_before = lambda company_id=company["id"],year=int(selected["year"]): self._closed_file(company_id,year-1)  # 2.9.161
             self._cache[path]=database
         return self._cache[path]
 
@@ -196,6 +197,11 @@ class CompanyManager:
         company=next((c for c in self._read()["companies"] if c["id"]==company_id),None) or {}
         files=[self._database_path(fiscal["database"]) for fiscal in company.get("years",[])]
         return [file for file in files if str(file)!=str(path)]
+
+    def _closed_file(self,company_id,year):
+        """The file of a closed year of the company, None when it is still open or does not exist."""
+        company=next((c for c in self._read()["companies"] if c["id"]==company_id),None) or {}
+        return next((self._database_path(f["database"]) for f in company.get("years",[]) if int(f["year"])==year and f.get("status")=="closed"),None)
 
     def year_databases(self,company_id):
         """2.9.83: {year: database} of every fiscal year of a company (for what is entered once for all years)."""

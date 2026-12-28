@@ -2,6 +2,11 @@
 
 Python desktop accounting, company-scoped data service, and a Flutter mobile companion.
 
+## Version 2.9.161
+
+- An item keeps the supplier of its last purchase in the new year: the supplier was empty after the closing when it was not typed on the item itself.
+- Books Health Check and the dashboard say when fixed assets of the year before are not in the open year. Before 2.9.160 a year closed with a month of depreciation missing opened the next one without its assets, and nothing said it.
+
 ## Version 2.9.160
 
 - Two years open at the same time (the new year opened before the old one is closed): each year numbered its new customers, suppliers, items and employees alone, so two different ones could have the same number. Closing or refreshing the opening then opened the balance of one customer on another, added the stock of an item to another item, and gave the end-of-service contributions of an employee to another. Now a new record takes a number that no year of the company uses, and the closing matches records by what they are. When two old records have the same number, the one of the old year gets a new number in the new year and a message says it.

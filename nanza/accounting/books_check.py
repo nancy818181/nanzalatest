@@ -20,6 +20,8 @@ from __future__ import annotations
 
 import re
 import sqlite3
+from contextlib import closing
+from pathlib import Path
 from decimal import Decimal, InvalidOperation
 
 OK, WARNING, ERROR = "OK", "WARNING", "ERROR"
@@ -75,6 +77,7 @@ def run(db, year=None, quick=False):
         _accounts(connection, add)
         _dates(connection, add, year)
         _rates(connection, add)
+        _assets_of_the_year_before(db, connection, add)
     if not quick:
         _voucher_rates(db, add)
         _vat_returns(db, add)
@@ -91,6 +94,22 @@ def sections(check, title="Books Health Check"):
 
 
 # ---------------------------------------------------------------- 11. exchange rate of the vouchers
+def _assets_of_the_year_before(db, connection, add):
+    """2.9.161: before 2.9.160 a year closed with a month of depreciation missing opened the next one without its fixed assets, and nothing said it:
+    no depreciation was asked for in the new year."""
+    path = db.year_before()
+    if not path: return
+    here = {str(r["asset_code"]) for r in connection.execute("SELECT asset_code FROM fixed_assets")}
+    try:
+        with closing(sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True, timeout=5)) as before:
+            lost = [{"number": str(code), "name": name} for code, name in before.execute("SELECT asset_code,name FROM fixed_assets WHERE status='active' ORDER BY asset_code") if str(code) not in here]
+    except sqlite3.Error as exc:
+        add(WARNING, "Fixed assets of the year before", f"The year before could not be read: {exc}", "Open that year, then run this check again"); return
+    if lost: add(WARNING, "Fixed assets of the year before", f"{len(lost)} fixed asset(s) of the year before are not in this year: " + _quote(lost),
+                 "Reopen the year before (Delete Closing & Reopen Year), post every month of depreciation, then close it again: the assets are brought", lost)
+    else: add(OK, "Fixed assets of the year before", "Every fixed asset of the year before is in this year")
+
+
 def _voucher_rates(db, add):
     """Before 2.9.159 the lines of a voucher kept the rate of the date shown first when another date was typed. General vouchers only: an
     opening, a closing, a depreciation (rate of the purchase) and a DOE have another rate on purpose."""

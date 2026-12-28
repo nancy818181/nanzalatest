@@ -442,14 +442,27 @@ def _reported_warehouse_values(data):
     return values
 
 
+SUPPLIERS_KEY = "item_suppliers_before"  # {item id: party id}: who sold the item last, in the years before this one
+
+
+def _suppliers_before(db, column="name"):
+    """2.9.161: {item id: last supplier in the years before}. The purchases are in the file of their own year, so the new year showed no supplier."""
+    row = db.execute("SELECT value FROM app_settings WHERE key=?", (SUPPLIERS_KEY,)).fetchone()
+    try: known = json.loads(row["value"]) if row else {}
+    except ValueError: known = {}
+    parties = {r["id"]: r[column] for r in db.execute("SELECT id,name FROM parties")}
+    return {int(item): parties[party] for item, party in known.items() if party in parties}
+
+
 def list_items(database, date_to=None, include_inactive=True):
     state = run_costing(database, iso_date(date_to) if date_to else None)
     with database.connect() as db:
         items = [dict(r) for r in db.execute("SELECT i.*,p.name supplier_name FROM inventory_items i LEFT JOIN parties p ON p.id=CAST(i.supplier_id AS INTEGER) ORDER BY i.sku")]
         last = {r["item_id"]: r["party_name"] for r in db.execute("""SELECT m.item_id,p.name party_name FROM stock_movements m JOIN stock_documents d ON d.id=m.document_id
             JOIN parties p ON p.id=d.party_id WHERE d.doc_type='receipt' ORDER BY d.doc_date,d.id""")}
+        before = _suppliers_before(db)
     for item in items:
-        item["supplier_name"] = item.get("supplier_name") or last.get(item["id"]) or ""
+        item["supplier_name"] = item.get("supplier_name") or last.get(item["id"]) or before.get(item["id"]) or ""
         data = state.get(item["id"], {})
         item["quantity"] = float(data.get("qty", ZERO)); item["average_cost"] = float(data.get("avg", ZERO)); item["stock_value"] = float(data.get("value", ZERO))
         item["reorder_level"] = float(_d(item.get("reorder_level"))); item["sales_price"] = float(_d(item.get("sales_price")))
@@ -970,7 +983,11 @@ def carry_forward(source, target, year, user_id, party_ids=None, notes=None):
     2.9.160: an item is matched by what it is (year_carry.matcher), not by its internal number: the first new item of each year had the same one."""
     import year_carry
     year = int(year); method = settings(source)["method"]; state = run_costing(source, f"{year - 1}-12-31", method); notes = notes if notes is not None else []
-    with source.connect() as src: items = [dict(r) for r in src.execute("SELECT * FROM inventory_items")]; warehouses = [dict(r) for r in src.execute("SELECT * FROM warehouses")]
+    with source.connect() as src:
+        items = [dict(r) for r in src.execute("SELECT * FROM inventory_items")]; warehouses = [dict(r) for r in src.execute("SELECT * FROM warehouses")]
+        bought = _suppliers_before(src, "id")
+        bought.update({r["item_id"]: r["party_id"] for r in src.execute("""SELECT m.item_id,d.party_id FROM stock_movements m JOIN stock_documents d ON d.id=m.document_id
+            WHERE d.doc_type='receipt' AND d.party_id IS NOT NULL ORDER BY d.doc_date,d.id""")})
     places, goods = {}, {}  # id in the year before -> id in this year
     with target.connect() as db:
         for w in warehouses:
@@ -1006,6 +1023,8 @@ def carry_forward(source, target, year, user_id, party_ids=None, notes=None):
             for column in ("subcategory", "brand", "supplier_id", "location", "default_vat", "sales_account", "customs_group"):
                 if column in target_columns and i.get(column) not in (None, ""):
                     db.execute(f"UPDATE inventory_items SET {column}=? WHERE id=? AND COALESCE({column},'')=''", (i[column], item_id))
+        sellers = {str(goods[item]): (party_ids or {}).get(party, party) for item, party in bought.items() if item in goods}
+        db.execute("INSERT INTO app_settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (SUPPLIERS_KEY, json.dumps(sellers)))
         for old in db.execute("SELECT id FROM stock_documents WHERE doc_type='opening' AND number LIKE ?", (f"OPN-{year}-%",)).fetchall():
             db.execute("DELETE FROM stock_movements WHERE document_id=?", (old["id"],)); db.execute("DELETE FROM stock_documents WHERE id=?", (old["id"],))
     created = []

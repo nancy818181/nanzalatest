@@ -1025,6 +1025,11 @@ class Database(InvoicesStore, JournalStore, DocumentsStore, PaymentsStore, Rates
         """The files of the other fiscal years of the company (set by the company manager; none for a file used alone)."""
         return []
 
+    @staticmethod
+    def year_before():
+        """The file of the year before when that year is closed (set by the company manager), else None."""
+        return None
+
     def _ensure_party_account(self, db, party):
         if party["kind"] not in ("customer","supplier","both"): return None
         category=(party["account_category"] or ("client" if party["kind"]=="customer" else "supplier")) if "account_category" in party.keys() else ("client" if \

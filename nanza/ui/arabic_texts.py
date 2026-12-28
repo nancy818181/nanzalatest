@@ -3632,6 +3632,8 @@ AR.update({
     "Trial balance in each currency": "ميزان المراجعة بكل عملة",
     "Entries with amounts": "قيود فيها مبالغ",
     "Exchange rate of the vouchers": "سعر صرف القيود",
+    "Fixed assets of the year before": "الأصول الثابتة للسنة السابقة",
+    "Every fixed asset of the year before is in this year": "كل الأصول الثابتة للسنة السابقة موجودة في هذه السنة",
     "Every general voucher has the exchange rate of its date": "كل قيد عام مسجّل بسعر صرف تاريخه",
     "Every document in the books": "كل مستند مقيّد في الدفاتر",
     "No entry without its document": "لا قيد بدون مستنده",
