@@ -138,7 +138,8 @@ def _voucher_rates(db, add):
         connection.row_factory = sqlite3.Row
         lines = [dict(r) for r in connection.execute("""SELECT e.entry_number number, e.entry_date day, l.line_currency currency, l.amount, l.amount_lbp, l.amount_usd
             FROM journal_lines l JOIN journal_entries e ON e.id=l.entry_id WHERE e.source_type='journal_voucher' AND e.reversal_of IS NULL
-            AND COALESCE(e.voucher_type,'01') NOT IN ('04','05','06','07') AND l.amount IS NOT NULL AND l.line_currency IS NOT NULL ORDER BY e.id""")]
+            AND COALESCE(e.voucher_type,'01') NOT IN ('04','05','06','07')
+            AND e.id NOT IN (SELECT reversal_entry_id FROM salary_payments WHERE reversal_entry_id IS NOT NULL) AND l.amount IS NOT NULL AND l.line_currency IS NOT NULL ORDER BY e.id""")]
     found = {}
     for line in lines:
         amount, lbp, usd = _d(line["amount"]), _d(line["amount_lbp"]), _d(line["amount_usd"])

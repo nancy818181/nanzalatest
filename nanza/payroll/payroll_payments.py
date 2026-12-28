@@ -84,10 +84,11 @@ def reverse(db, payment_id, day, user_id):
         entry = connection.execute("SELECT * FROM journal_entries WHERE id=?", (payment["entry_id"],)).fetchone()
         if not entry: raise ValueError("The salary payment journal is missing; review the books")
         if entry["approval_status"] not in (None, "", "approved"): raise ValueError("Resolve the pending approval before reversing this payment")
+        rates = db.suggested_rates(payment["currency"], entry["entry_date"])  # 2.9.162: at the rate of the payment, not of the day it is cancelled
+        paid = {"amount": payment["amount"], "line_currency": payment["currency"], "rate_lbp": rates["rate_lbp"], "rate_usd": rates["rate_usd"]}
         voucher = db.save_journal_voucher({"entry_date": day, "currency": payment["currency"], "voucher_type": "03",
             "description": f"Reverse salary payment {entry['entry_number']}"},
-            [{"account_code": payment["cash_account"], "debit": payment["amount"], "credit": "0"},
-             {"account_code": payment["payable_account"], "debit": "0", "credit": payment["amount"]}], user_id)["voucher"]
+            [{"account_code": payment["cash_account"], "side": "D", **paid}, {"account_code": payment["payable_account"], "side": "C", **paid}], user_id)["voucher"]
         connection.execute("UPDATE salary_payments SET status='reversed',reversal_entry_id=? WHERE id=?", (voucher["id"], payment["id"]))
         connection.execute("INSERT INTO audit_log(user_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?)",
             (user_id, "reverse_salary_payment", "payroll", payment["payroll_id"], json.dumps({"payment_id": payment["id"],

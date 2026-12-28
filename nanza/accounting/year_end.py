@@ -45,6 +45,11 @@ def _is_revaluation(row):
     return bool(row.get("line_currency")) and row.get("amount") not in (None, "") and Decimal(str(row["amount"])) == 0 and row["signed"]["entry"] != 0
 
 
+def _something(amount, lbp, usd):
+    """A balance to carry: also when only LBP or USD is left. 2.9.162: a difference in USD alone (an LBP invoice paid at another rate) was lost."""
+    return abs(amount) >= CENT or abs(lbp) >= 1 or abs(usd) >= CENT
+
+
 def _balances(db, date_to, classes):
     """{(currency, code): {"amount", "lbp", "usd", "name"}} of posted movements up to date_to."""
     from ledger_reports import _load_lines, _digits
@@ -55,7 +60,7 @@ def _balances(db, date_to, classes):
         key = (row["account_currency"], row["code"])
         item = result.setdefault(key, {"amount": ZERO, "lbp": ZERO, "usd": ZERO, "name": row["name_en"]})
         item["amount"] += row["signed"]["account"]; item["lbp"] += row["signed"]["LBP"]; item["usd"] += row["signed"]["USD"]
-    return {k: v for k, v in result.items() if abs(v["amount"]) >= CENT or abs(v["lbp"]) >= Decimal("1")}
+    return {k: v for k, v in result.items() if _something(v["amount"], v["lbp"], v["usd"])}
 
 
 def _rate(amount, other):
@@ -101,7 +106,7 @@ def closing_preview(database, year):
         net = sum((l[1] for l in lines), ZERO); net_lbp = sum((l[2] for l in lines), ZERO); net_usd = sum((l[3] for l in lines), ZERO)
         # Revenues (credit) closed with debits and expenses with credits: a positive net debit means profit.
         result_line = (profit_account, -net, -net_lbp, -net_usd, "Result of the year - profit") if net > 0 else (loss_account, -net, -net_lbp, -net_usd, "Result of the year - loss")
-        result[currency] = {"lines": lines + ([result_line] if net or net_lbp else []), "net_result": net}
+        result[currency] = {"lines": lines + ([result_line] if net or net_lbp or net_usd else []), "net_result": net}
     return result
 
 
@@ -222,7 +227,7 @@ def opening_lines(source, source_year):
     # 2.9.83: a DOE of the books' currency (USD ...) moved the result (gain / loss closed to 138 / 139 in that currency)
     # but not the account's own currency: its line goes into the opening of that currency, so each voucher balances.
     revaluations = _revaluations(source, end)
-    result = {c: [(code, *v) for code, v in sorted(a.items()) if abs(v[0]) >= CENT or abs(v[1]) >= 1] for c, a in per_currency.items()}
+    result = {c: [(code, *v) for code, v in sorted(a.items()) if _something(*v)] for c, a in per_currency.items()}
     result["_revaluations"] = [(voucher_currency, code, line_currency, item) for (voucher_currency, code, line_currency), item in sorted(revaluations.items())]
     return result
 

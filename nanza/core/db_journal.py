@@ -352,7 +352,7 @@ class JournalStore(VoucherAttachmentsStore):
         import vat_return  # 2.9.157: a voucher with VAT enters the quarterly return as an invoice does: a saved quarter refuses it
         if voucher_type!="07" and not reversal_of and not description.startswith(vat_return.SETTLEMENT_PREFIX) and any(vat_return.vat_account_role(row[0]) for row in normalized):
             self._assert_vat_open(date)
-        if voucher_type=="07":
+        if voucher_type=="07" and not reversal_of:  # 2.9.162: the reversal of a DOE has its gain on the debit side; it was refused
             from chart_extra import EXCHANGE_GAIN_ACCOUNT, EXCHANGE_LOSS_ACCOUNT
             # A DOE voucher revalues one or more class 4/5 accounts (Automatic DOE posts one voucher per
             # currency with all its accounts) against exchange gain 7751 (credit) / loss 6751 (debit).

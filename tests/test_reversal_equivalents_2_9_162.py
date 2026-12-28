@@ -67,6 +67,28 @@ class Reversals(unittest.TestCase):
             key = (row["code"], row["account_currency"]); native[key] = native.get(key, 0) + row["signed"]["account"]
         self.assertEqual({k: v for k, v in native.items() if v}, {("5121", "USD"): D(1000), ("1013", "USD"): D(-1000)})  # no LBP left on the bank
 
+    def test_a_difference_left_in_usd_only_goes_to_the_new_year(self):  # 1,500,000 LBP owed at 15,000 (100 USD), paid at 89,500 (16.76 USD)
+        self.voucher("10-02-2026", "LBP", "4111", "7011", "1500000"); self.voucher("10-12-2026", "LBP", "5121", "4111", "1500000")
+        self.assertEqual(self.balances(2026)["4111"], (D(0), D("83.24")))
+        self.manager.close_and_open_year(self.company, 2026, 1); found = self.balances(2027)
+        self.assertEqual(found["4111"], (D(0), D("83.24"))); self.assertEqual(sum(v[1] for v in found.values()), 0)
+
+    def test_a_salary_payment_cancelled_on_another_day(self):
+        import payroll_payments
+        person = self.old.save_employee({"full_name": "Person", "base_salary": "60000000", "currency": "LBP", "hire_date": "01-01-2024", "nationality": "Lebanese"}, 1)
+        month = self.old.save_payroll({"employee_id": person["id"], "period_date": "28-02-2026"}, 1); self.old.post_payroll(month["id"], 1); before = self.balances(2026)
+        paid = payroll_payments.record(self.old, {"payroll_id": month["id"], "payment_date": "10-03-2026", "amount": "1500000", "cash_account": "5121", "method": "Cash"}, 1)
+        self.assertEqual(self.balances(2026)["5121"], (D(13500000), D(900)))
+        payroll_payments.reverse(self.old, paid["payment_id"], "20-12-2026", 1); self.assertEqual(self.balances(2026), before)
+
+    def test_a_doe_can_be_cancelled(self):  # 200 USD owed by a customer since February: 3,000,000 LBP at 15,000 -> 17,900,000 at 89,500
+        self.voucher("10-02-2026", "USD", "4111", "7011", "200"); before = self.balances(2026); gain = self.old.default_accounts()["exchange_gain"]
+        doe = self.old.save_journal_voucher({"entry_date": "31-12-2026", "description": "DOE", "currency": "LBP", "voucher_type": "07", "doe_basis": "LBP"}, [
+            {"account_code": "4111", "debit": "14900000", "native_currency": "USD"}, {"account_code": gain, "credit": "14900000"}], 1)["voucher"]["id"]
+        self.assertEqual(self.balances(2026)["4111"], (D(17900000), D(200)))
+        self.old.reverse_journal_voucher(doe, "31-12-2026", 1); after = self.balances(2026)
+        self.assertEqual({k: v for k, v in after.items() if any(v)}, before)
+
     def test_close_again_after_a_refresh_and_a_reopening(self):  # it stopped with "FOREIGN KEY constraint failed"
         self.manager.close_and_open_year(self.company, 2026, 1)
         for steps in ((), ("refresh",), ("refresh", "refresh")):
