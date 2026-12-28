@@ -636,6 +636,7 @@ class PaymentsStore:
             total, paid, allocated = exact(row["total"]), exact(row["paid"]), exact(row["allocated"])
             row["open_amount"] = _report_number((sign * (total - paid - allocated)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
             row["total"], row["paid"], row["allocated"] = float(total), float(paid), float(allocated)  # shown only, as before
+        rows.sort(key=lambda r: (iso_date(r["invoice_date"]) if r["invoice_date"] else "", r["id"]))  # 2.9.159: oldest first = by date, not by order of entry
         return [r for r in rows if abs(Decimal(str(r["open_amount"]))) >= Decimal("0.01")]
 
     @atomic  # 2.9.121

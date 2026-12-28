@@ -576,7 +576,9 @@ class PurchasesMixin:
                 except RuntimeError:
                     item = None
             if item: row.update(item_code=item["sku"], name=item["name"], unit=item["unit"], unit_cost=row.get("unit_cost") or item["average_cost"])
-            elif key == "item_code" and text: messagebox.showwarning("Purchases", f"Item {text} was not found. Type the item name instead: a new item is created on saving."); return False
+            elif key == "item_code" and text:  # 2.9.159: the cell is emptied and the name comes next (the message came back at every click)
+                messagebox.showwarning("Purchases", f"Item {text} was not found. Type the item name instead: a new item is created on saving.")
+                row["item_code"] = ""; return True
             else: row[key] = text.strip()
         elif key == "unit": row["unit"] = text.strip()
         elif key == "vat_flag": row["vat_flag"] = "No" if text.strip().casefold() in ("no", "n", "0", "0%", "exempt", "x", "-") else "Yes"

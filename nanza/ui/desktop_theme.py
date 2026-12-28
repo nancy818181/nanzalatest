@@ -39,7 +39,9 @@ def apply_theme(root: tk.Misc) -> ttk.Style:
     style.map("Treeview.Heading", background=[("active", HEADING_ACTIVE)], foreground=[("active", HEADING_TEXT)])
     style.configure("Sales.Treeview", rowheight=28, font=(FONT, 10))
     style.configure("TCombobox", padding=4, arrowsize=13, bordercolor=BORDER, lightcolor="white", darkcolor="white")
-    style.map("TCombobox", bordercolor=[("focus", GOLD)], fieldbackground=[("readonly", "white")])
+    # 2.9.159: the theme writes the text of a list field in white while it has the focus; the field is white, so its value disappeared
+    style.map("TCombobox", bordercolor=[("focus", GOLD)], fieldbackground=[("readonly", "white")], foreground=[("readonly", "focus", NAVY)],
+              selectbackground=[("readonly", "white")], selectforeground=[("readonly", NAVY)])
     style.configure("TEntry", padding=4, bordercolor=BORDER); style.map("TEntry", bordercolor=[("focus", GOLD)])
     style.configure("TLabelframe", background=LIGHT, bordercolor=BORDER, borderwidth=1, relief="flat")
     style.configure("TLabelframe.Label", background=LIGHT, foreground=NAVY, font=(FONT, 9, "bold"))

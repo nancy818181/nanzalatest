@@ -976,10 +976,11 @@ def refresh_when_shown(app, method, page_name, built):
     waiting = loaded.setdefault("_lists_to_refresh", set()); waiting.add((method, str(page)))
 
     def shown(_event=None):
-        def run():
+        def run(tries=20):
             try:
-                if page.winfo_exists() and page.winfo_viewable() and (method, str(page)) in waiting:
-                    waiting.discard((method, str(page))); getattr(app, method)()
+                if not page.winfo_exists() or (method, str(page)) not in waiting: return
+                if page.winfo_viewable(): waiting.discard((method, str(page))); getattr(app, method)()
+                elif tries: page.after(50, lambda: run(tries - 1))  # 2.9.159: Windows can say 'shown' a moment before the page is in view
             except tk.TclError: pass  # the window was closed
         page.after_idle(run)
     bound = page.__dict__.setdefault("_refresh_when_shown", set())

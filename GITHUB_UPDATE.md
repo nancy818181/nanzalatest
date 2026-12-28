@@ -1,4 +1,4 @@
-# Nanza Accounting - 2.9.158
+# Nanza Accounting - 2.9.159
 
 Base commit: 1d92a9d (2.9.157)
 

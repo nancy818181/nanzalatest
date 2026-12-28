@@ -576,8 +576,8 @@ class BrainsScreensMixin(BalanceReportsMixin):
         self.update_manual_totals()
 
     # ---- rates and lines
-    def voucher_rates_for(self, currency):
-        key = (currency, self.manual_date.get().strip())
+    def voucher_rates_for(self, currency, day=None):
+        key = (currency, day or self.manual_date.get().strip())
         if key not in self.voucher_rates:
             try: self.voucher_rates[key] = self.client.suggested_rates(currency, key[1] if len(key[1]) == 10 else None)
             except Exception: self.voucher_rates[key] = {"rate_lbp": 1 if currency == "LBP" else 89500, "rate_usd": 89500 if currency == "LBP" else 1}
@@ -594,7 +594,26 @@ class BrainsScreensMixin(BalanceReportsMixin):
         else: self.voucher_sheet.editable=[key for key in self.voucher_sheet.editable if key not in ("rate_lbp","rate_usd")]
 
     def voucher_date_changed(self):
-        if len(self.manual_date.get()) == 10 and not self.editing_voucher_id: self.set_next_manual_voucher_number()
+        day = self.manual_date.get().strip()
+        if len(day) != 10: return
+        if not self.editing_voucher_id: self.set_next_manual_voucher_number()
+        try: datetime.strptime(day, "%d-%m-%Y")
+        except ValueError: return
+        before = self.__dict__.get("_voucher_line_day"); self._voucher_line_day = day
+        if before and before != day and "voucher_sheet" in self.__dict__: self.voucher_lines_follow_date(self.voucher_sheet.rows, before, day)
+
+    def voucher_lines_follow_date(self, rows, before, day):
+        """2.9.159: a line takes the exchange rate of the voucher's date. The lines were made with the rate of the date shown first (today),
+        and kept it when another date was typed. A rate or a due date typed by hand is not touched."""
+        for iid, row in rows.items():
+            currency = row.get("line_currency") or self.manual_currency.get() or "USD"
+            old = self.voucher_rates_for(currency, before)
+            if all(abs(_num(row.get(key)) - _num(old[key])) < 0.000001 for key in ("rate_lbp", "rate_usd")):
+                new = self.voucher_rates_for(currency, day); row.update(rate_lbp=new["rate_lbp"], rate_usd=new["rate_usd"])
+            if row.get("due_date") == before: row["due_date"] = day
+            self.recalculate_voucher_line(row)
+            if rows is self.voucher_sheet.rows: self.voucher_sheet.refresh(iid)
+        if rows is self.voucher_sheet.rows: self.update_manual_totals()
 
     def new_voucher_line(self, account=""):
         currency = self.manual_currency.get() or "USD"; rates = self.voucher_rates_for(currency)
@@ -952,12 +971,12 @@ class BrainsScreensMixin(BalanceReportsMixin):
         voucher = detail["voucher"]; self.editing_voucher_id = int(voucher["id"])
         self.voucher_revision = detail.get("revision")
         if hasattr(self, "manual_not_deductible"): load_tax_flag(self.client, "journal_voucher", voucher["id"], self.manual_not_deductible)
+        self.voucher_sheet.clear()  # before the date: the lines of the voucher shown before do not follow it
         self.manual_no.set(voucher["entry_number"]); self.manual_date.set(_date_text(voucher["entry_date"])); self.manual_currency.set(voucher["currency"])
         self.manual_type.set(next((t for t in VOUCHER_TYPES if t.startswith(str(voucher.get("voucher_type") or "01"))), VOUCHER_TYPES[0]))
         self.manual_details.delete("1.0", "end"); self.manual_details.insert("1.0", voucher.get("description") or "")
         try: self.manual_branch.set(next(b["name"] for b in self.client.branches() if b["id"] == voucher.get("branch_id")))
         except Exception: self.manual_branch.set("Head Office")
-        self.voucher_sheet.clear()
         for line in detail["lines"]:
             side = "D" if float(line.get("debit") or 0) else "C"
             if line.get("line_currency"):
@@ -1031,6 +1050,7 @@ class BrainsScreensMixin(BalanceReportsMixin):
         try: self.manual_branch.set(next(b["name"] for b in self.client.branches() if b["id"] == source.get("branch_id")))
         except Exception: self.manual_branch.set("Head Office")
         self.voucher_sheet.clear()
+        self.voucher_lines_follow_date(dict(enumerate(cloned)), _date_text(source["entry_date"]), self.manual_date.get().strip())  # 2.9.159: the copy is dated today
         for row in cloned: self.voucher_sheet.insert(self.recalculate_voucher_line(row))
         self.editing_voucher_id = None
         self.manual_details.delete("1.0", "end"); self.manual_details.insert("1.0", source.get("description") or "")
