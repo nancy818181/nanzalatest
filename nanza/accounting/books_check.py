@@ -80,6 +80,7 @@ def run(db, year=None, quick=False):
         _assets_of_the_year_before(db, connection, add)
     if not quick:
         _voucher_rates(db, add)
+        _cancelled_vouchers(db, add)
         _vat_returns(db, add)
         _audit_trail(db, add)
     errors = sum(1 for r in results if r["status"] == ERROR); warnings = sum(1 for r in results if r["status"] == WARNING)
@@ -108,6 +109,26 @@ def _assets_of_the_year_before(db, connection, add):
     if lost: add(WARNING, "Fixed assets of the year before", f"{len(lost)} fixed asset(s) of the year before are not in this year: " + _quote(lost),
                  "Reopen the year before (Delete Closing & Reopen Year), post every month of depreciation, then close it again: the assets are brought", lost)
     else: add(OK, "Fixed assets of the year before", "Every fixed asset of the year before is in this year")
+
+
+def _cancelled_vouchers(db, add):
+    """2.9.162: before, the reversal of a voucher or of an opening was converted at the rate of its own day: a difference stayed in LBP or USD.
+    The refresh corrects an opening with a line of its own, so its pair is asked for again only while the opening does not carry that line."""
+    from year_end import cancelled_at_another_rate
+    pairs = cancelled_at_another_rate(db)
+    with db.connect() as connection:
+        corrected = connection.execute("SELECT 1 FROM journal_lines l JOIN journal_entries e ON e.id=l.entry_id WHERE e.source_type='opening' AND l.description LIKE ?"
+                                       " AND NOT EXISTS(SELECT 1 FROM journal_entries r WHERE r.reversal_of=e.id)", ("%equivalents left by an opening%",)).fetchone()
+    rows = []
+    for pair in pairs:
+        if pair["opening"] and corrected: continue
+        lbp = max((abs(v[0]) for v in pair["left"].values()), default=0); usd = max((abs(v[1]) for v in pair["left"].values()), default=0)
+        if lbp >= 1000 or usd >= Decimal("0.05"): rows.append({"number": pair["number"], "lbp": float(lbp), "usd": float(usd)})
+    if rows:
+        add(WARNING, "Cancelled vouchers leave nothing", f"{len(rows)} cancelled voucher(s) left a difference in LBP or USD (the largest on one account): "
+            + ", ".join(f"{r['number']} ({r['lbp']:,.0f} LBP, {r['usd']:,.2f} USD)" for r in rows[:SHOWN]) + (f" (+{len(rows) - SHOWN} more)" if len(rows) > SHOWN else ""),
+            "OPEN-...: press Refresh Opening in the year before, it corrects them. Other vouchers: the voucher's own currency is right, show the list to your accountant", rows)
+    else: add(OK, "Cancelled vouchers leave nothing", "Every cancelled voucher is zero in every currency")
 
 
 def _voucher_rates(db, add):

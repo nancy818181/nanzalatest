@@ -78,17 +78,17 @@ def _insert_revaluations(db, entry_id, items, description):
 
 def _insert_lines(db, database, entry_id, currency, lines):
     for code, amount, lbp, usd, description in lines:
-        if not amount and not lbp: continue
+        if not amount and not lbp and not usd: continue
         account = db.execute("SELECT id FROM accounts WHERE code=?", (code,)).fetchone()
         if not account: raise ValueError(f"Account {code} was not found in the chart of accounts")
         party = db.execute("SELECT id FROM parties WHERE account_number=?", (code,)).fetchone()
-        value = abs(amount).quantize(CENT)
+        value = abs(amount).quantize(CENT); side = -1 if amount < 0 and value else 1  # 2.9.162: the sign of LBP / USD is kept, also on a line without its own amount
         rate_lbp = _rate(amount, lbp) if currency != "LBP" else Decimal("1")
         rate_usd = (_rate(usd, amount) if currency == "LBP" else _rate(amount, usd)) or Decimal("1")
         db.execute("""INSERT INTO journal_lines(entry_id,account_id,party_id,description,debit,credit,line_currency,amount,amount_lbp,amount_usd,rate_lbp,rate_usd)
             VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""", (entry_id, account["id"], party["id"] if party else None, description,
-            str(value if amount > 0 else ZERO), str(value if amount < 0 else ZERO), currency, str(value), str(abs(lbp).quantize(CENT)),
-            str(abs(usd).quantize(Decimal("0.001"))), str(rate_lbp.quantize(Decimal("0.0001")) if rate_lbp else 1), str(rate_usd.quantize(Decimal("0.0001")))))
+            str(value if amount > 0 else ZERO), str(value if amount < 0 else ZERO), currency, str(value), str((lbp * side).quantize(CENT)),
+            str((usd * side).quantize(Decimal("0.001"))), str(rate_lbp.quantize(Decimal("0.0001")) if rate_lbp else 1), str(rate_usd.quantize(Decimal("0.0001")))))
 
 
 def closing_preview(database, year):
@@ -119,6 +119,25 @@ def remove_closing(database, year, connection=None):
         return len(ids) + len(vouchers)
     if connection is not None: return run(connection)
     with database.connect() as db: return run(db)
+
+
+def cancelled_at_another_rate(database):
+    """2.9.162: the vouchers cancelled by a reversal that kept a difference in LBP or USD (the reversal was converted at the rate of its day):
+    [{"number", "opening", "left": {(currency, account): (lbp, usd)}}]."""
+    from ledger_reports import _load_lines
+    with database.connect() as db:
+        pairs = {r["reversal_of"]: r["id"] for r in db.execute("SELECT id,reversal_of FROM journal_entries WHERE reversal_of IS NOT NULL AND source_type='journal_voucher'")}
+    if not pairs: return []
+    owner = {**{old: old for old in pairs}, **{new: old for old, new in pairs.items()}}; found = {}
+    for row in _load_lines(database, {"posting_status": "posted"}):
+        original = owner.get(row["entry_id"])
+        if original is None: continue
+        pair = found.setdefault(original, {"number": "", "opening": False, "left": {}})
+        if row["entry_id"] == original: pair["number"], pair["opening"] = row["entry_number"], row["source_type"] == "opening"
+        key = (row["account_currency"], row["code"]); lbp, usd = pair["left"].get(key, (ZERO, ZERO))
+        pair["left"][key] = (lbp + row["signed"]["LBP"], usd + row["signed"]["USD"])
+    for pair in found.values(): pair["left"] = {k: v for k, v in pair["left"].items() if abs(v[0]) >= 1 or abs(v[1]) >= Decimal("0.001")}
+    return [pair for pair in found.values() if pair["left"] and pair["number"]]
 
 
 def reverse_or_remove_openings(database, year, user_id):
@@ -262,12 +281,18 @@ def post_opening(source, target, year, user_id, codes=None):
     lines = {currency: [(codes.get(code, code), *rest) for code, *rest in items] for currency, items in lines.items()}
     revaluations = [(c, codes.get(code, code), line_currency, item) for c, code, line_currency, item in revaluations]
     reverse_or_remove_openings(target,year,user_id)
+    left = {}
+    for pair in cancelled_at_another_rate(target):
+        if pair["opening"]:
+            for key, (lbp, usd) in pair["left"].items(): left[key] = (left.get(key, (ZERO, ZERO))[0] + lbp, left.get(key, (ZERO, ZERO))[1] + usd)
+    for line_currency, _code in left:
+        if line_currency not in lines: lines[line_currency] = []
     with target.connect() as db:
         _bring_accounts(source, db, sorted({code for items in lines.values() for code, *_rest in items} | {code for _c, code, _l, _i in revaluations}))
         for currency in sorted({c for c, *_rest in revaluations} - set(lines)): lines[currency] = []
         for currency, items in lines.items():
             doe = [(code, line_currency, item) for c, code, line_currency, item in revaluations if c == currency]
-            if not items and not doe: continue
+            if not items and not doe and not any(key[0] == currency for key in left): continue
             base_number = f"OPEN-{year}-{currency}"
             number = base_number
             suffix = 0
@@ -278,6 +303,8 @@ def post_opening(source, target, year, user_id, codes=None):
                 VALUES(?,?,?,?,?,?,?,(SELECT id FROM branches ORDER BY id LIMIT 1),'04')""", (number, f"01-01-{year}", f"Opening balances {year} ({currency})",
                         "opening", currency, user_id, utcnow())).lastrowid
             _insert_lines(db, target, entry, currency, [(code, amount, lbp, usd, f"Opening {year}") for code, amount, lbp, usd in items])
+            _insert_lines(db, target, entry, currency, [(code, ZERO, -lbp, -usd, f"Opening {year} - equivalents left by an opening cancelled at another rate")
+                                                        for (line_currency, code), (lbp, usd) in sorted(left.items()) if line_currency == currency])
             if doe: _insert_revaluations(db, entry, doe, f"Opening {year} - exchange revaluation of {year - 1}")
             vouchers.append(number)
     return vouchers

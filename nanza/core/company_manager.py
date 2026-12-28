@@ -584,7 +584,9 @@ class CompanyManager:
             if next_record:
                 path=next_path; target=Database(path)
                 with target.connect() as db:
-                    ids=[row["id"] for row in db.execute("SELECT id FROM journal_entries WHERE source_type='opening' AND entry_number LIKE ?",(f"OPEN-{next_year}-%",))]
+                    # 2.9.162: an opening already cancelled by a reversal stays with it: deleting it stopped the closing (FOREIGN KEY constraint failed)
+                    ids=[row["id"] for row in db.execute("""SELECT id FROM journal_entries e WHERE source_type='opening' AND entry_number LIKE ?
+                        AND NOT EXISTS(SELECT 1 FROM journal_entries r WHERE r.reversal_of=e.id)""",(f"OPEN-{next_year}-%",))]
                     for entry_id in ids: db.execute("DELETE FROM journal_entries WHERE id=?",(entry_id,))
             else:
                 path=self.year_file(company,next_year,data); path.parent.mkdir(parents=True,exist_ok=True)

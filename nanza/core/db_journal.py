@@ -16,6 +16,9 @@ from database_common import _soft_iso  # noqa: F401
 from db_voucher_attachments import VoucherAttachmentsStore
 
 
+MIRRORED = ("line_currency", "amount", "amount_lbp", "amount_usd", "rate_lbp", "rate_usd", "due_date", "reference", "revalue_currency", "revalue_amount")
+
+
 class JournalStore(VoucherAttachmentsStore):
     @atomic
     def unpost_manual(self, entry_id, user, *, reason="", correcting_to=None):
@@ -333,14 +336,17 @@ class JournalStore(VoucherAttachmentsStore):
         for index,line in enumerate(lines,1):
             code=str(line.get("account_code") or "").split(" - ",1)[0].strip()
             doe_basis=str(item.get("doe_basis") or "").upper() if voucher_type=="07" else ""
-            extra=self._doe_line_amounts(line,code,doe_basis,currency,index) if doe_basis else self._voucher_line_amounts(line,currency,date,index)
-            if extra: debit,credit=extra["debit"],extra["credit"]
+            # 2.9.162: a reversal has the equivalents of the line it cancels, not those of the rate of the day
+            mirror=line.get("_mirror") if reversal_of else None
+            extra=mirror if mirror else self._doe_line_amounts(line,code,doe_basis,currency,index) if doe_basis else self._voucher_line_amounts(line,currency,date,index)
+            if extra and not mirror: debit,credit=extra["debit"],extra["credit"]
             else:
                 try: debit=Decimal(str(line.get("debit") or 0)); credit=Decimal(str(line.get("credit") or 0))
                 except (ArithmeticError, ValueError, TypeError, KeyError) as exc: raise ValueError(f"Line {index}: Debit and Credit must be numbers") from exc
             # 2.9.132 (H-03, owner rule): every amount has 2 decimals, the third is rounded; debits must equal credits exactly after rounding
             debit=debit.quantize(_CENT,rounding=_HALF_UP); credit=credit.quantize(_CENT,rounding=_HALF_UP)
-            if not code or min(debit,credit)<0 or (debit>0 and credit>0) or (debit==0 and credit==0): raise ValueError(f"Line {index}: choose an account and enter either Debit or Credit")
+            if not code or min(debit,credit)<0 or (debit>0 and credit>0) or (debit==0 and credit==0 and not mirror):
+                raise ValueError(f"Line {index}: choose an account and enter either Debit or Credit")
             normalized.append((code,str(line.get("description") or "").strip(),debit,credit,extra,line)); total_debit+=debit; total_credit+=credit
         if total_debit!=total_credit: raise ValueError(f"Journal Voucher is unbalanced. Debit {total_debit}; Credit {total_credit}; Remaining {abs(total_debit-total_credit)}")
         import vat_return  # 2.9.157: a voucher with VAT enters the quarterly return as an invoice does: a saved quarter refuses it
@@ -399,7 +405,8 @@ class JournalStore(VoucherAttachmentsStore):
                 db.execute("""INSERT INTO journal_lines(entry_id,account_id,party_id,description,debit,credit,line_currency,
                     amount,amount_lbp,amount_usd,rate_lbp,rate_usd,due_date,reference,revalue_currency,revalue_amount)
                     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",(saved_id,account["id"],party["id"] if party else None,line_description,str(debit),str(credit),
-                    *( (extra["line_currency"],str(extra["amount"]),str(extra["amount_lbp"]),str(extra["amount_usd"]),str(extra["rate_lbp"]),
+                    *( tuple(extra[k] for k in MIRRORED) if raw_line.get("_mirror") and reversal_of else (extra["line_currency"],str(extra["amount"]),
+                        str(extra["amount_lbp"]),str(extra["amount_usd"]),str(extra["rate_lbp"]),
                             str(extra["rate_usd"]),extra["due_date"],extra["reference"],
                         extra.get("revalue_currency"),extra.get("revalue_amount")) if extra else (None,)*10 )))
                 if department_id or project_id:
@@ -606,6 +613,20 @@ class JournalStore(VoucherAttachmentsStore):
         return {"voucher":dict(entry),"lines":lines,"revision":draft["revision"] if draft else None}
 
     @atomic
+    def _mirrored_lines(self, db, entry):
+        """2.9.162: what each line of the reversal of `entry` says in LBP and USD: the same as the line it cancels. Before, the reversal was converted
+        at the rate of its day: the voucher currency was cancelled, but a difference stayed in the other one (an opening keeps its old rates)."""
+        found = []
+        for line in db.execute(f"SELECT debit,credit,{','.join(MIRRORED)} FROM journal_lines WHERE entry_id=? ORDER BY id", (int(entry["id"]),)).fetchall():
+            values = dict(line); value = Decimal(str(line["debit"] or 0)) + Decimal(str(line["credit"] or 0))
+            if values["amount"] in (None, "") and value:  # an old line without them: at the rate of its own date
+                try:
+                    lbp, usd = (self._converted_amount(value, entry["currency"], target, entry["entry_date"]) for target in ("LBP", "USD"))
+                    values.update(line_currency=entry["currency"], amount=str(value), amount_lbp=str(lbp), amount_usd=str(usd))
+                except ValueError: found.append(None); continue  # no rate that day: as before
+            found.append(self._reverse_equivalent_values(values))
+        return found
+
     def reverse_journal_voucher(self, entry_id, reversal_date, user_id, defer_posting=False):
         """Post a balanced opposite entry; never modify the original posted voucher or opening."""
         original = self.journal_voucher_detail(int(entry_id),include_opening=True)
@@ -630,10 +651,11 @@ class JournalStore(VoucherAttachmentsStore):
                     raise ValueError(f"Asset {period['asset_code']}: reverse the depreciation of {later['period_end']} first (later periods are posted)")
         date = display_date(iso_date(reversal_date, "Reversal date"))
         self._assert_period_open(date)
-        lines = [{"account_code": row["account_code"], "description": row["description"],
+        with self.connect() as db: mirrored = self._mirrored_lines(db, entry)
+        lines = [{"account_code": row["account_code"], "description": row["description"], "_mirror": mirror,
                   "debit": row["credit"], "credit": row["debit"],
                   "department": row.get("department"), "project": row.get("project"),
-                  "reference": row.get("reference")} for row in original["lines"]]
+                  "reference": row.get("reference")} for row, mirror in zip(original["lines"], mirrored)]
         reversed_voucher = self.save_journal_voucher(
             {"entry_date": date, "description": f"Reversal of {entry['entry_number']}",
              "currency": entry["currency"], "voucher_type": entry.get("voucher_type") or "01"},
