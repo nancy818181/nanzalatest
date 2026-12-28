@@ -64,6 +64,17 @@ class ExactAmounts(unittest.TestCase):
         self.assertEqual(tree.insert.call_count, 3)
 
 
+    def test_the_same_payment_twice_is_asked(self):
+        from unittest import mock
+        from desktop_stage3 import Stage3Mixin
+        app = Stage3Mixin(); row = {"id": 7, "payment_number": "PV-7", "party_id": 1, "party_name": "A", "payment_date": "2026-03-15", "currency": "USD", "amount": 552.0, "reference": "P9", "status": "Active"}
+        form = {"rows": {"7": row}}; new = {"party_id": 1, "payment_date": "15-03-2026", "currency": "USD", "amount": 552.0}
+        with mock.patch("desktop_stage3.messagebox.askyesno", return_value=False) as ask:
+            self.assertFalse(app.confirm_not_paid_twice(form, new)); self.assertIn("PV-7 (P9)", ask.call_args.args[1])
+            for change in ({"party_id": 2}, {"payment_date": "16-03-2026"}, {"currency": "LBP"}, {"amount": 552.01}): self.assertTrue(app.confirm_not_paid_twice(form, {**new, **change}))
+            row["status"] = "Void"; self.assertTrue(app.confirm_not_paid_twice(form, new)); self.assertEqual(ask.call_count, 1)
+
+
 class Books(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True); self.addCleanup(folder.cleanup)
@@ -113,6 +124,45 @@ class Books(unittest.TestCase):
         self.assertEqual((found["agreed"], D(found["ledger_output"]), D(found["ledger_input"])), (True, D(9845000), D(3938000)))
         self.voucher("31-03-2026", (codes["output"], "D", "10"), ("6011", "C", "10"))  # VAT moved to a cost is no closing: 895,000 LBP of difference
         found = look(); self.assertEqual((found["agreed"], D(found["ledger_output"])), (False, D(8950000)))
+
+    def test_a_copy_is_a_draft_until_it_is_saved(self):
+        # 100 + 11 VAT + 50 without VAT = 161; the copy adds nothing before it is posted
+        first = self.db.create_manual_invoice({"invoice_number": "C1", "invoice_date": "10-02-2026", "party_name": "Test copy", "kind": "purchase", "currency": "USD", "status": "posted", "payment_method": "Cash",
+                                               "amount_paid": "161"}, [{"description": "a", "quantity": 1, "unit_price": "100", "vat_rate": 11}, {"description": "b", "quantity": 1, "unit_price": "50", "vat_rate": 0}], 1)
+        before = self.db.trial_balance(); source = self.db.get_invoice(first); account = source["supplier_account"]; copy = self.db.duplicate_invoice(first, 1)
+        self.assertEqual((copy["status"], D(str(copy["total"])), D(str(copy["amount_paid"]))), ("review", D(161), 0)); self.assertNotEqual(copy["invoice_number"], "C1")
+        for key in ("deductible_subtotal", "non_deductible_subtotal", "vat", "expense_account", "expense_no_vat_account", "party_name"): self.assertEqual(str(copy[key]), str(source[key]), key)
+        self.assertEqual(self.db.trial_balance(), before)
+        self.db.update_invoice(copy["id"], {**copy, "invoice_number": "C2", "status": "posted"}, 1)
+        self.assertEqual(self.balance(account), D(-161))  # C1 was paid in cash, C2 is owed
+        self.assertEqual(len(self.db.invoice_detail(copy["id"])["items"]), 2)  # same amounts: the lines stay
+        other = self.db.duplicate_invoice(first, 1)  # 200 + 22 + 30 without VAT = 252: one line that adds up
+        self.db.update_invoice(other["id"], {**other, "invoice_number": "C3", "status": "posted", "deductible_subtotal": "200", "non_deductible_subtotal": "30", "vat": "22", "total": "252"}, 1)
+        lines = self.db.invoice_detail(other["id"])["items"]; self.assertEqual([(D(str(l["subtotal"])), D(str(l["vat"])), D(str(l["total"]))) for l in lines], [(D(230), D(22), D(252))])
+        self.assertEqual(self.balance(account), D(-413))
+
+    def states(self, number):
+        with self.db.connect() as c:
+            return {r[0]: r[1] for r in c.execute("SELECT e.source_type,e.posting_status FROM journal_entries e JOIN invoices i ON i.id=e.source_id WHERE e.source_type LIKE 'invoice%' AND i.invoice_number=?", (number,))}
+
+    def test_a_draft_and_its_payment_enter_the_books_together(self):
+        """100 + 11 paid in cash: nothing in the books as a draft; cash -111 and nothing owed once posted, by the editor or by the approval."""
+        for number, way in (("E1", "edit"), ("E2", "approve")):
+            cash = self.balance("531"); draft = self.invoice(number, "purchase", "100", status="review", payment_method="Cash", amount_paid="111")
+            self.assertEqual((self.states(number), self.balance("531")), ({"invoice": "draft", "invoice_payment": "draft"}, cash))
+            if way == "edit": self.db.update_invoice(draft, {**self.db.get_invoice(draft), "status": "posted"}, 1)
+            else: self.assertEqual(self.db.approve_invoices([draft], {"id": 1, "role": "admin"}, False)["approved"], [number])
+            self.assertEqual((self.states(number), self.balance("531") - cash), ({"invoice": "posted", "invoice_payment": "posted"}, D(-111)))
+        self.assertEqual(self.balance(self.db.get_invoice(draft)["supplier_account"]), 0)
+        self.db.update_invoice(draft, {**self.db.get_invoice(draft), "status": "review"}, 1); self.assertEqual((set(self.states("E2").values()), self.balance("531")), ({"draft"}, D(-111)))
+
+    def test_a_posted_invoice_with_a_draft_entry_is_said_and_repaired(self):
+        import books_check
+        number = self.invoice("F1", "purchase", "100")
+        with self.db.connect() as c: c.execute("UPDATE journal_entries SET posting_status='draft' WHERE source_type='invoice'")  # as 2.9.162 left it
+        def found(): return next(r for r in books_check.run(self.db, 2026)["results"] if r["check"] == "Every document in the books")
+        self.assertEqual(found()["status"], "ERROR"); self.assertIn("F1", found()["detail"]); row = self.db.get_invoice(number)
+        self.db.update_invoice(number, row, 1); self.assertEqual((found()["status"], self.balance(row["supplier_account"])), ("OK", D(-111)))
 
     def test_a_new_date_does_not_pay_an_invoice_twice(self):
         """Saved as paid in cash without a payment of its own (an old upload), and paid by a voucher: 111 owed, 111 paid."""

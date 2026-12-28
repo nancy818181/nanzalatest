@@ -249,7 +249,8 @@ class InvoicesMixin(SalesInvoiceMixin):
             window.destroy(); self.load_invoices()
         self.action_button(window,"Save",save).grid(row=2,column=0,columnspan=2,pady=12)
 
-    def edit_selected_invoice(self, invoice_id=None):
+    def edit_selected_invoice(self, invoice_id=None, copy=False):
+        """copy: a duplicate that is still a draft - its total follows the amounts that are typed (that of a saved invoice stays, 2.9.163)."""
         from_purchase = invoice_id is not None
         if invoice_id is None:
             selected=self.invoice_tree.selection()
@@ -391,6 +392,7 @@ class InvoicesMixin(SalesInvoiceMixin):
                 vat=number("vat")
                 if vat is None:
                     difference_var.set(editor_message("Enter valid amounts to check the difference."));difference_label.config(fg="#8B1E1E");return
+                if copy: variables["total"].set(f"{deductible+non_deductible+vat:.2f}")
                 total=number("total")
                 if total is None: return
                 difference=total-deductible-non_deductible-vat
@@ -564,8 +566,13 @@ class InvoicesMixin(SalesInvoiceMixin):
         if invoice_id is None: return
         try: created=self.client.duplicate_invoice(invoice_id)
         except Exception as exc: return messagebox.showerror("Invoices",str(exc))
-        self.load_invoices(); reports_changed(self)
-        messagebox.showinfo("Invoices",f'Invoice duplicated as {created["invoice_number"]}')
+        source=self.invoice_rows.get(str(invoice_id),{}).get("invoice_number") or ""
+        self.load_invoices()
+        # 2.9.163: the copy opens to be corrected. It is a draft, in no report, until Save
+        if not self.invoice_tree.exists(str(created["id"])):
+            return messagebox.showinfo("Invoices",f'A copy is kept as the draft {created["invoice_number"]}: it is not in the books. Open it, correct it and save it as posted.')
+        self.invoice_tree.selection_set(str(created["id"])); self.invoice_tree.see(str(created["id"])); window=self.edit_selected_invoice(copy=True)
+        window.title(f'Copy of {source} - not in the books until you press Save'); window.invoice_editor["variables"]["status"].set("posted")
 
     def return_open_sales_invoice(self):
         """Sales Invoice screen: return goods of the invoice that is open (2.9.49)."""

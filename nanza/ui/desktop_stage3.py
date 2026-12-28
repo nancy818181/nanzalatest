@@ -885,6 +885,15 @@ class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
                 "commission_account": account_code(v["commission_account"].get()), "exchange_gain_account": account_code(v["exchange_gain_account"].get()),
                 "exchange_loss_account": account_code(v["exchange_loss_account"].get())}
 
+    def confirm_not_paid_twice(self, form, payload):
+        """2.9.163: True to go on. Asks when the same customer / supplier has a receipt / payment of the same date, currency and amount."""
+        same = [r for r in form.get("rows", {}).values() if r["party_id"] == payload["party_id"] and _dd(r["payment_date"]) == payload["payment_date"] and r["currency"] == payload["currency"]
+                and abs(float(r["amount"]) - payload["amount"]) < 0.005 and str(r.get("status") or "Active") == "Active"]
+        if not same: return True
+        numbers = ", ".join(f"{r.get('payment_number') or r['id']}" + (f" ({r['reference']})" if r.get("reference") else "") for r in same[:5])
+        return messagebox.askyesno("Payment & Receipt", f"{numbers} is already saved for {same[0]['party_name']} on {payload['payment_date']} with the same amount: "
+                                                        f"{payload['amount']:,.2f} {payload['currency']}.\n\nSave this one too?")
+
     def save_payment(self, form):
         try: payload = self.payment_payload(form)
         except ValueError as exc: return messagebox.showwarning("Payment & Receipt", str(exc) if "time data" not in str(exc) else "Date must be DD-MM-YYYY")
@@ -895,6 +904,7 @@ class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
         allocations = [{"invoice_id": r["invoice_id"], "amount": r["allocate"]} for r in form["alloc_sheet"].ordered() if r["allocate"]]
         payload['allocations']=allocations
         if sum(a["amount"] for a in allocations) > payload["amount"] + 0.005: return messagebox.showwarning("Payment & Receipt", "The allocation is more than the amount")
+        if not form["id"] and not self.confirm_not_paid_twice(form, payload): return
         if form["kind"] == "supplier_payment" and not form["id"] and not self.confirm_cash_enough(payload["cash_account"], payload["currency"], payload["payment_date"],
                 payload["amount"] + (payload.get("bank_commission") or 0), "Payment & Receipt"): return
         try:

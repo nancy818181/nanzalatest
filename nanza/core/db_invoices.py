@@ -245,9 +245,11 @@ class InvoicesStore(InvoiceReturnsStore, InvoiceAttachmentsStore, InvoiceNumbers
         cash = self._payment_account(method, cash_account or stored)
         db.execute("INSERT OR IGNORE INTO accounts(code,name_en,type) VALUES(?,?,?)", (cash, "Cash" if cash == "531" else "Bank", "asset"))
         sale = invoice["kind"] == "sale"
-        entry = db.execute("""INSERT INTO journal_entries(entry_number,entry_date,description,source_type,source_id,currency,branch_id,created_by,created_at)
-            VALUES(?,?,?,?,?,?,?,?,?)""", (f"PINV-{int(invoice_id)}", invoice["invoice_date"], f"{method} {'received' if sale else 'paid'} - invoice {invoice['invoice_number']}",
-            "invoice_payment", int(invoice_id), invoice["currency"], invoice["branch_id"], user_id, utcnow())).lastrowid
+        posted = invoice["status"] != "review"  # 2.9.163: the payment of a draft was in the books while its invoice was not
+        entry = db.execute("""INSERT INTO journal_entries(entry_number,entry_date,description,source_type,source_id,currency,branch_id,created_by,created_at,posting_status,posted_at,posted_by)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""", (f"PINV-{int(invoice_id)}", invoice["invoice_date"], f"{method} {'received' if sale else 'paid'} - invoice {invoice['invoice_number']}",
+            "invoice_payment", int(invoice_id), invoice["currency"], invoice["branch_id"], user_id, utcnow(), "posted" if posted else "draft",
+            utcnow() if posted else None, user_id if posted else None)).lastrowid
         lines = ((cash, paid, Decimal("0")), (invoice["supplier_account"], Decimal("0"), paid)) if sale else \
                 ((invoice["supplier_account"], paid, Decimal("0")), (cash, Decimal("0"), paid))
         for code, debit, credit in lines:
@@ -513,7 +515,7 @@ class InvoicesStore(InvoiceReturnsStore, InvoiceAttachmentsStore, InvoiceNumbers
                 db.execute("""UPDATE invoices SET status='posted',posted_at=?,posted_by=?,rejection_reason=NULL
                     WHERE id=? AND status='review'""", (utcnow(),user["id"],invoice_id))
                 db.execute("""UPDATE journal_entries SET posting_status='posted',posted_at=?,posted_by=?,
-                    rejection_reason=NULL WHERE source_type='invoice' AND source_id=?""",
+                    rejection_reason=NULL WHERE source_type IN ('invoice','invoice_payment') AND source_id=?""",
                     (utcnow(),user["id"],invoice_id))
                 db.execute("INSERT INTO audit_log(user_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?)",
                            (user["id"], "approve", "invoice", invoice_id, json.dumps({"invoice_number": row["invoice_number"], "prepared_by": row["created_by"],
@@ -647,6 +649,15 @@ class InvoicesStore(InvoiceReturnsStore, InvoiceAttachmentsStore, InvoiceNumbers
                  entry_type,str(debit_override),str(credit_override),supplier_side,vat_side,expense_side,expense_no_vat_account,expense_no_vat_side,due_date,
                          payment_status, str(amount_paid),str(item.get("payment_method") or "").strip() or None,
                          str(item.get("description") or "").strip() or None,branch_id, invoice_id))
+            if existing["status"] == "review" and existing["source_file"] == "Duplicated invoice" and any(
+                    Decimal(str(existing[key] or 0)) != value for key, value in (("deductible_subtotal", deductible), ("non_deductible_subtotal", non_deductible), ("vat", vat))):
+                # 2.9.163: other amounts typed on a copy: the lines of the invoice it was copied from no longer add up to it
+                line = db.execute("SELECT description,vat_rate FROM invoice_items WHERE invoice_id=? ORDER BY id LIMIT 1", (invoice_id,)).fetchone()
+                if line:
+                    db.execute("DELETE FROM invoice_items WHERE invoice_id=?", (invoice_id,))
+                    db.execute("""INSERT INTO invoice_items(invoice_id,description,quantity,unit_price,subtotal,deductible_subtotal,non_deductible_subtotal,vat_rate,vat,total)
+                        VALUES(?,?,?,?,?,?,?,?,?,?)""", (invoice_id, line["description"], "1", str(subtotal), str(subtotal), str(deductible), str(non_deductible),
+                                                         line["vat_rate"] if vat else "0", str(vat), str(total)))
             entry = db.execute("SELECT id FROM journal_entries WHERE source_type IN ('invoice','journal_voucher') AND source_id=?", (invoice_id,)).fetchone()
             description = f"{entry_type.replace('_',' ').title()} {str(item['invoice_number']).strip()}"
             if entry:
@@ -654,6 +665,12 @@ class InvoicesStore(InvoiceReturnsStore, InvoiceAttachmentsStore, InvoiceNumbers
                 db.execute("DELETE FROM journal_lines WHERE entry_id=?", (entry_id,))
                 db.execute("UPDATE journal_entries SET entry_date=?,description=?,currency=?,branch_id=? WHERE id=?",
                            (str(item["invoice_date"]).strip(), description, currency,branch_id, entry_id))
+                state = "posted" if status == "posted" else "draft"
+                if db.execute("SELECT posting_status FROM journal_entries WHERE id=?", (entry_id,)).fetchone()["posting_status"] != state:  # 2.9.163: a draft saved as "posted" in the invoice editor showed Posted, and its entry stayed a draft in no report
+                    stamp = (utcnow(), user_id) if state == "posted" else (None, None)
+                    db.execute("UPDATE journal_entries SET posting_status=?,posted_at=?,posted_by=? WHERE id=?", (state, *stamp, entry_id))
+                    db.execute("UPDATE journal_entries SET posting_status=?,posted_at=?,posted_by=? WHERE source_type='invoice_payment' AND source_id=?", (state, *stamp, invoice_id))
+                    db.execute("UPDATE invoices SET posted_at=?,posted_by=? WHERE id=?", (*stamp, invoice_id))
             else:
                 created = db.execute("""INSERT INTO journal_entries(entry_number,entry_date,description,source_type,source_id,currency,branch_id,created_by,created_at)
                     VALUES(?,?,?,?,?,?,?,?,?)""", (f"INV-{invoice_id}", str(item["invoice_date"]).strip(), description,
@@ -760,6 +777,7 @@ class InvoicesStore(InvoiceReturnsStore, InvoiceAttachmentsStore, InvoiceNumbers
         return self.delete_invoice(invoice_id, user_id, role=role)
 
     def duplicate_invoice(self, invoice_id, user_id):
+        """2.9.163: the copy is a draft. It was posted at once with the same amount, so the same purchase was in the books twice until somebody saw it."""
         with self.connect() as db:
             row = db.execute("""SELECT i.*,p.name party_name FROM invoices i
                 LEFT JOIN parties p ON p.id=i.party_id WHERE i.id=?""", (invoice_id,)).fetchone()
@@ -769,10 +787,10 @@ class InvoicesStore(InvoiceReturnsStore, InvoiceAttachmentsStore, InvoiceNumbers
             items = [dict(item) for item in db.execute("SELECT * FROM invoice_items WHERE invoice_id=? ORDER BY id", (invoice_id,))]
         new_number = self.next_invoice_number(source["kind"], source["invoice_date"])
         payload = {key:source.get(key) for key in ("org","invoice_date","party_name","kind","entry_type","currency","exchange_rate",
-            "subtotal","vat","total","supplier_account","vat_account","expense_account","expense_no_vat_account","supplier_side","vat_side","expense_side",
-                    "expense_no_vat_side","due_date","payment_method")}
+            "subtotal","deductible_subtotal","non_deductible_subtotal","vat","total","supplier_account","vat_account","branch_id","description","expense_account","expense_no_vat_account","supplier_side","vat_side","expense_side",
+                    "expense_no_vat_side","due_date")}
         payload.update({"debit":source.get("debit_override"),"credit":source.get("credit_override")})
-        payload.update({"invoice_number":new_number,"amount_paid":0,"source_file":"Duplicated invoice","source_row":None})
+        payload.update({"invoice_number":new_number,"amount_paid":0,"payment_method":"On Account (Not Cash)","status":"review","source_file":"Duplicated invoice","source_row":None})
         new_id = self.import_invoice(payload, user_id)
         if items:
             with self.connect() as db:

@@ -179,7 +179,8 @@ def _entries(db, connection, add):
 def _documents_have_entries(connection, add):
     missing = []
     missing += [dict(r, type="Invoice") for r in connection.execute("""SELECT i.id, i.invoice_number number FROM invoices i
-        WHERE i.status IN ('posted','cancelled','void') AND NOT EXISTS (SELECT 1 FROM journal_entries e WHERE e.source_type='invoice' AND e.source_id=i.id)""")]
+        WHERE i.status IN ('posted','cancelled','void') AND NOT EXISTS (SELECT 1 FROM journal_entries e WHERE e.source_type='invoice' AND e.source_id=i.id
+        AND (i.status<>'posted' OR COALESCE(e.posting_status,'posted')='posted'))""")]  # 2.9.163: a draft entry of a posted invoice is in no report
     payment_number = "COALESCE(x.payment_number, 'payment ' || x.id)" if "payment_number" in _columns(connection, "payments") else "'payment ' || x.id"
     missing += [dict(r, type="Receipt / payment") for r in connection.execute(f"""SELECT x.id, {payment_number} number FROM payments x
         WHERE NOT EXISTS (SELECT 1 FROM journal_entries e WHERE e.source_type='payment' AND e.source_id=x.id)""")]
