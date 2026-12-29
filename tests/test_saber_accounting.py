@@ -720,6 +720,6 @@ class SaberAccountingTest(unittest.TestCase):
             lines=[row for row in db.journal() if row["source_type"]=="payroll" and row["source_id"]==saved["id"]]
             self.assertTrue(lines)
             self.assertAlmostEqual(sum(row["debit"] for row in lines),sum(row["credit"] for row in lines),places=2)
-            with self.assertRaisesRegex(ValueError,"already posted"): db.post_payroll(saved["id"],user["id"])
+            with self.assertRaisesRegex(ValueError,"already saved"): db.post_payroll(saved["id"],user["id"])
 
 if __name__ == "__main__": unittest.main()

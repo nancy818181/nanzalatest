@@ -26,7 +26,7 @@ class AssetAndDoeTest(unittest.TestCase):
         details=self.db.journal_voucher_detail(result["voucher"]["id"])
         self.assertEqual([(row["account_code"],row["debit"],row["credit"]) for row in details["lines"]],
                          [("6811",90.0,0.0),("2811",0.0,90.0)])
-        with self.assertRaisesRegex(ValueError,"already posted"):
+        with self.assertRaisesRegex(ValueError,"already saved"):
             fixed_assets.post_period(self.db,asset["id"],periods[0]["period_end"],1)
         with self.assertRaisesRegex(ValueError,"cannot be deleted"):
             fixed_assets.delete_asset(self.db,asset["id"])
@@ -56,7 +56,7 @@ class AssetAndDoeTest(unittest.TestCase):
             "frequency":"yearly","asset_account":"211","depreciation_account":"6811","accumulated_account":"2811"})
         self.assertEqual([(row["period_end"],row["amount"]) for row in fixed_assets.schedule(self.db,asset["id"])],
                          [("2024-12-31","1000.00"),("2025-02-28","200.00")])
-        with self.assertRaisesRegex(ValueError,"Post earlier"):
+        with self.assertRaisesRegex(ValueError,"Save earlier"):
             fixed_assets.check_carry_forward(self.db,2025)
         fixed_assets.post_period(self.db,asset["id"],"2024-12-31",1,2024)
         target=Database(Path(self.folder.name)/"next-year.db"); target.initialize("secret12345")

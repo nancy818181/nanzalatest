@@ -180,7 +180,7 @@ def check(database, data, opening_date):
         if code.startswith(("6", "7")): problems.append(f"{where}: {code} is an expense / income account - an opening balance has no 6 / 7 accounts"); continue
         description = _text(row.get("Description")) or f"Opening {shown}"
         if invoices and code.startswith(("40", "41")) and currency in open_totals:  # the open invoices carry them
-            notes.append(f"{code} {currency}: moved to {CLEARING} (the open invoices post the customer / supplier side)")
+            notes.append(f"{code} {currency}: moved to {CLEARING} (the open invoices make the customer / supplier side)")
             code = CLEARING
         vouchers.setdefault(currency, []).append({"account_code": code, "debit": str(debit), "credit": str(credit), "description": description})
     for currency, lines in vouchers.items():

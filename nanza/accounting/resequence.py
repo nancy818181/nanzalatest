@@ -83,7 +83,7 @@ def plan(database, kind, year):
         iso = _iso(row["day"])
         frozen = _frozen_reason(database, iso, lock)
         if kind == "journal_voucher" and row["posting_status"] == "posted":
-            frozen = "posted journal vouchers are immutable"
+            frozen = "saved journal vouchers are immutable"
         groups.setdefault(match.group(1) or "", []).append({"id": int(row["id"]), "date": iso, "old": str(row["number"]).strip(),
                                                             "sequence": int(match.group(2)), "frozen": frozen, "branch": match.group(1) or ""})
     rows = []; kept = []

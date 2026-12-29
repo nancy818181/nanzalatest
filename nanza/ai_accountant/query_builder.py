@@ -125,7 +125,7 @@ def query_expenses(database, question, user=None, today=None, parsed=None):
         if account_filter:
             account_ids = _matching_account_ids(connection, account_filter)
             if not account_ids:
-                return {"ok": False, "message": f"No active posting expense account matched {account_filter!r}.",
+                return {"ok": False, "message": f"No active saving expense account matched {account_filter!r}.",
                         "intent": parsed["intent"], "filters_applied": [], "rows": [], "totals": {}}
             conditions.append(f"a.id IN ({','.join('?' for _ in account_ids)})")
             parameters.extend(account_ids)
@@ -165,7 +165,7 @@ def query_expenses(database, question, user=None, today=None, parsed=None):
             parameters.append(end)
             filters.append(f"to={end}")
         if not account_filter:
-            filters.append("account=all active expense posting accounts")
+            filters.append("account=all active expense accounts")
         rows = [dict(row) for row in connection.execute(
             f"""SELECT e.id journal_id,e.entry_number,e.entry_date,e.description,
                 a.code account_code,a.name_en account_name,COALESCE(p.name,'') vendor,
@@ -321,13 +321,13 @@ def query_accountant(database, question, user=None, today=None):
     intent = parsed["intent"]
     if intent == "order":
         return books_answers.refused(intent,
-            "I only read the books: I do not enter, change, delete or post anything. Use the screen of this document; it asks you before it saves.")
+            "I only read the books: I do not enter, change, delete or save anything. Use the screen of this document; it asks you before it saves.")
     if intent == "income_tax":
         return books_answers.refused(intent,
             "I do not calculate the income tax here. The net profit is in my answers; the tax itself is in the income tax report, with the expenses that are not deductible.")
     if intent == "future":
         return books_answers.refused(intent,
-            "I do not know: this time has not come and nothing is posted for it. Financial Projection and Cash Budget calculate an estimate from your own percentages.")
+            "I do not know: this time has not come and nothing is saved for it. Financial Projection and Cash Budget calculate an estimate from your own percentages.")
     if parsed["entities"].get("account") and not any(contains_word(_normalize(question), word) for word in INTENT_KEYWORDS["expense_report"]):
         if books_answers.named_party(database, question):  # "balance of Cedar Insurance": a supplier, not the insurance expense
             parsed = {**parsed, "intent": "account_balance", "entities": {k: v for k, v in parsed["entities"].items() if k != "account"}}; intent = "account_balance"

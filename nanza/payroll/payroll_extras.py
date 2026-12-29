@@ -169,8 +169,8 @@ def payslip_sections(db, month_end):
 def eos_sections(result):
     rows = [[r["number"], r["employee"], display_date(r["hire_date"]), r["years"], r["salary_lbp"], r["indemnity_lbp"], r["contributions_lbp"], r["provision_lbp"]] for r in result["rows"]]
     rows.append(["", "TOTAL", "", "", "", sum((r["indemnity_lbp"] for r in result["rows"]), ZERO), sum((r["contributions_lbp"] for r in result["rows"]), ZERO), result["total_lbp"]])
-    summary = [["Provision needed", result["total_lbp"]], [f"Booked on {PROVISION_ACCOUNT}", result["booked_lbp"]], ["Entry to post", result["change_lbp"]]]
-    entry = [[code, debit or "", credit or ""] for code, debit, credit in result["entry"]] or [["Nothing to post", "", ""]]
+    summary = [["Provision needed", result["total_lbp"]], [f"Booked on {PROVISION_ACCOUNT}", result["booked_lbp"]], ["Entry to save", result["change_lbp"]]]
+    entry = [[code, debit or "", credit or ""] for code, debit, credit in result["entry"]] or [["Nothing to save", "", ""]]
     return [{"heading": f"End-of-service indemnity provision at {display_date(result['date'])} (LBP)",
              "headers": ["No.", "Employee", "Started", "Years", "Last salary", "Indemnity (1 month / year)", "Contributions paid", "Provision"], "rows": rows, "total_rows": [len(rows) - 1]},
             {"heading": "Provision in the books", "headers": ["Item", "LBP"], "rows": summary, "total_rows": [2]},
@@ -178,7 +178,7 @@ def eos_sections(result):
             {"heading": "Notes", "headers": ["Note"], "rows": [[n] for n in result["notes"] + [
                 "Indemnity = last monthly salary x years of service (Social Security Law Art. 50-54); the NSSF pays it from the 8.5% contributions and the employer pays the difference.",
                 (
-                    "Contributions paid = the employer end-of-service share in Nanza's posted payroll + 'End-of-service contributions before "
+                    "Contributions paid = the employer end-of-service share in Nanza's saved payroll + 'End-of-service contributions before "
                     "Nanza' on the employee. An estimate for the accounts, not the NSSF settlement."
                 )]],
                         "total_rows": []}]

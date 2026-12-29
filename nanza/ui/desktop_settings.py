@@ -28,8 +28,8 @@ class SettingsMixin:
         tk.Label(footer, text=text("Nothing changes by itself: you choose what to apply",
                  "لا شيء يتغيّر وحده: أنت تختار ما يُطبّق"), bg="white", fg="#5f6b76").pack(side="left")
         outer, body = self.scrollable_page(window); outer.pack(fill="both", expand=True, padx=14, pady=10)
-        intro = tk.Label(body, text=text("Official publications may require professional interpretation. This page reads your current rules; it does not replace historical periods or recalculate posted documents.",
-            "قد تحتاج المنشورات الرسمية إلى تفسير المحاسب. هذه الصفحة تعرض القواعد الحالية ولا تستبدل الفترات التاريخية أو تعيد احتساب المستندات المرحلة."),
+        intro = tk.Label(body, text=text("Official publications may require professional interpretation. This page reads your current rules; it does not replace historical periods or recalculate saved documents.",
+            "قد تحتاج المنشورات الرسمية إلى تفسير المحاسب. هذه الصفحة تعرض القواعد الحالية ولا تستبدل الفترات التاريخية أو تعيد احتساب المستندات المحفوظة."),
             bg=LIGHT, fg=NAVY, justify="left", anchor="w", wraplength=880)
         intro.pack(fill="x", pady=(0, 10))
         user = self.current_user or {}; permissions = user.get("permissions") or {}
@@ -72,8 +72,8 @@ class SettingsMixin:
                 (text("Review VAT settings", "مراجعة إعدادات VAT"), lambda:navigate("settings_tab", "General Settings"), admin),
                 (text("Ministry of Finance", "وزارة المالية"), lambda:webbrowser.open("https://www.finance.gov.lb/ar-lb/Taxation/Na/VAT"), True)])
         card(text("Other accounting rules", "القواعد المحاسبية الأخرى"), text(
-            "Posting accounts, exchange differences, depreciation and company policies remain in Accounting Settings. A web publication alone is not an approved rule package.",
-            "تبقى حسابات الترحيل وفروق الصرف والاستهلاك وسياسات الشركة ضمن إعدادات المحاسبة. المنشور على الويب وحده ليس حزمة قواعد معتمدة."), [
+            "Accounts, exchange differences, depreciation and company policies remain in Accounting Settings. A web publication alone is not an approved rule package.",
+            "تبقى الحسابات وفروق الصرف والاستهلاك وسياسات الشركة ضمن إعدادات المحاسبة. المنشور على الويب وحده ليس حزمة قواعد معتمدة."), [
             (text("Accounting Settings", "إعدادات المحاسبة"), lambda:navigate("settings_tab", "Accounting Settings"), admin)])
         def resize(_event=None):
             width=max(300, window.winfo_width()-90)
@@ -702,13 +702,52 @@ class SettingsMixin:
         messagebox.showinfo("Exchange Rates",text)
 
     def refresh_books_lock(self):
-        label=getattr(self,"books_lock_label",None)
+        label=self.__dict__.get("books_lock_label")
         if label is None or not label.winfo_exists(): return
         try: lock=self.client.books_lock()
         except Exception: return
-        label.config(text=f"Books are LOCKED up to {lock['display']}: nothing dated on or before it can be posted, changed or deleted." if lock.get("display")
+        label.config(text=f"Books are LOCKED up to {lock['display']}: nothing dated on or before it can be saved, changed or deleted." if lock.get("display")
                      else "Books are open: no period is locked.", fg="#8B1E1E" if lock.get("display") else NAVY)
         if lock.get("display"): self.books_lock_date.set(lock["display"])
+
+    def show_lock_caption(self):
+        """The Lock Period button of the top line says up to when the books are locked."""
+        button=self.__dict__.get("lock_button")
+        if button is None or not button.winfo_exists(): return
+        from arabic_ui import translate, active
+        try: shown=self.client.books_lock().get("display") or ""
+        except (RuntimeError,OSError,ValueError): return
+        words=(translate if active() else str)("Locked to" if shown else "Lock Period")
+        button.config(text=f"🔒 {words} {shown}".strip() if shown else words,bg="#8B1E1E" if shown else NAVY)
+
+    def open_period_lock(self):
+        """2.9.164 (owner): Save, Edit and Delete - and a lock for the period, from the first line of the program."""
+        import calendar
+        try: lock=self.client.books_lock()
+        except (RuntimeError,OSError,ValueError) as exc: return messagebox.showerror("Lock Period",str(exc))
+        year=int(self.current_fiscal_year); months=[f"{calendar.monthrange(year,m)[1]:02d}-{m:02d}-{year}"+(f"   (quarter {m//3})" if m%3==0 else "") for m in range(1,13)]
+        window=tk.Toplevel(self); window.title("Lock Period"); window.configure(bg=LIGHT); window.transient(self)
+        tk.Label(window,text=f"Locked up to {lock['display']}" if lock.get("display") else "No period is locked",bg=LIGHT,
+                 fg="#8B1E1E" if lock.get("display") else NAVY,font=("Segoe UI",12,"bold")).pack(padx=24,pady=(16,6))
+        tk.Label(window,text="Nothing dated in a locked period can be saved, edited or deleted. Choose the last day to lock; "
+                 "an earlier day opens the months after it.",bg=LIGHT,wraplength=420,justify="left").pack(padx=24)
+        row=tk.Frame(window,bg=LIGHT); row.pack(pady=12)
+        tk.Label(row,text="Lock up to",bg=LIGHT).pack(side="left",padx=6)
+        chosen=tk.StringVar(value=next((m for m in months if m[:10]==lock.get("display")),months[0])); ttk.Combobox(row,textvariable=chosen,values=months,state="readonly",width=26).pack(side="left")
+        def change(date):
+            try: self.client.set_books_lock(date)
+            except (RuntimeError,OSError,ValueError) as exc: return messagebox.showerror("Lock Period",str(exc),parent=window)
+            window.destroy(); self.show_lock_caption(); self.refresh_books_lock()
+        def unlock():
+            if messagebox.askyesno("Lock Period","Open all periods? They can then be changed again. A safety backup is made first.",parent=window): change("")
+        buttons=tk.Frame(window,bg=LIGHT); buttons.pack(pady=(0,16))
+        tk.Button(buttons,text="Lock",command=lambda:change(chosen.get()[:10]),bg=GOLD,fg=NAVY,border=0,padx=22,pady=7,font=("Segoe UI",9,"bold")).pack(side="left",padx=4)
+        if lock.get("display"): self.action_button(buttons,"Open all periods",unlock).pack(side="left",padx=4)
+        self.action_button(buttons,"Close",window.destroy).pack(side="left",padx=4)
+        window.update_idletasks(); wide,high=window.winfo_reqwidth(),window.winfo_reqheight()
+        window.geometry(f"+{max(0,self.winfo_rootx()+(self.winfo_width()-wide)//2)}+{max(0,self.winfo_rooty()+(self.winfo_height()-high)//3)}")
+        window.period_lock={"chosen":chosen,"lock":lambda:change(chosen.get()[:10]),"unlock":unlock}
+        return window
 
     def lock_books(self):
         date=self.books_lock_date.get().strip()
@@ -717,13 +756,13 @@ class SettingsMixin:
                 f"Lock the books up to {date}?\n\nNo invoice, expense, payment, payroll or journal entry dated on or before {date} can be added, changed or deleted until an administrator unlocks it. A safety backup is made first."): return
         try: self.client.set_books_lock(date)
         except Exception as exc: return messagebox.showerror("Close the books",str(exc))
-        self.refresh_books_lock(); self.load_settings_pages()
+        self.refresh_books_lock(); self.show_lock_caption(); self.load_settings_pages()
 
     def unlock_books(self):
         if not messagebox.askyesno("Close the books","Unlock all periods? Closed months can then be changed again. A safety backup is made first."): return
         try: self.client.set_books_lock("")
         except Exception as exc: return messagebox.showerror("Close the books",str(exc))
-        self.books_lock_date.set(""); self.refresh_books_lock(); self.load_settings_pages()
+        self.books_lock_date.set(""); self.refresh_books_lock(); self.show_lock_caption(); self.load_settings_pages()
 
     def save_general_settings(self):
         if self.base_currency.get()==self.second_currency.get(): return messagebox.showwarning("Settings","The two main currencies must be different")

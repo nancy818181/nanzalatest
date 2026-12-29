@@ -140,7 +140,7 @@ class DocumentsStore:
 
     def post_document_case(self,case_id,user_id):
         case=self.document_case(case_id)
-        if case["status"]=="posted": raise ValueError("Document case is already posted")
+        if case["status"]=="posted": raise ValueError("Document case is already saved")
         attachments=self.list_case_attachments(case_id)
         required={"purchase":{"supplier_invoice"},"expense":{"expense_document"},"customs":{"supplier_invoice","customs_declaration","broker_invoice"}}[case["case_type"]]
         missing=required-{row["document_role"] for row in attachments}
@@ -152,7 +152,7 @@ class DocumentsStore:
         for description,amount in components:
             if Decimal(str(amount)):
                 items.append({"description":description,"quantity":1,"unit_price":amount,"deductible_subtotal":amount,"vat_rate":0,"vat":0})
-        if not items: raise ValueError("Enter an amount before posting")
+        if not items: raise ValueError("Enter an amount before saving")
         party=next(row for row in self.list_parties() if row["id"]==case["party_id"])
         invoice={"invoice_number":case["reference"] or case["case_number"],"invoice_date":case["document_date"],"party_name":party["name"],
             "kind":"expenses" if case["case_type"]=="expense" else "purchases","currency":case["currency"],"supplier_account":case["supplier_account"],

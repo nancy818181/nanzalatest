@@ -335,7 +335,7 @@ def enrich(reading, accounts=(), suppliers=(), existing_documents=()):
         warnings.append("Possible existing invoice: verify duplicates before saving")
     if kind in ("quotation", "delivery_note", "unknown"):
         warnings.append("Confirm document type before creating an accounting invoice")
-    warnings.insert(0, "Human review required: reading/classification never authorize posting or payment status")
+    warnings.insert(0, "Human review required: reading/classification never authorize an entry or a payment status")
     result["review_warnings"] = list(dict.fromkeys(warnings))
     result["review_required"] = True
     result["payment_status"] = None

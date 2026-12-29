@@ -89,7 +89,7 @@ class HistoryTest(_Company):
         self.purchase("C-1", "6262"); self.purchase("C-2", "6262")
         with self.db.connect() as connection: connection.execute("UPDATE accounts SET active=0 WHERE code='6262'")
         result = advisor.suggest(self.db, "purchase", party="Alpha Trading SARL", text="Office rent")
-        self.assertTrue(any("no longer an active posting account" in w for w in result["warnings"]))
+        self.assertTrue(any("no longer an active account" in w for w in result["warnings"]))
         self.assertNotEqual((result["suggestion"] or {}).get("account_code"), "6262")
 
     def test_user_correction_changes_the_next_suggestion(self):

@@ -129,7 +129,7 @@ class CumulativePayrollTest(unittest.TestCase):
                 db.post_payroll(feb["id"],user)
             feb=db.save_payroll({"employee_id":employee["id"],"period_date":"28-02-2026"},user)
             db.post_payroll(feb["id"],user)
-            with self.assertRaisesRegex(ValueError,"later payroll.*posted"):
+            with self.assertRaisesRegex(ValueError,"later payroll.*saved"):
                 db.save_payroll({"employee_id":employee["id"],"period_date":"31-01-2026","salary":"120000000"},user)
             self.assertEqual(len(db.list_payroll()),2)
 

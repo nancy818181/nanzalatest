@@ -97,7 +97,7 @@ class InvoiceReturnTest(unittest.TestCase):
             "kind":"sales","currency":"USD","status":"review","source_file":"Sales Invoice",
         },[{"description":"Service","quantity":1,"unit_price":50,"vat_rate":11}],self.user["id"])
         before=self.db.get_invoice(source_id)
-        with self.assertRaisesRegex(ValueError,"posted invoice"):
+        with self.assertRaisesRegex(ValueError,"saved invoice"):
             self._return(source_id,[{"item_id":self.db.invoice_detail(source_id)["items"][0]["id"],"quantity":"1"}],"2026-09-03")
         self.assertEqual(self.db.get_invoice(source_id),before)
         self.assertEqual(len(self.db.list_invoices()),1)

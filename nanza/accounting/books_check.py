@@ -107,7 +107,7 @@ def _assets_of_the_year_before(db, connection, add):
     except sqlite3.Error as exc:
         add(WARNING, "Fixed assets of the year before", f"The year before could not be read: {exc}", "Open that year, then run this check again"); return
     if lost: add(WARNING, "Fixed assets of the year before", f"{len(lost)} fixed asset(s) of the year before are not in this year: " + _quote(lost),
-                 "Reopen the year before (Delete Closing & Reopen Year), post every month of depreciation, then close it again: the assets are brought", lost)
+                 "Reopen the year before (Delete Closing & Reopen Year), save every month of depreciation, then close it again: the assets are brought", lost)
     else: add(OK, "Fixed assets of the year before", "Every fixed asset of the year before is in this year")
 
 
@@ -190,9 +190,9 @@ def _documents_have_entries(connection, add):
     missing += [dict(r, type="Payroll") for r in connection.execute("""SELECT p.id, p.payroll_number number FROM payroll_records p
         WHERE p.status='posted' AND (p.journal_entry_id IS NULL OR NOT EXISTS (SELECT 1 FROM journal_entries e WHERE e.id=p.journal_entry_id))""")]
     if missing:
-        add(ERROR, "Every document in the books", f"{len(missing)} posted document(s) without their journal entry: " + _quote(missing),
+        add(ERROR, "Every document in the books", f"{len(missing)} saved document(s) without their journal entry: " + _quote(missing),
             "Open each document and save it again (the entry is written again); if it should not count, delete it", missing)
-    else: add(OK, "Every document in the books", "Every posted invoice, receipt / payment, expense and payroll has its journal entry")
+    else: add(OK, "Every document in the books", "Every saved invoice, receipt / payment, expense and payroll has its journal entry")
 
 
 # ---------------------------------------------------------------- 3. entries -> documents
@@ -231,7 +231,7 @@ def _invoice_arithmetic(connection, add):
             wrong_lines.append({**invoice, "difference": str(lines[0] - subtotal)})
     if wrong_total: add(ERROR, "Invoices: subtotal + VAT = total", f"{len(wrong_total)} invoice(s) where they differ: " + _quote(wrong_total),
                         "Uploaded Data: open each invoice and correct the amounts", wrong_total)
-    else: add(OK, "Invoices: subtotal + VAT = total", f"{len(invoices)} posted invoice(s) checked")
+    else: add(OK, "Invoices: subtotal + VAT = total", f"{len(invoices)} saved invoice(s) checked")
     if wrong_lines: add(WARNING, "Invoices: lines = subtotal", f"{len(wrong_lines)} invoice(s) whose lines do not add up to the subtotal: " + _quote(wrong_lines),
                         "Open each invoice: a line or the discount was changed without the totals", wrong_lines)
     else: add(OK, "Invoices: lines = subtotal", "The lines add up to the subtotal")
@@ -300,7 +300,7 @@ def _accounts(connection, add):
     headings = [dict(r) for r in connection.execute("""SELECT a.code number, COUNT(*) n FROM journal_lines l JOIN accounts a ON a.id=l.account_id
         WHERE EXISTS (SELECT 1 FROM accounts c WHERE c.parent_id=a.id) AND (CAST(l.debit AS REAL)<>0 OR CAST(l.credit AS REAL)<>0)
         GROUP BY a.code ORDER BY a.code""")]
-    if headings: add(WARNING, "No lines on heading accounts", f"{len(headings)} heading account(s) with amounts posted on them (not on a sub-account): " + _quote(headings),
+    if headings: add(WARNING, "No lines on heading accounts", f"{len(headings)} heading account(s) with amounts on them (not on a sub-account): " + _quote(headings),
                      "Usually fine when the heading is the account you use; otherwise move the amounts to the sub-accounts (Journal Voucher)", headings)
     else: add(OK, "No lines on heading accounts", "Amounts are on the detail accounts")
 

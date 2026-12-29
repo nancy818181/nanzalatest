@@ -79,7 +79,7 @@ def _company_meta(db, label, start, end, extra=None):
     meta = [f"Company: {company.get('company_name') or '-'}     MOF registration No.: {company.get('company_mof') or '-'}",
             f"Period: {label} ({_display(start)} to {_display(end)})     Amounts in Lebanese pounds (LBP)"]
     meta += extra or []
-    meta.append("Prepared from posted payroll. Check against the current Ministry of Finance form before filing; NSSF statements are separate.")
+    meta.append("Prepared from saved payroll. Check against the current Ministry of Finance form before filing; NSSF statements are separate.")
     return meta
 
 
@@ -131,7 +131,7 @@ def _r6(db, year, include_drafts, employee_id=None):
         sections.append({"heading": heading, "headers": ["Line | السطر", "Item", "الشرح", "(1) Total | إجمالي الإيرادات",
                          "(2) Not taxable | غير خاضعة", "(3) Taxable | خاضعة"], "rows": body, "total_rows": [len(PL.R6_LINES)], "fixed": True})
     if not sections:
-        sections.append({"heading": "R6", "headers": ["Note"], "rows": [["No posted payroll in this year"]], "total_rows": []})
+        sections.append({"heading": "R6", "headers": ["Note"], "rows": [["No saved payroll in this year"]], "total_rows": []})
     return {"report": "R6_LINES", "title": OFFICIAL["R6_LINES"], "period_label": label, "date_from": start, "date_to": end,
             "meta": _company_meta(db, label, start, end), "sections": sections, "record_count": len(rows)}
 

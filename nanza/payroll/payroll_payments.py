@@ -33,7 +33,7 @@ def record(db, item, user_id, defer_posting=False):
     with db.connect() as connection:
         row = connection.execute("""SELECT p.*,e.full_name FROM payroll_records p
             JOIN employees e ON e.id=p.employee_id WHERE p.id=?""", (int(item.get("payroll_id") or 0),)).fetchone()
-        if not row or row["status"] != "posted": raise ValueError("Select a posted payroll record")
+        if not row or row["status"] != "posted": raise ValueError("Select a saved payroll record")
         row = dict(row)
         day = iso_date(item.get("payment_date"), "Payment date")
         method = str(item.get("method") or "")

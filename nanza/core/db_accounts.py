@@ -132,7 +132,7 @@ class AccountsStore:
     def _ai_posting_code(value):
         code = str(value).strip()
         if not re.fullmatch(r"[0-9]{9}", code):
-            raise ValueError("AI posting accounts must contain exactly 9 digits")
+            raise ValueError("AI accounts must contain exactly 9 digits")
         return code
 
     def ai_posting_accounts(self, account_type="expense", parent_code=None, code=None):
@@ -181,7 +181,7 @@ class AccountsStore:
                 raise ValueError("Choose an existing numbered parent account")
             prefix = parent["code"].replace(".", "")
             if not 1 <= len(prefix) < 9:
-                raise ValueError("Choose a heading parent, not a 9-digit posting account")
+                raise ValueError("Choose a heading parent, not a 9-digit account")
             if account_type == "expense" and not prefix.startswith("6"):
                 raise ValueError("Choose an existing class-6 expense parent")
             if account_type == "liability" and not prefix.startswith(SCOPES["suppliers"]):
@@ -193,7 +193,7 @@ class AccountsStore:
             if matches:
                 existing = self.ai_posting_accounts(account_type, parent["code"], matches[0]["code"])
                 if not existing:
-                    raise ValueError("Matching account is inactive or is not a 9-digit posting account")
+                    raise ValueError("Matching account is inactive or is not a 9-digit account")
                 return {**existing[0], "created": False, "requires_review": True}
             if db.execute("SELECT 1 FROM journal_lines WHERE account_id=? LIMIT 1", (parent["id"],)).fetchone():
                 raise ValueError("Parent has journal lines; choose an existing heading instead")

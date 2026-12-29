@@ -192,7 +192,7 @@ class InvoicesStore(InvoiceReturnsStore, InvoiceAttachmentsStore, InvoiceNumbers
             lines=[line for line in lines if Decimal(str(line[1])) or Decimal(str(line[2]))]
             difference = sum(x[1] for x in lines) - sum(x[2] for x in lines)
             if kind=="sale" and any(item.get(key) for key in ("supplier_side","expense_side","vat_side")) and difference:
-                raise ValueError("Sales posting accounts are unbalanced. Check their Debit/Credit selections.")
+                raise ValueError("Sales accounts are unbalanced. Check their Debit/Credit selections.")
             if status=="posted" and abs(difference)>Decimal("1"):
                 # 2.9.132: a POSTED invoice whose total is not subtotal + VAT is refused (it was balanced silently on 6851.6);
                 # a rounding difference up to 1 unit still goes to the import-variance account, a Review invoice is unchanged
@@ -447,7 +447,7 @@ class InvoicesStore(InvoiceReturnsStore, InvoiceAttachmentsStore, InvoiceNumbers
     def _assert_credit_note_not_edited(db,invoice_id):
         row=db.execute("SELECT doc_subtype,status FROM invoices WHERE id=?",(int(invoice_id),)).fetchone()
         if row and row["doc_subtype"]=="credit_note" and row["status"] not in ("cancelled","deleted","void"):
-            raise ValueError("A posted credit note cannot be edited; delete it and create a new reviewed return instead")
+            raise ValueError("A saved credit note cannot be edited; delete it and create a new reviewed return instead")
 
     @atomic  # 2.9.121
     def delete_invoice(self,invoice_id,user_id,reason=None,role="admin"):
@@ -455,7 +455,7 @@ class InvoicesStore(InvoiceReturnsStore, InvoiceAttachmentsStore, InvoiceNumbers
         with self.connect() as db:
             existing = db.execute("SELECT status,invoice_number FROM invoices WHERE id=?", (int(invoice_id),)).fetchone()
         if not existing: raise KeyError(invoice_id)
-        if existing["status"] == "posted" and role != "admin": raise PermissionError("Only an administrator can delete a posted invoice")
+        if existing["status"] == "posted" and role != "admin": raise PermissionError("Only an administrator can delete a saved invoice")
         return {**self._delete_document("invoice", invoice_id, user_id), "invoice_number": existing["invoice_number"]}
 
     def _delete_invoice_physical(self, invoice_id, user_id):
@@ -498,9 +498,9 @@ class InvoicesStore(InvoiceReturnsStore, InvoiceAttachmentsStore, InvoiceNumbers
             with self.connect() as db:
                 row = db.execute("SELECT id,invoice_number,invoice_date,status,created_by FROM invoices WHERE id=?", (invoice_id,)).fetchone()
             if not row: skipped.append(f"#{invoice_id}: not found"); continue
-            if row["status"] != "review": skipped.append(f"{row['invoice_number']}: not a draft ({row['status']})"); continue
+            if row["status"] != "review": skipped.append(f"{row['invoice_number']}: already saved"); continue
             if require_other and row["created_by"] == user["id"]: skipped.append(f"{row['invoice_number']}: prepared by you - another user must approve it"); continue
-            try: self._assert_period_open(row["invoice_date"]); self._assert_vat_open(row["invoice_date"])
+            try: self._assert_period_open(row["invoice_date"]); self._assert_books_unlocked(row["invoice_date"]); self._assert_vat_open(row["invoice_date"])
             except ValueError as exc: skipped.append(f"{row['invoice_number']}: {exc}"); continue
             import commercial_documents
             import inventory
@@ -600,7 +600,7 @@ class InvoicesStore(InvoiceReturnsStore, InvoiceAttachmentsStore, InvoiceNumbers
         if debit_override<0 or credit_override<0: raise ValueError("D and C cannot be negative")
         status = str(item.get("status") or "posted").strip().lower()
         if status not in ("posted", "review"):
-            raise ValueError("Status must be posted or review")
+            raise ValueError("Status must be saved or review")
         due_date = None
         amount_paid = Decimal(str(item.get("amount_paid") or 0))
         if amount_paid < 0 or amount_paid > total:

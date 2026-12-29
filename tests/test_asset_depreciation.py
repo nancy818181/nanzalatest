@@ -29,7 +29,7 @@ class AssetDepreciationTest(unittest.TestCase):
         self.assertEqual((result["amount"], result["assets"]), (300, 2))
         lines = [(r["account_code"], r["debit"], r["credit"]) for r in self.db.journal() if r["entry_number"] == result["voucher"]]
         self.assertEqual(sorted(lines), [("2824", 0.0, 300.0), ("681", 300.0, 0.0)])
-        with self.assertRaisesRegex(ValueError, "already posted"): fixed_assets.post_category_month(self.db, "2244", "31-03-2026", self.user)
+        with self.assertRaisesRegex(ValueError, "already saved"): fixed_assets.post_category_month(self.db, "2244", "31-03-2026", self.user)
 
     def test_same_asset_account_keeps_currencies_and_posting_accounts_separate(self):
         fixed_assets.save_asset(self.db,{"asset_code":"LBP-1","name":"LBP equipment","acquired_on":"01-01-2026","start_on":"01-01-2026",
@@ -54,7 +54,7 @@ class AssetDepreciationTest(unittest.TestCase):
         self.assertEqual(self.db.unbalanced_entries(),[])
         lines=[r for r in self.db.journal() if r["entry_number"] in result["vouchers"]]
         self.assertTrue(any(r["account_code"]=="6811" and r["debit"]==20 for r in lines))
-        with self.assertRaisesRegex(ValueError,"already posted"):
+        with self.assertRaisesRegex(ValueError,"already saved"):
             fixed_assets.post_category_month(self.db,"2244","31-01-2026",self.user)
 
     def test_posting_link_failure_rolls_back_the_journal_voucher(self):
@@ -97,7 +97,7 @@ class AssetDepreciationTest(unittest.TestCase):
             "kind":"assets","status":"review","currency":"USD","expense_account":"2244"},
             [{"description":"Equipment","quantity":1,"unit_price":1200}],self.user)
         invoice_id=invoice["id"] if isinstance(invoice,dict) else int(invoice)
-        with self.assertRaisesRegex(ValueError,"posted Assets"):
+        with self.assertRaisesRegex(ValueError,"saved Assets"):
             fixed_assets.save_asset(self.db,{**payload,"asset_code":"CHECK-2","invoice_id":invoice_id},user_id=self.user)
 
     def test_linked_asset_purchase_cannot_disappear_from_the_books(self):

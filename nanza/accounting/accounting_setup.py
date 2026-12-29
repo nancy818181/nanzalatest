@@ -97,7 +97,7 @@ DEFAULT_ACCOUNTS = {
     "result_profit": ("Result of the year - profit", "138", ("12", "13"), "closing 6 & 7, opening of the next year"),
     "result_loss": ("Result of the year - loss", "139", ("12", "13"), "closing 6 & 7, opening of the next year"),
 }
-PAYROLL_NOTE = "Payroll accounts (salaries 6311 / 6316, employer NSSF 6351, salary tax 4411, NSSF 4311) are set in Payroll > Tax & NSSF Settings > Standard Posting Accounts."
+PAYROLL_NOTE = "Payroll accounts (salaries 6311 / 6316, employer NSSF 6351, salary tax 4411, NSSF 4311) are set in Payroll > Tax & NSSF Settings > Standard Accounts."
 
 
 def default_accounts(db):
@@ -200,12 +200,12 @@ def year_end_check(db, year, previous_year_db=None):
         except ValueError: return False
     # 2. documents still in Review
     review = [r["invoice_number"] for r in invoices if in_year(r["invoice_date"])]
-    add(WARNING if review else OK, "Documents in Review", (f"{len(review)} document(s) not posted: " + ", ".join(review[:6])) if review else "None",
-        "Uploaded Data: review and post them, or delete them" if review else "")
+    add(WARNING if review else OK, "Documents not saved", (f"{len(review)} document(s) not saved: " + ", ".join(review[:6])) if review else "None",
+        "Uploaded Data: review and save them, or delete them" if review else "")
     # 3. payroll saved but not posted
     open_payroll = [r["payroll_number"] for r in payroll if in_year(r["period_date"])]
-    add(WARNING if open_payroll else OK, "Payroll not posted", (f"{len(open_payroll)} payroll(s): " + ", ".join(open_payroll[:6])) if open_payroll else "None",
-        "Payroll: post them" if open_payroll else "")
+    add(WARNING if open_payroll else OK, "Payroll not saved", (f"{len(open_payroll)} payroll(s): " + ", ".join(open_payroll[:6])) if open_payroll else "None",
+        "Payroll: save them" if open_payroll else "")
     # 4. VAT: each quarter with VAT saved and agreeing with the books
     vat_issues = []; vat_quarters = 0
     for quarter in (1, 2, 3, 4):
@@ -227,7 +227,7 @@ def year_end_check(db, year, previous_year_db=None):
         if vat_return.vat_account_role(r["code"]): vat_left[str(r["code"])] = vat_left.get(str(r["code"]), ZERO) + (r["signed"]["LBP"] or ZERO)
     vat_left = {k: v for k, v in vat_left.items() if abs(v) >= 1}
     add(WARNING if vat_left else OK, "VAT accounts settled", ("Balances left: " + ", ".join(f"{k} {v:,.2f} LBP" for k, v in sorted(vat_left.items()))) if vat_left else "4427 and 442... are settled",
-        "Quarterly VAT: post the VAT Settlement Entry of each quarter" if vat_left else "")
+        "Quarterly VAT: save the VAT Settlement Entry of each quarter" if vat_left else "")
     # 6. receipts / payments not allocated
     with db.connect() as connection:
         free = [dict(r) for r in connection.execute("""SELECT x.payment_number,x.currency,p.name party,
@@ -285,10 +285,10 @@ def year_end_check(db, year, previous_year_db=None):
     owned = sum((r["signed"]["USD"] or ZERO for r in lines if 222 <= int(ledger_reports._digits(r["code"])[:3] or 0) <= 226), ZERO)  # tangible assets that wear out, not the land
     worn = any(ledger_reports._digits(r["code"]).startswith("28") for r in lines)
     if owned >= 1 and not registered and not worn and not missing:  # 2.9.163: "every month is posted" was said of a company without any asset in the register
-        add(WARNING, "Depreciation posted", f"Fixed assets of {owned:,.2f} USD in the accounts, none in the asset register: no depreciation",
-            "Purchases & Expenses > Assets: enter the assets with their rate, then post the months")
-    else: add(WARNING if missing else OK, "Depreciation posted", ("Months not posted for: " + ", ".join(missing[:8])) if missing else "Every month of the year is posted",
-        "Purchases & Expenses > Assets > 3. Monthly Depreciation Table: post each month" if missing else "")
+        add(WARNING, "Depreciation saved", f"Fixed assets of {owned:,.2f} USD in the accounts, none in the asset register: no depreciation",
+            "Purchases & Expenses > Assets: enter the assets with their rate, then save the months")
+    else: add(WARNING if missing else OK, "Depreciation saved", ("Months not saved for: " + ", ".join(missing[:8])) if missing else "Every month of the year is saved",
+        "Purchases & Expenses > Assets > 3. Monthly Depreciation Table: save each month" if missing else "")
     # 11. foreign-currency balances revalued (DOE) at 31-12
     try:
         candidates = db.doe_candidates(f"31-12-{year}").get("items", [])

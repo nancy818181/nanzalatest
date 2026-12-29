@@ -111,8 +111,8 @@ class Books(unittest.TestCase):
         self.assertIsNone(self.check("Cash below zero during the year"))
 
     def test_assets_without_a_register(self):
-        self.assertEqual(self.check("Depreciation posted")["status"], "OK")
-        self.voucher("10-01-2026", ("2262", "D", "5000"), ("1013", "C", "5000")); found = self.check("Depreciation posted")
+        self.assertEqual(self.check("Depreciation saved")["status"], "OK")
+        self.voucher("10-01-2026", ("2262", "D", "5000"), ("1013", "C", "5000")); found = self.check("Depreciation saved")
         self.assertEqual(found["status"], "WARNING"); self.assertIn("5,000.00 USD", found["detail"])
 
     def test_vat_closed_by_hand_agrees_with_the_books(self):

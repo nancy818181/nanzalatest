@@ -680,7 +680,7 @@ class InventoryMixin:
         try: result = self.client.post_monthly_stock_variation(last)
         except Exception as exc: return messagebox.showerror("Stock Variation", str(exc))
         lines = [f'{p["date"]}: voucher {p["voucher"]}, stock before {p["opening"]:,.2f}, at month end {p["closing"]:,.2f}' for p in result.get("posted") or []]
-        messagebox.showinfo("Stock Variation", "\n".join(lines) or "Nothing to post: the ledger already shows the stock of that month.")
+        messagebox.showinfo("Stock Variation", "\n".join(lines) or "Nothing to save: the ledger already shows the stock of that month.")
         reports_changed(self)
 
     # ------------------------------------------------------------ lists for the item form and filters
@@ -916,7 +916,7 @@ class InventoryMixin:
                 "Physical Inventory",
                 ("Apply the physical count?\n\n- The stock quantities become the counted quantities "
                  "(adjustment + / - documents).\n"
-                 "- The difference is posted in the journal (JV): surplus Dr stock 37 / Cr stock "
+                 "- The difference is saved in the journal (JV): surplus Dr stock 37 / Cr stock "
                  "variation, shortage the other way,\n  valued at the item cost on the count date.")):
             return
         try: saved = self.client.save_physical_count({"count_date": self.pc_vars["date"].get(), "warehouse_id": self.warehouse_id_of(self.pc_vars["warehouse"].get())}, lines, self.pc_id, post)
@@ -947,7 +947,7 @@ class InventoryMixin:
         self.pc_vars["date"].set(_dd(count["count_date"]))
         for row in rows: row["counted"] = float(counted[row["item_id"]]) if row["item_id"] in counted else ""; self.count_display(row); self.pc_sheet.insert(row)
         self.update_count_info()
-        if count["status"] == "posted": self.pc_info.config(text=f'{count["number"]} is posted ({count.get("adjustment_numbers") or "no difference"}): shown for printing')
+        if count["status"] == "posted": self.pc_info.config(text=f'{count["number"]} is saved ({count.get("adjustment_numbers") or "no difference"}): shown for printing')
 
     def count_rows_for_export(self):
         return [[r["sku"], r["name"], r.get("location") or "", r["unit"], r["system_qty"], r["counted"] if r.get("counted") not in ("", None) else "",

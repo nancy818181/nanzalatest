@@ -34,7 +34,7 @@ class SalaryPaymentsTest(unittest.TestCase):
 
     def test_overpayment_non_finite_amount_and_draft_payroll_are_refused(self):
         draft = self.db.save_payroll({"employee_id": self.employee["id"], "period_date": "31-01-2026"}, 1)
-        with self.assertRaisesRegex(ValueError, "posted"): self.pay(draft, 10)
+        with self.assertRaisesRegex(ValueError, "saved"): self.pay(draft, 10)
         row = self.db.post_payroll(draft["id"], 1)
         for value in ("NaN", "Infinity", "-1", str(Decimal(str(row["net_salary"])) + 1)):
             with self.subTest(value=value), self.assertRaises(ValueError): self.pay(row, value)

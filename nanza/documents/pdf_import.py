@@ -1136,7 +1136,7 @@ def _warn_on_invoice_total_mismatch(result):
     if abs(subtotal + vat - total) > max(0.05, abs(total) * 0.005):
         result["vat"] = None
         result["acquisition_cost"] = None
-        warning = "OCR VAT, subtotal and total do not reconcile; VAT suggestion cleared. Enter and verify the amounts before posting"
+        warning = "OCR VAT, subtotal and total do not reconcile; VAT suggestion cleared. Enter and verify the amounts before saving"
         if warning not in result.setdefault("review_warnings", []): result["review_warnings"].append(warning)
         if warning not in result.get("notes", ""):
             result["notes"] = (result.get("notes", "") + "; " + warning).strip("; ")
@@ -1489,7 +1489,7 @@ def _invoice_notes(result, text, prefix=""):
                  (f"; not found: {', '.join(missing)}" if missing else ""))
     reference = _document_reference_number(text)
     if reference and result.get("invoice_number") == reference:
-        notes.append("Document reference suggested as invoice number; verify before posting")
+        notes.append("Document reference suggested as invoice number; verify before saving")
     if result.get("vat") is None and any(
             re.search(r"\b(?:vat|tva|tax)\b|ض\.ق\.م|ضريبة", line, re.I)
             for line in text.splitlines()):

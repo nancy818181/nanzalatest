@@ -505,7 +505,7 @@ def _recorded_conversion_rate(database, source, target, date):
     second=rate("USD",target) if target!="USD" else Decimal("1")
     if first is not None and second is not None and first.is_finite() and second.is_finite() and first>0 and second>0:
         return first*second
-    raise ValueError(f"No recorded exchange rate from {source} to inventory currency {target} on {date}; enter a reviewed rate before posting stock")
+    raise ValueError(f"No recorded exchange rate from {source} to inventory currency {target} on {date}; enter a reviewed rate before saving stock")
 
 
 def _convert_inventory_cost(database, invoice, unit_cost):
@@ -727,7 +727,7 @@ def issue_for_invoice(database, invoice_id, lines, user_id):
                 movements=[dict(r) for r in db.execute("""SELECT m.*,d.doc_date FROM stock_movements m JOIN stock_documents d ON d.id=m.document_id
                     WHERE d.invoice_id=? AND m.quantity<0 AND (m.invoice_item_id=? OR (m.invoice_item_id IS NULL AND m.item_id=(SELECT id FROM inventory_items WHERE sku=?)))
                     ORDER BY d.id,m.line_no,m.id""",(target["id"],origin_id,str(line["sku"]).upper()))]
-            if not movements: raise ValueError(f"Original stock issue for {line['sku']} was not found; return not posted")
+            if not movements: raise ValueError(f"Original stock issue for {line['sku']} was not found; return not saved")
             selected=movements[0]
             try: layers=json.loads(selected.get("cost_layers") or "[]")
             except (TypeError,ValueError): layers=[]
@@ -782,7 +782,7 @@ def issue_for_invoice(database, invoice_id, lines, user_id):
                 movement=db.execute("""SELECT m.*,d.doc_date FROM stock_movements m JOIN stock_documents d ON d.id=m.document_id
                     WHERE d.invoice_id=? AND m.quantity>0 AND (m.invoice_item_id=? OR m.item_id=(SELECT id FROM inventory_items WHERE sku=?))
                     ORDER BY d.id,m.line_no,m.id LIMIT 1""",(target["id"],origin_id,str(line["sku"]).upper())).fetchone()
-            if not movement: raise ValueError(f"Original purchase receipt for {line['sku']} was not found; return not posted")
+            if not movement: raise ValueError(f"Original purchase receipt for {line['sku']} was not found; return not saved")
             cost=_d(movement["unit_cost"])
             # Legacy receipts stored foreign currency values; convert from the original document's currency.
             if str(target["currency"]).upper()!=settings(database)["currency"]:
@@ -893,7 +893,7 @@ def stock_ledger_check(database, date_to, method=None):
     month = date_to[:7]; posted_here = any(d.startswith((f"STOCK VARIATION - {date_to[:4]}", f"STOCK VARIATION MONTH - {month}")) for d in variations)
     notes = ["Valuation = quantities x cost of the stock documents (Stock Card); Ledger = balance of the stock accounts (31 / 33 / 35 / 37) in the books.",
              "Periodic method: purchases go to 601 / 611 and the ledger follows the stock only through the Stock Variation voucher.",
-             ("A stock variation is posted at this date: a difference means a stock document or an entry on a stock account was changed after it - post the variation again."
+             ("A stock variation is saved at this date: a difference means a stock document or an entry on a stock account was changed after it - save the variation again."
               if posted_here else "No stock variation at this date: the difference is what the monthly / year-end Stock Variation will book.")]
     if other: notes.append(f"Class 3 accounts with no item linked to them: {other:,.2f} {currency} (not in the table).")
     return {"date": date_to, "currency": currency, "groups": rows, "valuation": valuation, "ledger": ledger, "difference": valuation - ledger, "notes": notes, "posted": posted_here}
@@ -1171,7 +1171,7 @@ def save_count(database, header, lines, user_id, count_id=None, post=False):
         if count_id:
             row = db.execute("SELECT * FROM physical_counts WHERE id=?", (int(count_id),)).fetchone()
             if not row: raise KeyError("Count not found")
-            if row["status"] == "posted": raise ValueError("This count is already posted to the stock")
+            if row["status"] == "posted": raise ValueError("This count is already saved to the stock")
             db.execute("UPDATE physical_counts SET count_date=?,warehouse_id=?,lines=?,notes=? WHERE id=?", (date, warehouse, json.dumps(clean),
                     header.get("notes"), int(count_id))); saved = int(count_id)
         else:

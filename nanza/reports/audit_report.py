@@ -42,7 +42,7 @@ def control_sheet_sections(report):
         ("Receivables and payables", "Customer / supplier statements to aging", "Statements of Account; Aging", "Agree selected party balances and investigate aged or unreconciled items.", "Party statements, aging report, subsequent receipts/payments"),
         ("Inventory", "Inventory valuation to ledger", "Inventory reports; General Ledger", "Compare inventory report totals to ledger balances and inspect count/valuation support.", "Inventory valuation, stock count records, ledger"),
         ("Fixed assets", "Fixed asset register to ledger", "Assets & Depreciation > Register vs Ledger", "Trace selected additions, disposals, and depreciation to register and ledger evidence.", "Asset register, invoices, disposal support, depreciation schedule"),
-        ("Payroll", "Payroll reports to posted payroll entries", "Payroll reports; General Ledger", "Agree selected payroll totals to posted entries and supporting payroll records.", "Payroll reports, approved payroll records, ledger"),
+        ("Payroll", "Payroll reports to saved payroll entries", "Payroll reports; General Ledger", "Agree selected payroll totals to saved entries and supporting payroll records.", "Payroll reports, approved payroll records, ledger"),
     ]
     reconciliation_rows=[[area,name,"Not calculated by this audit report",source,"Not performed"] for area,name,source,_procedure,_evidence in checks]
     procedure_rows=[[area,name,procedure,evidence,"","","","Not started"] for area,name,_source,procedure,evidence in checks]

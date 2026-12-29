@@ -1025,6 +1025,13 @@ def reports_changed(app, invoices=False):
 DELETABLE = ("journal_voucher", "invoice", "payment")  # the entries a list can delete with their document
 
 
+def status_word(status):
+    """2.9.164 (owner): a document is saved or it is not saved - the words posted, review and draft are not shown."""
+    import arabic_ui
+    word = {"posted": "Saved", "review": "Not saved", "draft": "Not saved"}.get(str(status or ""), str(status or "").title())
+    return arabic_ui.translate(word) if arabic_ui.active() else word
+
+
 def ask_delete(app, title, shown, parent=None):
     """The one question before a delete (owner decision 28-12-2026: delete is real for everybody, nothing stays void)."""
     return messagebox.askyesno(title, f"Delete {shown}?\n\nIt goes from the company with its journal entries: no report shows it any more. "

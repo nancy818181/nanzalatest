@@ -885,7 +885,7 @@ class ReportsStore:
             t=totals.setdefault(r["currency"],{k:Decimal("0") for k in ("current_closing","prior_closing","variance")})
             for k in t: t[k]+=r[k]
         # exact Decimals here; the API turns them into numbers once (json_ready logs any amount that would lose a cent)
-        warning="" if prior_available else (f"Prior period {prior_start} to {prior_end} is unavailable (no posted entries in this file"
+        warning="" if prior_available else (f"Prior period {prior_start} to {prior_end} is unavailable (no saved entries in this file"
                                              +(" or in the prior-year file" if prior_db is not None and prior_db is not self else "")+"): prior columns are blank, not zero balances")
         return {"from_date":from_date,"to_date":to_date,"prior_from":prior_start,"prior_to":prior_end,"prior_available":prior_available,
                 "prior_source":source if prior_available else "","warning":warning,"items":items,"totals":totals}

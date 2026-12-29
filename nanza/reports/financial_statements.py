@@ -700,10 +700,10 @@ def build(databases, options, others=(), master=None):
         if abs(cash_difference)>=Decimal('.01'):
             warnings.append(f"{d['label']}: cash flow does not reconcile to opening and closing cash ({cash_difference} {basis}); check reviewed amounts and exchange effects.")
         if d['extra'].get('oci',ZERO):
-            warnings.append(f"{d['label']}: other comprehensive income is entered separately; confirm its posting and presentation in equity movements before issue.")
+            warnings.append(f"{d['label']}: other comprehensive income is entered separately; confirm its entry and presentation in equity movements before issue.")
         if not d['cash']['reviewed'] and any(key in d['extra'] for key in ('cf_operating','cf_investing','cf_financing','cf_fx')):
             warnings.append(f"{d['label']}: incomplete cash flow overrides were ignored; enter operating, investing and financing amounts together.")
-        if not d['count']: warnings.append(f"{d['label']}: no posted movements in the period.")
+        if not d['count']: warnings.append(f"{d['label']}: no saved movements in the period.")
         if d['cash'].get('cash_in_hand_credit'):  # 2.9.132: cash on hand cannot be negative - a missing receipt or a wrong account
             warnings.append(f"{d['label']}: cash on hand with a credit balance ({', '.join(d['cash']['cash_in_hand_credit'])}) - "
                             "cash cannot be negative; check the cash book before issue (shown under other current liabilities).")

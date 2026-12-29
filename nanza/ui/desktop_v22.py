@@ -150,7 +150,7 @@ class V22Mixin:
         try: invoices = read_invoice_lines(path, "sales")
         except Exception as exc: return messagebox.showerror("Import Sales", f"The Excel file could not be read: {exc}")
         if not invoices: return messagebox.showwarning("Import Sales", "The Invoices sheet is empty. Fill its rows and try again.")
-        if not messagebox.askyesno("Import Sales", f"Import {len(invoices)} invoice(s) as drafts (Review status)?"): return
+        if not messagebox.askyesno("Import Sales", f"Import {len(invoices)} invoice(s) in the books?"): return
         done = 0; errors = []
         for invoice in invoices:
             treatment = TREATMENTS.get(invoice["vat_treatment"].strip().capitalize(), TREATMENTS.get(invoice["vat_treatment"], "standard"))
@@ -159,10 +159,10 @@ class V22Mixin:
                     if line.get("vat_rate") in (None, ""): line["vat_rate"] = vat_rate(self)
                 calc = invoice_calc.calculate(invoice["lines"], zero_vat=treatment != "standard")
                 header = {"invoice_number": invoice["invoice_number"], "invoice_date": invoice["invoice_date"], "party_name": invoice["party_name"], "kind": "sales",
-                          "currency": invoice["currency"], "status": "review", "source_file": Path(path).name, "vat_treatment": treatment, "gross_before_discount": calc["total"]}
+                          "currency": invoice["currency"], "status": "posted", "source_file": Path(path).name, "vat_treatment": treatment, "gross_before_discount": calc["total"]}
                 self.client.create_manual_invoice(header, [{k: v for k, v in l.items() if k != "net"} for l in calc["lines"]]); done += 1
             except Exception as exc: errors.append(f"{invoice['invoice_number']}: {exc}")
-        (messagebox.showwarning if errors else messagebox.showinfo)("Import Sales", f"{done} invoice(s) imported as drafts." + ("\n" + "\n".join(errors[:12]) if errors else ""))
+        (messagebox.showwarning if errors else messagebox.showinfo)("Import Sales", f"{done} invoice(s) saved." + ("\n" + "\n".join(errors[:12]) if errors else ""))
         self.load_sales_customer_list(); reports_changed(self, invoices=True)
 
     def import_sales_pdf(self):
@@ -297,7 +297,7 @@ class V22Mixin:
                 "item", "category"], state="readonly", width=8).pack(side="left", padx=2)
         tk.Label(cube, text="measure", bg=LIGHT).pack(side="left"); ttk.Combobox(cube, textvariable=self.br["measure"], values=["quantity", "ht", "vat", "ttc"],
                 state="readonly", width=8).pack(side="left", padx=(2, 8))
-        review = tk.Checkbutton(bar2, text="Include Review", variable=self.br_review, bg=LIGHT); review.pack(side="left", padx=4)
+        review = tk.Checkbutton(bar2, text="Include not saved", variable=self.br_review, bg=LIGHT); review.pack(side="left", padx=4)
         bar2._saber_flow = True  # it changes with the report: not turned into a wrapping row
         self.br["report"].trace_add("write", show_choices); show_choices()
         bar3 = tk.Frame(page, bg=LIGHT); bar3.pack(fill="x", padx=8, pady=(2, 4))
@@ -410,7 +410,7 @@ class V22Mixin:
         page=ttk.Frame(notebook); notebook.add(page,text="OCI and Cash Flow")
         ttk.Label(page,text=(
             "Cash flow: calculated automatically (indirect method). To replace it, enter the three reviewed totals. Positive = "
-            "inflow, negative = outflow.\nOCI is disclosure only; related asset/equity entries must already be posted."
+            "inflow, negative = outflow.\nOCI is disclosure only; related asset/equity entries must already be saved."
         ),
                 wraplength=900).pack(anchor="w",padx=10,pady=10)
         for key,label in SUPPLEMENTS.items():

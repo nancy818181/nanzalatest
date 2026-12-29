@@ -260,7 +260,7 @@ class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
     def auto_send_import(self):
         """Compatibility callback: imports stay in the editable preview until explicitly saved."""
         if hasattr(self, "import_status"):
-            self.import_status.config(text="Review the preview and select Review & Save Import to post.")
+            self.import_status.config(text="Review the preview, then select Review & Save Import.")
 
     def import_duplicates(self, rows, default_entry_type="purchases"):
         """{id(row): (row, [saved invoices])} for preview rows already in the books (2.9.51). Expenses are not invoices."""
@@ -375,13 +375,13 @@ class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
                     f"PDF row {row.get('line','')}: choose a class 2 fixed-asset account before register review.")
             if not messagebox.askyesno("Review asset PDF",
                     "This Assets row will create one fixed-asset register item after review. "
-                    "It will NOT create a supplier invoice, journal posting, stock movement, or PDF attachment. "
+                    "It will NOT create a supplier invoice, journal entry, stock movement, or PDF attachment. "
                     "Process this row now?"):
                 return
             reviewer=getattr(self,"start_import_asset_review",None)
             if not callable(reviewer):
                 return messagebox.showerror("Asset PDF",
-                    "Asset register review is unavailable. The preview row was kept and no invoice was posted.")
+                    "Asset register review is unavailable. The preview row was kept and no invoice was saved.")
             reviewer(row)
             return
         if self.import_mode=="pdf":
@@ -466,12 +466,12 @@ class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
                       not str(r.get("supplier_account") or "").split(" - ",1)[0].strip().startswith("5")]
             if unpaid:
                 return messagebox.showwarning("Import",
-                        f"PDF expense row(s) {', '.join(unpaid[:10])}: choose a class 5 cash/bank payment account in Party / Paid A/C. Expenses post as paid; use Purchases for unpaid invoices")
+                        f"PDF expense row(s) {', '.join(unpaid[:10])}: choose a class 5 cash/bank payment account in Party / Paid A/C. Expenses are saved as paid; use Purchases for unpaid invoices")
             if self.import_replace.get() and any(r["entry_type"]=="Expenses" for r in rows):
                 return messagebox.showwarning("Import","Replace ALL previous invoices cannot be used with PDF expense rows. Uncheck Replace to import paid expenses")
             counts = ", ".join(f"{label}: {sum(r['entry_type']==label for r in rows)}" for label in TYPES if any(r["entry_type"]==label for r in rows))
             if not auto and not messagebox.askyesno("Confirm PDF types",
-                    f"Review the Type of every PDF row before posting.\n{counts}\n\n"
+                    f"Review the Type of every PDF row before saving.\n{counts}\n\n"
                     "Expenses are recorded as PAID from the selected payment account; "
                     "Purchases are supplier invoices and Assets require a fixed-asset account.\n\n"
                     "Are these types and accounts correct?"):
@@ -517,7 +517,7 @@ class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
                         if invoice_id is None: continue
                         with_items.append(r); done += 1; completed.append(r)
                         try: self.client.upload_attachment(invoice_id, Path(r["_path"]).name, "application/pdf", Path(r["_path"]).read_bytes())
-                        except Exception as exc: errors.append(f"{r['line']}: invoice POSTED (ID {invoice_id}), PDF attachment failed: {exc}. Attach it manually; do not re-import")
+                        except Exception as exc: errors.append(f"{r['line']}: invoice SAVED (ID {invoice_id}), PDF attachment failed: {exc}. Attach it manually; do not re-import")
                     invoice_rows = [r for r in invoice_rows if not any(r is w for w in with_items)]
                     notify_new_items(self, "Import PDF")  # 2.9.86: the items that did not exist
                 items=[]
@@ -537,11 +537,11 @@ class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
                     successful_rows=[r for index,r in enumerate(invoice_rows) if index not in failed]
                     completed.extend(successful_rows)
                     if len(result["ids"]) != len(successful_rows):
-                        errors.append("The service did not return every posted invoice ID. Check posted invoices and attach missing PDFs manually; do not re-import those rows")
+                        errors.append("The service did not return every saved invoice ID. Check saved invoices and attach missing PDFs manually; do not re-import those rows")
                     for r, invoice_id in zip(successful_rows,result["ids"]):
                         try:
                             self.client.upload_attachment(invoice_id, Path(r["_path"]).name, "application/pdf", Path(r["_path"]).read_bytes())
-                        except Exception as exc: errors.append(f"{r['line']}: invoice POSTED (ID {invoice_id}), PDF attachment failed: {exc}. Attach it manually; do not re-import")
+                        except Exception as exc: errors.append(f"{r['line']}: invoice SAVED (ID {invoice_id}), PDF attachment failed: {exc}. Attach it manually; do not re-import")
             for r in expense_rows:
                 try:
                     item = dict(r.get("_expense") or {}); vat = r.get("vat") or 0
@@ -559,9 +559,9 @@ class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
                     continue
                 if r.get("_path"):
                     try: self.client.upload_expense_attachment(expense_id, Path(r["_path"]).name, "application/pdf", Path(r["_path"]).read_bytes())
-                    except Exception as exc: errors.append(f"{r['line']}: expense POSTED (ID {expense_id}), PDF attachment failed: {exc}. Attach it manually; do not re-import")
+                    except Exception as exc: errors.append(f"{r['line']}: expense SAVED (ID {expense_id}), PDF attachment failed: {exc}. Attach it manually; do not re-import")
         except Exception as exc:
-            return messagebox.showerror("Import",f"{exc}\n\nThe import result may be uncertain. Check posted invoices before retrying, to avoid duplicates.")
+            return messagebox.showerror("Import",f"{exc}\n\nThe import result may be uncertain. Check saved invoices before retrying, to avoid duplicates.")
         remaining = [r for r in self.import_sheet.ordered() if id(r) not in {id(item) for item in completed}]
         message = f"{done} {'PDF document(s)' if self.import_mode=='pdf' else self.import_type.get().lower()} imported." + (f"\n\n{len(errors)} issue(s):\n" + "\n".join(errors[:12]) if errors else "")
         if remaining and done: message += f"\n\n{len(remaining)} unfinished row(s) kept in the preview for correction."
@@ -618,7 +618,7 @@ class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
         # Group related receipt/payment fields into compact rows. The controls remain in
         # entry order so keyboard navigation and the existing callbacks stay intact.
         grid = tk.Frame(box, bg=LIGHT); grid.pack(fill="x")
-        for column in (1, 4, 7): grid.grid_columnconfigure(column, weight=1)
+        for column in (1, 4, 7): grid.grid_columnconfigure(column, weight=1, minsize=112)  # 2.9.164: the amount stays readable in a narrow window
         form["not_deductible"] = tk.BooleanVar(value=False)
         form["taxable_advance"] = tk.BooleanVar(value=False)
         if kind == 'customer_receipt':
@@ -846,6 +846,7 @@ class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
         return [(code, debit, credit) for code, debit, credit in lines if round(debit, 2) or round(credit, 2)]
 
     def update_payment_preview(self, form):
+        if "alloc_sheet" in form and form["alloc_sheet"].rows: self.update_allocation_info(form)  # 2.9.164: it stayed "0.00 of 0.00" while the amount was typed
         label = form.get("preview")
         if label is None or not label.winfo_exists(): return
         try: lines = self.payment_journal_preview(form)
@@ -946,6 +947,7 @@ class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
             except Exception: existing = []
             self.load_open_documents(form, party, existing)
             form["_chosen_party_id"] = party["id"]; form["_chosen_party_text"] = form["vars"]["party"].get()
+        self._page_from_its_top(form["tree"])  # 2.9.164: the form is above the list - it was opened out of sight
 
     def delete_payment(self, form):
         selected = form["tree"].selection()
@@ -981,8 +983,9 @@ class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
                 rows = [r for r in payments if r["kind"] == kind]; form["rows"] = {str(r["id"]): r for r in rows}
                 self.filter_payments(form)
                 if not form["id"] and not form["vars"]["number"].get(): self.new_payment(form)
-        if hasattr(self, "purchase_form"): self.load_purchases()
-        if hasattr(self, "expense_form"): self.load_expenses()
+        # 2.9.164: hasattr() made every page that was not open yet, at the first save (a page loads its own rows when it is made)
+        if "purchase_form" in self.__dict__: self.load_purchases()
+        if "expense_form" in self.__dict__: self.load_expenses()
 
     def _payment_tree_values(self, r):
         return (r.get("payment_number") or f"#{r['id']}", _dd(r["payment_date"]), r["party_name"], r["currency"], f'{r["amount"]:,.2f}',

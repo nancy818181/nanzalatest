@@ -582,7 +582,7 @@ def guard_invoice_edit(database, invoice_id, item=None):
         ).fetchone():
             return
         if item is not None and quotation_for_invoice(connection, invoice_id):
-            raise ValueError("Use Sales Invoice approval to post this linked draft")
+            raise ValueError("This invoice comes from a quotation: open it in Sales Invoice and press Save")
         linked = connection.execute(
             "SELECT 1 FROM commercial_events WHERE invoice_id=?", (int(invoice_id),)
         ).fetchone()

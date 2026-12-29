@@ -148,7 +148,7 @@ def ask_books(question, *, database=None, user=None, today=None, use_ollama=True
         totals[currency] = totals.get(currency, Decimal(0))+signed
         sources.append({"entry_id": row["id"], "entry_number": row["entry_number"], "date": row["entry_date"]})
     exact = {currency: str(value) for currency, value in totals.items()}
-    answer = "; ".join(f"{currency} {value}" for currency, value in exact.items()) or "No posted expenses in this scope."
+    answer = "; ".join(f"{currency} {value}" for currency, value in exact.items()) or "No saved expenses in this scope."
     return {**base, "ok": True, "sql": sql, "parameters": params, "totals": exact,
             "sources": sources, "answer": answer, "intent": intent,
             "engine": "ollama_validated" if model_intent else "rules"}

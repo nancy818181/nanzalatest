@@ -1082,7 +1082,7 @@ class Database(InvoicesStore, JournalStore, DocumentsStore, PaymentsStore, Rates
         year = self._date_year(value)
         selected = getattr(self, "selected_fiscal_year", None)
         if selected is not None and year != selected:
-            raise ValueError(f"Posting date must be in the selected fiscal year {selected}.")
+            raise ValueError(f"Entry date must be in the selected fiscal year {selected}.")
         with self.connect() as db:
             row = db.execute("SELECT status FROM fiscal_years WHERE year=?", (year,)).fetchone()
         if row and row["status"] == "closed":

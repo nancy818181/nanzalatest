@@ -53,7 +53,7 @@ def old_balance(database, day):
 def move(database, day, user_id):
     """One voucher per currency, at the LBP / USD values the entries already have: no exchange difference is made."""
     target = database.payroll_settings_for(iso_date(day))["employee_account_map"].get("nssf") or NEW
-    if target == OLD: raise ValueError("The NSSF posting account is still 4431: change it in Standard Posting Accounts first")
+    if target == OLD: raise ValueError("The NSSF account is still 4431: change it in Standard Accounts first")
     found = old_balance(database, day); vouchers = []
     if not found["nssf"]: raise ValueError("The payroll left no NSSF balance on 4431 at this date")
     for currency, balance in sorted(found["nssf"].items()):

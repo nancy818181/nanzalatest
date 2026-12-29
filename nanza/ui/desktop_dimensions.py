@@ -318,7 +318,7 @@ class DimensionsMixin:
                     if row["type"] not in ("income","expense"): continue
                     actual[row["code"]][month]=max(0,float(row["amount"])); names[row["code"]]=row["name_en"]
         except Exception as exc: return messagebox.showerror("Budget Projection",str(exc))
-        if not actual: return messagebox.showwarning("Budget Projection","No posted income or expense data to project")
+        if not actual: return messagebox.showwarning("Budget Projection","No saved income or expense data to project")
         if self.budget_sheet.ordered() and not messagebox.askyesno("Budget Projection","Replace the current draft budget rows with the projection? Nothing is saved until you press Save Budget."):
             return
         self.budget_sheet.clear(); mode=self.budget_projection_mode.get()
@@ -352,7 +352,7 @@ class DimensionsMixin:
                     monthly[row["code"]][month] = float(row["amount"] or 0); names[row["code"]] = row["name_en"]; types[row["code"]] = row["type"]
         except Exception as exc: return messagebox.showerror("Budget from a year", str(exc))
         lines = budget_from_year(monthly, types, base_year, target_year, self.budget_revenue_pct.get(), self.budget_expense_pct.get())
-        if not lines: return messagebox.showwarning("Budget from a year", f"No posted income or expense in {base_year} ({currency}) to build the budget from")
+        if not lines: return messagebox.showwarning("Budget from a year", f"No saved income or expense in {base_year} ({currency}) to build the budget from")
         if any(r["account"] for r in self.budget_sheet.ordered()) and not messagebox.askyesno("Budget from a year",
                 "Replace the lines on the screen? Nothing is saved until you press Save Budget."): return
         self.budget_sheet.clear()
@@ -378,7 +378,7 @@ class DimensionsMixin:
                     code=row["code"]; actual[code][month]={"amount":float(row["amount"])}
                     names[code]=row["name_en"]; types[code]=row["type"]
         except Exception as exc: return messagebox.showerror("Budget Forecast",str(exc))
-        if not actual: return messagebox.showwarning("Budget Forecast","No posted income or expense actuals in the report year")
+        if not actual: return messagebox.showwarning("Budget Forecast","No saved income or expense actuals in the report year")
         summary=[]; detail=[]
         for code,months in sorted(actual.items()):
             year_actual=sum(values["amount"] for values in months.values())
@@ -411,7 +411,7 @@ class DimensionsMixin:
         for row in actual_rows:
             if row["type"] not in ("income","expense"): continue
             base_values[row["code"]]=float(row["amount"]); names[row["code"]]=row["name_en"]; types[row["code"]]=row["type"]
-        if not base_values: return messagebox.showwarning("5-Year Projection",f"No posted income or expense actuals in {base_year} to project from")
+        if not base_values: return messagebox.showwarning("5-Year Projection",f"No saved income or expense actuals in {base_year} to project from")
         budget_by_year={}
         try:
             for year in range(base_year+1,int(target_date[:4])+1):

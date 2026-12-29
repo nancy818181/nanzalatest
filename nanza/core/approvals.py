@@ -62,7 +62,7 @@ def hold(db, entry_id, user_id=None):
                 "SELECT 1 FROM journal_lines WHERE entry_id=?", (int(entry_id),)).fetchone():
             return False
         if entry["posting_status"] == "posted":
-            raise ValueError("Posted journal entries are immutable here; an administrator can delete the document")
+            raise ValueError("Saved journal entries are immutable here; an administrator can delete the document")
         if entry["approval_status"] == "review":
             raise ValueError("This journal entry is already waiting for approval")
         connection.execute("UPDATE journal_entries SET approval_status='review' WHERE id=?", (int(entry_id),))
@@ -108,7 +108,7 @@ def pending(db, include_payroll=True):
     return rows
 
 
-UNPOSTED_STATUS = {"review": "Waiting for approval", "rejected": "Rejected", "admin_draft": "Unposted by administrator"}
+UNPOSTED_STATUS = {"review": "Waiting for approval", "rejected": "Rejected", "admin_draft": "Taken out by the administrator"}
 
 
 def unposted(db, include_payroll=True):
@@ -134,13 +134,13 @@ def unposted(db, include_payroll=True):
         rows.append({"entry_id": e["entry_id"], "source_type": e["source_type"], "source_id": e["source_id"], "number": e["number"],
                      "date": display_date(e["date"]), "description": e["description"] or "", "currency": e["currency"],
                      "amount": float(e["held"] or e["live"] or e["invoice_total"] or 0),
-                     "status": UNPOSTED_STATUS.get(state, "Rejected" if e["rejection_reason"] else "Draft"),
+                     "status": UNPOSTED_STATUS.get(state, "Rejected" if e["rejection_reason"] else "Not saved"),
                      "reason": e["rejection_reason"] or "", "prepared_by": users.get(e["created_by"], "")})
     rows += [{"entry_id": None, "source_type": "invoice", "source_id": i["id"], "number": i["invoice_number"], "date": display_date(i["invoice_date"]),
               "description": f"{'Sale' if i['kind'] == 'sale' else 'Purchase'} - {i['party'] or ''}", "currency": i["currency"], "amount": float(i["total"] or 0),
-              "status": UNPOSTED_STATUS["review"] if i["status"] == "review" else "Draft", "reason": "", "prepared_by": users.get(i["created_by"], "")} for i in invoices]
+              "status": UNPOSTED_STATUS["review"] if i["status"] == "review" else "Not saved", "reason": "", "prepared_by": users.get(i["created_by"], "")} for i in invoices]
     rows += [{"entry_id": None, "source_type": "payroll", "source_id": p["id"], "number": p["payroll_number"], "date": display_date(p["period_date"]),
-              "description": "Payroll", "currency": p["currency"], "amount": float(p["net_salary"] or 0), "status": "Draft", "reason": "",
+              "description": "Payroll", "currency": p["currency"], "amount": float(p["net_salary"] or 0), "status": "Not saved", "reason": "",
               "prepared_by": users.get(p["created_by"], "")} for p in payroll]
     return rows
 
@@ -151,7 +151,7 @@ def post_draft_voucher(db, entry_id, user, may_approve):
     with db.connect() as connection:
         row = connection.execute("SELECT * FROM journal_entries WHERE id=?", (int(entry_id),)).fetchone()
         if not row or row["source_type"] != "journal_voucher" or row["posting_status"] == "posted":
-            raise ValueError("Select a Journal Voucher that is not posted")
+            raise ValueError("Select a Journal Voucher that is not saved")
         if row["approval_status"] in ("review", "admin_draft"):
             raise ValueError("This voucher waits for approval: use Accounting Setup > Approvals" if row["approval_status"] == "review"
                              else "Open this voucher and save it")

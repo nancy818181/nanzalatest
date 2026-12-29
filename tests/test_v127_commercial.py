@@ -124,7 +124,7 @@ class CommercialTest(unittest.TestCase):
                           self.db.aging_report("2026-12-31", "sale")), before)
 
         invoice_id = invoice["id"]
-        with self.assertRaisesRegex(ValueError, "approval"):
+        with self.assertRaisesRegex(ValueError, "comes from a quotation"):
             self.db.update_invoice(invoice_id, invoice, 1)
         self.assertEqual(self.db.approve_invoices([invoice_id], {"id": 1}, True)["approved"], [])
         self.assertEqual(self.db.approve_invoices([invoice_id], {"id": 1}, False)["approved"],

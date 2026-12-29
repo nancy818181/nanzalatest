@@ -210,7 +210,7 @@ def build_payroll_report(db, report="R10", period_type="quarterly", year=None, i
                         "retro_tax": float(_sum(items, "retro_tax")), "employee_nssf": float(_sum(items, "employee_nssf")), "employer_nssf": float(_sum(items, "employer_total"))}
         if not items:
             sections.append({"heading": f"{group_label}", "headers": ["Note"],
-                    "rows": [[f"No {'posted ' if not include_drafts else ''}payroll for {group_label.lower()} in {label}"]], "total_rows": []})
+                    "rows": [[f"No {'saved ' if not include_drafts else ''}payroll for {group_label.lower()} in {label}"]], "total_rows": []})
             continue
         if report == "R10": sections += _r10_sections(group_label, items)
         elif report == "R5": sections += _r5_sections(group_label, items)
@@ -230,7 +230,7 @@ def build_payroll_report(db, report="R10", period_type="quarterly", year=None, i
     for section in sections: section.setdefault("compact", True)  # payroll worksheets: hide all-zero columns
     meta = [f"Company: {company.get('company_name') or '-'}   MOF No.: {company.get('company_mof') or '-'}",
             f"Period: {label} ({_display(start)} to {_display(end)})   Amounts in LBP",
-            "Source: " + ("posted and draft payroll (draft figures are not final)" if include_drafts else "posted payroll only"),
+            "Source: " + ("saved and draft payroll (draft figures are not final)" if include_drafts else "saved payroll only"),
             "Preparation worksheet only—not the Ministry of Finance's current R5/R6/R10 form or electronic filing. R10 is quarterly; monthly/yearly views are internal review periods.",
             "Confirm current form fields, worker eligibility, wage classification, spouse-working deductions, applicable rates, and due dates before filing."]
     return {"report": report, "title": REPORTS[report], "period_label": label, "date_from": start, "date_to": end,
@@ -386,7 +386,7 @@ def build_nssf_statement(db, period_type="monthly", year=None, index=1, include_
                  "rows": roster or [["No employees in this period"]+[""]*6],"total_rows": []}]
     meta = [f"Employer: {company.get('company_name') or '-'}   Employer NSSF No.: {company.get('company_nssf') or '-'}   MOF No.: {company.get('company_mof') or '-'}",
             f"Current active employees: {current_employee_count}   In selected period: {len(period_employees)}   With payroll: {len(payroll_employee_ids)}",
-            f"Period: {label} ({_display(start)} to {_display(end)})   Amounts in LBP   Source: " + ("posted and draft payroll" if include_drafts else "posted payroll"),
+            f"Period: {label} ({_display(start)} to {_display(end)})   Amounts in LBP   Source: " + ("saved and draft payroll" if include_drafts else "saved payroll"),
             "Review worksheet only—not an official CNSS declaration or payment form. Confirm rates, wage classification, employee eligibility, and filing period with CNSS before filing or paying.",
             "The 10-employee monthly/quarterly choice is an unverified application suggestion; CNSS Law Article 72's under-10 rule concerns fixed contributions, not a confirmed filing frequency."]
     from payroll_controls import review
@@ -431,7 +431,7 @@ def build_nssf_settlement(db,year):
                       difference])
         payments.append([f"{month:02d}-{year}",actual[month]["net"],values[3] if values[3] is not None else "MISSING"])
     complete=not missing
-    summary=[["Annual NSSF net contribution from posted payroll",statement["net_payable_lbp"]],
+    summary=[["Annual NSSF net contribution from saved payroll",statement["net_payable_lbp"]],
              ["Payments entered from filed NSSF declarations",amount_paid if complete else "INCOMPLETE"],
              ["Balance after entered payments",statement["net_payable_lbp"]-amount_paid if complete else "INCOMPLETE"],
              ["Wage-base settlement difference at each month's saved rates",wage_difference if complete else "INCOMPLETE"]]

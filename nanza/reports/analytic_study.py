@@ -169,7 +169,7 @@ def cost_center_analysis(rows, currency):
         entry['vat_by_category'] = {k: float(v.quantize(Decimal('0.01'))) for k, v in entry['vat_by_category'].items()}
     return {'dimensions': list(dimensions), 'summaries': list(summaries.values()),
             'cross_references': [cross[k] for k in sorted(cross)],
-            'vat_note': 'VAT components identify posted reclassifications only; no rates or allocations are inferred. Other embedded VAT remains unavailable.'}
+            'vat_note': 'VAT components identify saved reclassifications only; no rates or allocations are inferred. Other embedded VAT remains unavailable.'}
 
 
 def analyze_rows(rows, start_date=None, end_date=None, currency="USD", language="en", budgets=None):

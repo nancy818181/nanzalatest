@@ -22,7 +22,7 @@ from decimal import Decimal, InvalidOperation
 
 RULE_VERSION = "advisor-2.9.132"
 DEFAULT_THRESHOLD = Decimal("0.75")
-TAX_NOTE = ("VAT use / treatment copied from this party's earlier posted documents - NEEDS ACCOUNTANT CONFIRMATION. "
+TAX_NOTE = ("VAT use / treatment copied from this party's earlier saved documents - NEEDS ACCOUNTANT CONFIRMATION. "
             "The suggestion applies no tax rule.")
 _ARABIC = re.compile(r"[؀-ۿ]")
 _LATIN = re.compile(r"[A-Za-zÀ-ɏ]")
@@ -136,11 +136,11 @@ def suggest(db, scope="purchase", party=None, text="", lines=(), invoice_number=
         code, times = max(counts.items(), key=lambda item: (item[1], item[0]))
         share = Decimal(times) / Decimal(len(history))
         if code not in accounts:
-            result["warnings"].append(f"The account {code} used on this party's earlier documents is no longer an active posting account.")
+            result["warnings"].append(f"The account {code} used on this party's earlier documents is no longer an active account.")
         elif share < Decimal("0.6"):
             result["candidates"] += [{"account_code": c, "account_name": _name(accounts.get(c, {})), "times": n, "source": "posted history"}
                                      for c, n in sorted(counts.items(), key=lambda item: -item[1]) if c in accounts]
-            result["abstain_reason"] = "This party's posted documents use different accounts; choose one."
+            result["abstain_reason"] = "This party's saved documents use different accounts; choose one."
         else:
             confidence = min(Decimal("0.97"), Decimal("0.70") + Decimal("0.08") * min(times, 3) + Decimal("0.05") * (share - Decimal("0.6")) / Decimal("0.4"))
             latest = next(r for r in history if r["expense_account"] == code)
@@ -151,7 +151,7 @@ def suggest(db, scope="purchase", party=None, text="", lines=(), invoice_number=
             if latest.get("department_id") or latest.get("project_id"):
                 choice.update(department_id=latest.get("department_id"), project_id=latest.get("project_id"))
             evidence.append({"kind": "inferred", "source": "history",
-                             "text": f"{times} of the last {len(history)} posted documents of this party used {code} (latest {latest['invoice_number']})."})
+                             "text": f"{times} of the last {len(history)} saved documents of this party used {code} (latest {latest['invoice_number']})."})
     # ---- 2. keywords of the document (purchases and expenses only)
     if choice is None and scope != "sale" and words and not result["candidates"]:
         status, found = _keyword_candidates(words, accounts)
@@ -165,12 +165,12 @@ def suggest(db, scope="purchase", party=None, text="", lines=(), invoice_number=
             choice = {"account_code": best["account_code"], "confidence": Decimal("0.86") if best["score"] >= 2 else Decimal("0.78"),
                       "transaction_type": "expenses" if scope == "expense" else "purchases", "source": "keywords"}
             evidence.append({"kind": "extracted", "source": "document", "text": "Words read on the document: " + ", ".join(best["evidence"])})
-            evidence.append({"kind": "inferred", "source": "keywords", "text": f"These words are the '{best['category']}' category, posted to {best['account_code']} in this chart."})
+            evidence.append({"kind": "inferred", "source": "keywords", "text": f"These words are the '{best['category']}' category, saved to {best['account_code']} in this chart."})
         elif found:
-            result["warnings"].append(f"The '{found[0]['category']}' category has no matching active posting account in this chart.")
+            result["warnings"].append(f"The '{found[0]['category']}' category has no matching active account in this chart.")
     # ---- decision
     if choice is None:
-        result["abstain_reason"] = result["abstain_reason"] or ("No posted history for this party and no recognised words: choose the account."
+        result["abstain_reason"] = result["abstain_reason"] or ("No saved history for this party and no recognised words: choose the account."
                                                                  if words or party else "Nothing to go on: enter the party or the description.")
         return result
     choice["account_name"] = _name(accounts[choice["account_code"]]); choice["level"] = _level(choice["confidence"])

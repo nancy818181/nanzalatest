@@ -49,7 +49,7 @@ def review_items(parent, data):
     window.geometry("980x500")
     tk.Label(
         window,
-        text="Edit the transcribed lines. Account/VAT suggestions are advisory; select final posting accounts in the entry screen.",
+        text="Edit the transcribed lines. Account/VAT suggestions are advisory; select final accounts in the entry screen.",
         wraplength=930,
     ).pack(fill="x", padx=10, pady=8)
     items = data.setdefault("items", [])

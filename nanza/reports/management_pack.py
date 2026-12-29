@@ -139,7 +139,7 @@ def build(db, month_end, currency="USD", prior_db=None):
                 {"heading": "Key ratios", "headers": ["Ratio", "Value"], "rows": ratio_rows, "total_rows": []}]
     meta = [f"Monthly management pack - {calendar.month_name[month]} {year}", f"All figures in {currency}, every currency converted at the saved rates of each entry.",
             "Budget: the company budget of the year (Financial Reports > Budget)." if has_budget else "No company budget saved for this year: the budget columns are empty.",
-            "Cost of sales = purchases (601 / 611) and the stock variation: post the Monthly Stock Variation (Inventory) for the true margin of the month."]
+            "Cost of sales = purchases (601 / 611) and the stock variation: save the Monthly Stock Variation (Inventory) for the true margin of the month."]
     if prior_db is None:
         meta.append(f"Historical data for FY {year - 1} unavailable - prior-year comparison is not shown.")
     return {"title": f"Management Pack {calendar.month_name[month]} {year}", "meta": meta, "sections": sections, "month_end": end, "currency": currency}
@@ -243,7 +243,7 @@ def brief(db, start, end, currency='USD', prior_db=None, language='en'):
         "prior": "Same period last year: profit / (loss)",
         "variance": "Profit variance vs last year",
         "missing": "Prior-year comparison unavailable: blank is not zero",
-        "note": "Posted books only. Cash is the book balance, not a bank availability confirmation. Unallocated credits offset overdue balances within each party.",
+        "note": "Books only. Cash is the book balance, not a bank availability confirmation. Unallocated credits offset overdue balances within each party.",
     }
     if language == "ar":
         labels.update(
@@ -259,7 +259,7 @@ def brief(db, start, end, currency='USD', prior_db=None, language='en'):
             prior="ربح / خسارة نفس الفترة السابقة",
             variance="فرق الربح عن السنة السابقة",
             missing="بيانات المقارنة السابقة غير متاحة: الفراغ لا يعني صفراً",
-            note="قيود مرحّلة فقط. النقد رصيد دفتري ولا يؤكد المتاح لدى المصرف. الدفعات غير المخصصة تعالج ضمن الطرف نفسه.",
+            note="قيود محفوظة فقط. النقد رصيد دفتري ولا يؤكد المتاح لدى المصرف. الدفعات غير المخصصة تعالج ضمن الطرف نفسه.",
         )
     metrics = {
         "cash": cash,

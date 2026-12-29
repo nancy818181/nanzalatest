@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 from decimal import Decimal
 
+from desktop_common import status_word  # 2.9.164
 from desktop_common import (  # 2.9.102: the names this module uses (no more 'import *')
     reports_changed,
     bulk_action, chosen_values, company_settings, datetime, delete_voucher, delete_entry, DELETABLE, export_excel, export_pdf, filedialog, flow_toolbars, GOLD, json, LIGHT,
@@ -174,7 +175,7 @@ class ReportsMixin:
         for row in shown_rows:
             self.journal_tree.insert("","end",values=(f'{row["entry_number"]}{CLIP if str(row.get("entry_id")) in papers else ""}',row["entry_date"],row["description"],
                 "DOE" if row.get("voucher_type")=="07" else row["source_type"],row["source_id"],row["currency"],row["account_code"],row["account_name"],
-                row["party_name"],f'{row["debit"]:,.2f}',f'{row["credit"]:,.2f}',f'{row["balance"]:,.2f}',row.get("posting_status") or "posted"))
+                row["party_name"],f'{row["debit"]:,.2f}',f'{row["credit"]:,.2f}',f'{row["balance"]:,.2f}',status_word(row.get("posting_status") or "posted")))
         totals={}  # 2.9.159: one total for each currency (USD and LBP were added together)
         for row in rows:
             total=totals.setdefault(str(row.get("currency") or ""),[Decimal("0"),Decimal("0")])
@@ -514,7 +515,7 @@ class ReportsMixin:
                  bg=LIGHT,fg=NAVY,anchor="w").pack(fill="x",padx=12,pady=4)
         short_bar=tk.Frame(cash_13_week,bg=LIGHT); short_bar.pack(fill="x",padx=10,pady=8)
         self.action_button(short_bar,"Build 13-Week Forecast",self.load_13_week_cashflow).pack(side="left",padx=3)
-        self.cash_13_week_info=tk.Label(cash_13_week,text="Uses unpaid invoices and bills, posted payroll due, and outstanding statutory liabilities.",
+        self.cash_13_week_info=tk.Label(cash_13_week,text="Uses unpaid invoices and bills, saved payroll due, and outstanding statutory liabilities.",
             bg=LIGHT,fg=NAVY,anchor="w",justify="left"); self.cash_13_week_info.pack(fill="x",padx=12)
         self.cash_13_week_info.bind("<Configure>",lambda event:event.widget.configure(wraplength=max(200,event.width-8)))
         self.cash_13_week_tree=self.table(cash_13_week,[("week","Week",60),("from","From",95),("to","To",95),("currency","Currency",80),

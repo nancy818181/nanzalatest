@@ -269,9 +269,9 @@ def open_executive(app):
                 justify="right" if ar else "left",
             ).pack(anchor="e" if ar else "w", padx=12, pady=3)
         status.set(
-            "قيود مرحّلة فقط؛ الرصيد الدفتري لا يؤكد المتاح لدى المصرف"
+            "قيود محفوظة فقط؛ الرصيد الدفتري لا يؤكد المتاح لدى المصرف"
             if ar
-            else "Posted books only. Book cash is not bank-confirmed available cash."
+            else "Books only. Book cash is not bank-confirmed available cash."
         )
 
     def refresh():

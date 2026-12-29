@@ -37,7 +37,7 @@ class AccountingSetupMixin:
         if is_admin: tk.Button(buttons, text="Save for the Company", command=self.save_company_view, bg=GOLD, fg=NAVY, border=0, padx=14, pady=6,
                 font=("Segoe UI", 9, "bold")).pack(side="left", padx=3)
         self.action_button(buttons, "Save for Me", self.save_my_view).pack(side="left", padx=3)
-        accounts = tk.LabelFrame(page, text="Default posting accounts - used when a document does not name an account", bg=LIGHT, padx=8, pady=6)
+        accounts = tk.LabelFrame(page, text="Default accounts - used when a document does not name an account", bg=LIGHT, padx=8, pady=6)
         accounts.pack(fill="x", padx=8, pady=6)
         self.setup_default_vars = {}
         for row, item in enumerate(values.get("defaults") or []):
@@ -58,7 +58,7 @@ class AccountingSetupMixin:
         try: info = self.client.approvals()
         except Exception: info = {"types": ["invoices"] if values.get("approval_required") else [], "labels": {}, "items": []}
         labels = info.get("labels") or {"invoices": "Sales / purchase invoices", "journal_vouchers": "Journal vouchers", "payments": "Receipts and payments", "expenses": "Expenses"}
-        tk.Label(approval, text="Need approval (users without 'Can approve' save them as drafts; another user with 'Can approve' posts them):",
+        tk.Label(approval, text="Need approval (what a user without 'Can approve' saves waits until another user with 'Can approve' approves it):",
                  bg=LIGHT, fg=NAVY, wraplength=900, justify="left").pack(anchor="w")
         ticks = tk.Frame(approval, bg=LIGHT); ticks.pack(anchor="w", pady=(4, 2))
         self.setup_approval_types = {}
@@ -127,7 +127,7 @@ class AccountingSetupMixin:
         ledgers = [{key: variable.get().strip() for key, variable in row.items()} for row in self.vat_ledger_vars]
         try: self.client.save_vat_ledgers({"enabled": self.vat_by_party.get(), "auto_close": self.vat_auto_close.get(), "ledgers": ledgers})
         except Exception as exc: return messagebox.showerror("VAT by customer / supplier", str(exc))
-        messagebox.showinfo("VAT by customer / supplier", "Saved. New invoices post their VAT to the customer / supplier's own VAT account."
+        messagebox.showinfo("VAT by customer / supplier", "Saved. New invoices put their VAT on the customer / supplier's own VAT account."
                             + ("" if not self.vat_by_party.get() else "\n\nPress 'Create VAT Accounts' once for the customers / suppliers you already have."))
 
     def create_vat_accounts(self):

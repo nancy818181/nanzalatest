@@ -218,7 +218,7 @@ class ProjectionMixin:
         try: company = self.client.settings()
         except Exception: logging.getLogger("saber").debug("ignored error", exc_info=True)  # 2.9.105
         meta = [f"Company: {company.get('company_name') or '-'}", f"Base: {self.pj_base[2]}   Scenario: {scenario}   Currency: {a['currency']}",
-                "Figures projected from the posted books with the growth % per year shown in the assumptions. A projection is an estimate, not a forecast guarantee."]
+                "Figures projected from the books with the growth % per year shown in the assumptions. A projection is an estimate, not a forecast guarantee."]
         title = f"Financial projection and budget {a['base_year'] + 1}-{a['base_year'] + a['years']}"
         self.save_sections(title, meta, sections, f"Projection_{a['base_year'] + 1}_{a['base_year'] + a['years']}_{scenario}", format_name)
 

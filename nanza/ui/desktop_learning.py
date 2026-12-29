@@ -15,10 +15,10 @@ SCOPE_NAMES = {"purchase": "Purchases", "expense": "Expenses"}
 class LearningMixin:
     # ------------------------------------------------------------ Settings boxes
     def build_learning_boxes(self, page):
-        rules = tk.LabelFrame(page, text="Posting rules (learned from your invoices)", bg=LIGHT, padx=8, pady=6); rules.pack(fill="x", padx=8, pady=6)
-        tk.Label(rules, text="Each supplier's next invoice is filled the way you posted its last one (account, VAT, department, how it was paid). "
+        rules = tk.LabelFrame(page, text="Entry rules (learned from your invoices)", bg=LIGHT, padx=8, pady=6); rules.pack(fill="x", padx=8, pady=6)
+        tk.Label(rules, text="Each supplier's next invoice is filled the way you saved its last one (account, VAT, department, how it was paid). "
                  "Only a suggestion: you check it before Save.", bg=LIGHT, fg=MUTED, wraplength=760, justify="left").pack(side="left")
-        tk.Button(rules, text="Show Posting Rules", command=self.show_posting_rules, bg=NAVY, fg="white", border=0, padx=14, pady=6).pack(side="left", padx=8)
+        tk.Button(rules, text="Show Entry Rules", command=self.show_posting_rules, bg=NAVY, fg="white", border=0, padx=14, pady=6).pack(side="left", padx=8)
         azure = tk.LabelFrame(page, text="Read invoices with Azure (optional, your own free key)", bg=LIGHT, padx=8, pady=6); azure.pack(fill="x", padx=8, pady=6)
         tk.Label(azure, text="For handwritten or hard-to-read invoices: Microsoft Azure Document Intelligence, free tier F0 = 500 pages a month. "
                  "Without it the free local reading is used, as before.", bg=LIGHT, fg=MUTED, wraplength=760, justify="left").pack(side="left")
@@ -93,13 +93,13 @@ class LearningMixin:
         for key in ("expense_account", "vat_account"):
             if learned.get(key): row[key] = learned[key]
         if not row.get("party_name"): row["party_name"] = rule.get("label") or name
-        return f"Posted like {rule.get('last_reference') or 'the last invoice'} of {rule['label']} (learned from {rule['times']} invoice(s))"
+        return f"Saved like {rule.get('last_reference') or 'the last invoice'} of {rule['label']} (learned from {rule['times']} invoice(s))"
 
     # ------------------------------------------------------------ the rules learned
     def show_posting_rules(self):
         try: rows = self.client.posting_rules()
-        except (RuntimeError, OSError, ValueError) as exc: return messagebox.showerror("Posting Rules", str(exc))
-        window = tk.Toplevel(self); window.title("Posting Rules"); window.configure(bg=LIGHT); window.geometry("1080x480")
+        except (RuntimeError, OSError, ValueError) as exc: return messagebox.showerror("Entry Rules", str(exc))
+        window = tk.Toplevel(self); window.title("Entry Rules"); window.configure(bg=LIGHT); window.geometry("1080x480")
         tk.Label(window, text="What the program learned from the invoices you saved. Delete a rule to stop it (it is learned again from the next invoice saved).",
                  bg=LIGHT, fg=MUTED).pack(anchor="w", padx=10, pady=(8, 2))
         columns = ("Screen", "Supplier", "Found by", "Account", "VAT A/C", "Paid from", "Times", "Last")
@@ -116,11 +116,11 @@ class LearningMixin:
 
         def delete():
             chosen = tree.selection()
-            if not chosen: return messagebox.showinfo("Posting Rules", "Select the rule(s) to delete", parent=window)
-            if not messagebox.askyesno("Posting Rules", f"Delete {len(chosen)} rule(s)? Invoices already saved are not changed.", parent=window): return
+            if not chosen: return messagebox.showinfo("Entry Rules", "Select the rule(s) to delete", parent=window)
+            if not messagebox.askyesno("Entry Rules", f"Delete {len(chosen)} rule(s)? Invoices already saved are not changed.", parent=window): return
             for iid in chosen:
                 try: self.client.delete_posting_rule(int(iid)); tree.delete(iid)
-                except (RuntimeError, OSError, ValueError) as exc: return messagebox.showerror("Posting Rules", str(exc), parent=window)
+                except (RuntimeError, OSError, ValueError) as exc: return messagebox.showerror("Entry Rules", str(exc), parent=window)
         bar = tk.Frame(window, bg=LIGHT); bar.pack(fill="x", padx=10, pady=(0, 8))
         tk.Button(bar, text="Delete", command=delete, bg=RED, fg="white", border=0, padx=14, pady=6).pack(side="left")
         tk.Label(bar, text=f"{len(rows)} rule(s)", bg=LIGHT, fg=MUTED).pack(side="left", padx=10)

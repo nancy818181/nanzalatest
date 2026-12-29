@@ -57,7 +57,7 @@ class PayrollNumberTest(unittest.TestCase):
         with self.assertRaises(KeyError):
             self.db.save_payroll({"id": 9999, "employee_id": self.one["id"], "period_date": "31-05-2026"}, self.user)
         self.db.post_payroll(first["id"], self.user)
-        with self.assertRaisesRegex(ValueError, "Posted payroll"):
+        with self.assertRaisesRegex(ValueError, "Saved payroll"):
             self.db.save_payroll({"id": first["id"], "employee_id": self.one["id"], "period_date": "31-05-2026"}, self.user)
         self.assertEqual(self.db.list_payroll()[0]["payroll_number"], first["payroll_number"])
 

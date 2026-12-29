@@ -2,6 +2,7 @@
 from __future__ import annotations
 import logging
 
+from desktop_common import status_word  # 2.9.164
 from desktop_common import (  # 2.9.102: the names this module uses (no more 'import *')
     reports_changed,
     datetime, Decimal, filedialog, formatted_user_date, GOLD, json, LIGHT, messagebox, NAVY, os, parse_user_date,
@@ -119,7 +120,8 @@ class PayrollMixin:
         for variable in (self.payroll_employee,self.payroll_period,*self.payroll_vars.values(),self.payroll_transport_days):
             variable.trace_add("write",self.mark_payroll_stale)
         payroll_actions=tk.Frame(run,bg=LIGHT); payroll_actions.pack(fill="x",padx=10)
-        self.action_button(payroll_actions,"Save Selected to Accounting",self.post_selected_payroll).pack(side="left",padx=4,pady=3)
+        # 2.9.164: only for the payrolls an older version left as drafts (load_payroll shows it when there is one)
+        self.payroll_draft_button=self.action_button(payroll_actions,"Save Selected to Accounting",self.post_selected_payroll)
         self.action_button(payroll_actions,"Edit Selected",self.edit_selected_payroll).pack(side="left",padx=4,pady=3)  # 2.9.157
         self.action_button(payroll_actions,"Delete Selected",self.delete_selected_payroll).pack(side="left",padx=4,pady=3)
         self.action_button(payroll_actions,"Record salary payment",self.salary_payment_dialog).pack(side="left",padx=4,pady=3)
@@ -191,7 +193,7 @@ class PayrollMixin:
             "split with your accountant. Tax applies only above the taxable threshold."
         ),
             bg=LIGHT,fg="#5f6b76",anchor="w",justify="left",wraplength=950).grid(row=15,column=0,columnspan=6,padx=10,pady=4,sticky="w")
-        mapping_frame=tk.LabelFrame(settings_page,text="Standard Posting Accounts",bg=LIGHT,padx=8,pady=6); mapping_frame.grid(row=16,column=0,columnspan=6,padx=10,pady=8,sticky="ew")
+        mapping_frame=tk.LabelFrame(settings_page,text="Standard Accounts",bg=LIGHT,padx=8,pady=6); mapping_frame.grid(row=16,column=0,columnspan=6,padx=10,pady=8,sticky="ew")
         self.payroll_employee_accounts={key:tk.StringVar() for key in ("salary","transport","overtime","commission","retro_salary","schooling","bonus",
                 "thirteenth_month","director_remuneration","family_allowance","employer_social","tax","nssf","payable")}
         import payroll_lines
@@ -555,15 +557,17 @@ class PayrollMixin:
         self.employee_tree.delete(*self.employee_tree.get_children())
         for row in self.employee_rows: self.employee_tree.insert("","end",iid=str(row["id"]),values=(row["employee_number"],row["full_name"],
                 "" if str(row.get("job_title") or "").strip().lower() in ("","none") else row["job_title"],safe_display_date(row.get("hire_date")),
-                safe_display_date(row.get("leave_date")),row.get("branch_name") or "",row["currency"],row["base_salary"],row["nssf_number"],
+                safe_display_date(row.get("leave_date")),row.get("branch_name") or "",row["currency"],f'{float(row["base_salary"] or 0):,.2f}',row["nssf_number"],
                 "Yes" if row["active"] else "No"))
         self.payroll_employee_map={f'{row["employee_number"]} - {row["full_name"]}':row for row in self.employee_rows if row["active"]}
         self.payroll_employee_combo["values"]=list(self.payroll_employee_map)
         if not self.payroll_employee.get() and self.payroll_employee_map: self.payroll_employee.set(next(iter(self.payroll_employee_map))); self.payroll_employee_chosen()
+        if any(row["status"]=="draft" for row in payroll): self.payroll_draft_button.pack(side="left",padx=4,pady=3)
+        else: self.payroll_draft_button.pack_forget()
         self.payroll_tree.delete(*self.payroll_tree.get_children())
         for row in payroll: self.payroll_tree.insert("","end",iid=str(row["id"]),values=(row["payroll_number"],f'{row["period_date"][5:7]}/{row["period_date"][:4]}',
                 row["full_name"],row["currency"],f'{float(row["gross_salary"]):,.2f}',f'{float(row["income_tax"]):,.2f}',f'{float(row["employee_nssf"]):,.2f}',
-                f'{float(row["net_salary"]):,.2f}',row["status"]))
+                f'{float(row["net_salary"]):,.2f}',status_word(row["status"])))
 
     def schooling_law_dialog(self):
         """Calculate the annual schooling grant under the dated public/private rules."""
@@ -711,9 +715,9 @@ class PayrollMixin:
         except Exception as exc: return messagebox.showerror("Payroll",str(exc))
         if saved: return self._correct_payroll(saved,payload)
         if rows: return self._correct_payroll({"id":0,"payroll_number":""},{**payload,"post":True})  # only later months are left
-        try: saved=self.client.save_payroll(payload)
+        try: saved=self.client.save_payroll({**payload,"post":True})  # 2.9.164: one Save, in the books at once
         except Exception as exc: return messagebox.showerror("Payroll",str(exc))
-        self.load_payroll(); messagebox.showinfo("Payroll",f'Payroll {saved["payroll_number"]} saved as draft')
+        self.load_payroll(); reports_changed(self); messagebox.showinfo("Payroll",f'Payroll {saved["payroll_number"]} saved')
 
     def additional_payroll_payments(self):
         """2.9.134: every benefit can be entered as taxable or as not taxable (both lists are shown; the calculation already treated them
@@ -771,7 +775,7 @@ class PayrollMixin:
         from decimal import Decimal
         from tkinter import simpledialog
         selection=self.payroll_tree.selection()
-        if not selection: return messagebox.showwarning("Payroll","Select a posted payroll record first")
+        if not selection: return messagebox.showwarning("Payroll","Select a saved payroll record first")
         try:
             record=next(row for row in self.client.payroll() if row["id"]==int(selection[0]))
             history=self.client.salary_payments(record["id"])
@@ -868,7 +872,7 @@ class PayrollMixin:
         if not messagebox.askyesno("Save Payroll","Save this payroll to the General Journal?"): return
         try: saved=self.client.post_payroll(int(selected[0]))
         except Exception as exc: return messagebox.showerror("Payroll",str(exc))
-        self.load_payroll(); reports_changed(self); messagebox.showinfo("Payroll",f'Payroll {saved["payroll_number"]} posted successfully')
+        self.load_payroll(); reports_changed(self); messagebox.showinfo("Payroll",f'Payroll {saved["payroll_number"]} saved successfully')
 
     def move_nssf_balance(self):
         """2.9.158: shows what the payroll left on 4431, then one voucher when the user agrees."""
@@ -944,7 +948,7 @@ class PayrollMixin:
             "- NSSF sickness & maternity ceiling: 45M -> 90M (04-2024) -> 120M (08-2025); family 12M -> 18M (07-2025) -> 28M (05-2026)\n"
             "- Family benefits: 600k/330k from 01-2024, 1.2M/660k from 07-2025, 2.1M/1.155M from 05-2026 (spouse/child)\n\n"
             "Rates, employee eligibility, and any part-month minimum-wage treatment must be confirmed with CNSS / your accountant. "
-            "These reports are preparation worksheets, not official filings. Posting accounts are kept. Already saved payroll is NOT recalculated."): return
+            "These reports are preparation worksheets, not official filings. Accounts are kept. Already saved payroll is NOT recalculated."): return
         try: self.client.apply_lebanese_payroll_rules()
         except Exception as exc: return messagebox.showerror("Lebanese Payroll Rules",str(exc))
         self.load_payroll_periods(); self.load_payroll_settings(); messagebox.showinfo("Lebanese Payroll Rules","Lebanese payroll rules loaded. Recalculate draft payroll to apply them.")

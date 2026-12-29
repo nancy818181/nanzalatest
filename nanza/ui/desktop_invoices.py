@@ -9,7 +9,7 @@ from desktop_common import (  # 2.9.102: the names this module uses (no more 'im
     ROUND_HALF_UP, SALE_TREATMENTS, sortable_date, TAXABLE_LABEL, tk, tr, ttk, uuid
 )
 from tkinter import simpledialog
-from desktop_common import exact, reports_changed, ask_delete, delete_document, vat_rate, vat_rate_text, vat_currency  # 2.9.72
+from desktop_common import exact, status_word, reports_changed, ask_delete, delete_document, vat_rate, vat_rate_text, vat_currency  # 2.9.72
 from desktop_common import main_currency  # 2.9.71
 from desktop_sales_invoice import SalesInvoiceMixin  # 2.9.94: the sales invoice screen
 from free_accounts import suggest_and_autocreate
@@ -131,7 +131,10 @@ class InvoicesMixin(SalesInvoiceMixin):
         self.action_button(lifecycle,"Add Item",self.add_item_to_selected_invoice).pack(side="left",padx=4)
         self.action_button(lifecycle,"Duplicate",self.duplicate_selected_invoice).pack(side="left",padx=4)
         self.action_button(lifecycle,"Create Return (goods back)",self.return_selected_invoice).pack(side="left",padx=4)
-        self.action_button(lifecycle,"Approve Selected",self.approve_selected_invoices).pack(side="left",padx=4)  # 2.9.93
+        try: approval="invoices" in (self.client.approvals().get("types") or [])
+        except (RuntimeError,OSError,ValueError): approval=False
+        # 2.9.164: the invoices that are not saved yet (a copy, a quotation, an older import); "Approve" only where this company asks for it
+        self.action_button(lifecycle,"Approve Selected" if approval else "Save Selected",self.approve_selected_invoices).pack(side="left",padx=4)
         tk.Button(lifecycle,text="Delete Selected",command=self.delete_selected_invoice,bg="#6B1010",fg="white",border=0,padx=15,pady=7).pack(side="left",padx=(16,4))
         accounts=group("ACCOUNTS & VAT")
         self.action_button(accounts,"One Account for Selected...",self.set_account_for_selected_invoices).pack(side="left",padx=4)
@@ -206,7 +209,7 @@ class InvoicesMixin(SalesInvoiceMixin):
             lbp,usd=self.exchange_equivalents(float(r["total"] or 0),r["currency"],rates)
             entry_label=self.invoice_entry_label(r)
             lines.append((("","end"),dict(iid=str(r["id"]),values=(f'{r["invoice_number"]}{CLIP if r.get("attachment_count") else ""}',
-                    "DELETED" if r.get("status")=="deleted" else str(r.get("status") or "").title(),r["invoice_date"],r["party_name"],
+                    "DELETED" if r.get("status")=="deleted" else status_word(r.get("status")),r["invoice_date"],r["party_name"],
                     r.get("branch_name") or "Head Office",entry_label,r["currency"],money(r.get("deductible_subtotal",r["subtotal"])),
                     money(r.get("non_deductible_subtotal",0)),money(r["total"]),r.get("payment_method") or "",money(r.get("settled_amount",r.get("amount_paid"))),
                     "" if lbp is None else f"{lbp:,.2f}","" if usd is None else f"{usd:,.2f}",money(r["debit"]),money(r["credit"]),
@@ -294,7 +297,7 @@ class InvoicesMixin(SalesInvoiceMixin):
             "vat_side":tk.StringVar(value="C - Credit" if (row.get("vat_side") or "D")=="C" else "D - Debit"),
             "expense_side":tk.StringVar(value="C - Credit" if (row.get("expense_side") or "D")=="C" else "D - Debit"),
             "expense_no_vat_side":tk.StringVar(value="C - Credit" if (row.get("expense_no_vat_side") or "D")=="C" else "D - Debit"),
-            "status":tk.StringVar(value=row["status"]),
+            "status":tk.StringVar(value="posted"),  # 2.9.164: Save is Save - the document is in the books (or waits for the approval this company asks)
             "due_date":tk.StringVar(value=row.get("due_date") or ""),
             "amount_paid":tk.StringVar(value=row.get("amount_paid") or "0"),
             "payment_method":tk.StringVar(value=row.get("payment_method") or ("Cash" if float(row.get("amount_paid") or 0) else "On Account (Not Cash)")),
@@ -308,13 +311,12 @@ class InvoicesMixin(SalesInvoiceMixin):
         details=tk.Frame(content,bg=LIGHT); details.grid(row=0,column=0,sticky="ew",padx=6,pady=(6,0))
         details.grid_columnconfigure(1,weight=1);details.grid_columnconfigure(3,weight=1)
         fields=[("Invoice Number","invoice_number"),("Date (DD-MM-YYYY)","invoice_date"),("Description","description"),("Branch","branch"),
-                ("Customer / Supplier","party_name"),("Type","kind"),("Currency","currency"),("Status","status"),("Due Date (DD-MM-YYYY)","due_date")]
+                ("Customer / Supplier","party_name"),("Type","kind"),("Currency","currency"),("Due Date (DD-MM-YYYY)","due_date")]
         for index,(label,key) in enumerate(fields):
             grid_row=index//2; grid_column=(index%2)*2
             tk.Label(details,text=label,bg=LIGHT,anchor="w").grid(row=grid_row,column=grid_column,sticky="w",padx=(8,5),pady=6)
             if key=="kind": widget=ttk.Combobox(details,textvariable=variables[key],values=["assets","expenses","purchases","sales"],state="readonly",width=24)
             elif key=="currency": widget=ttk.Combobox(details,textvariable=variables[key],values=self.currency_codes,state="readonly",width=24)
-            elif key=="status": widget=ttk.Combobox(details,textvariable=variables[key],values=["posted","review"],state="readonly",width=24)
             elif key=="branch": widget=self.branch_selector(details,variables[key],24,False)
             elif key in ("invoice_date","due_date"): widget=self.date_entry(details,variables[key],27)
             else: widget=tk.Entry(details,textvariable=variables[key],width=27)
@@ -446,7 +448,7 @@ class InvoicesMixin(SalesInvoiceMixin):
             method=values.get("payment_method") or ""
             if amount_paid==0 and method and not method.lower().startswith("on account"):
                 # 2.9.54: choosing Cash / Bank on an uploaded invoice means it was paid: the payment goes to the cash or bank statement.
-                answer=messagebox.askyesnocancel("Invoices",f"Payment method is {method} but Amount Paid is 0.\n\nYes = paid in full ({total:,.2f}): the payment is posted to "
+                answer=messagebox.askyesnocancel("Invoices",f"Payment method is {method} but Amount Paid is 0.\n\nYes = paid in full ({total:,.2f}): the payment goes to "
                     f"{values.get('cash_account') or ('531 cash' if method.lower()=='cash' else '512 bank')} and shows in its statement\nNo = keep it unpaid (on account)",parent=window)
                 if answer is None: return
                 if answer: values["amount_paid"]=f"{total:.2f}"
@@ -467,7 +469,7 @@ class InvoicesMixin(SalesInvoiceMixin):
                 self.load_invoices(); reports_changed(self)
             paid=float(values.get("amount_paid") or 0)
             messagebox.showinfo("Invoices",
-                    "Invoice updated successfully"+(f". Payment of {paid:,.2f} posted to {values.get('cash_account') or ('531' if (values.get('payment_method') or '').lower()=='cash' else '512')} (see its account statement)." if paid else ""))
+                    "Invoice updated successfully"+(f". Payment of {paid:,.2f} saved to {values.get('cash_account') or ('531' if (values.get('payment_method') or '').lower()=='cash' else '512')} (see its account statement)." if paid else ""))
 
         exchange_label.config(text=self.exchange_equivalent_text(float(row["total"] or 0),row["currency"]))
         exchange_label.pack(pady=(4,0))
@@ -570,13 +572,13 @@ class InvoicesMixin(SalesInvoiceMixin):
         self.load_invoices()
         # 2.9.163: the copy opens to be corrected. It is a draft, in no report, until Save
         if not self.invoice_tree.exists(str(created["id"])):
-            return messagebox.showinfo("Invoices",f'A copy is kept as the draft {created["invoice_number"]}: it is not in the books. Open it, correct it and save it as posted.')
+            return messagebox.showinfo("Invoices",f'A copy is kept as {created["invoice_number"]}: it is not in the books. Open it, correct it and press Save.')
         self.invoice_tree.selection_set(str(created["id"])); self.invoice_tree.see(str(created["id"])); window=self.edit_selected_invoice(copy=True)
-        window.title(f'Copy of {source} - not in the books until you press Save'); window.invoice_editor["variables"]["status"].set("posted")
+        window.title(f'Copy of {source} - not in the books until you press Save')
 
     def return_open_sales_invoice(self):
         """Sales Invoice screen: return goods of the invoice that is open (2.9.49)."""
-        if not getattr(self,"sales_edit_id",None): return messagebox.showwarning("Return","Open the posted invoice first (Find), then press Return.")
+        if not getattr(self,"sales_edit_id",None): return messagebox.showwarning("Return","Open the saved invoice first (Find), then press Return.")
         return self.return_selected_invoice(self.sales_edit_id)
 
     def return_selected_invoice(self,invoice_id=None):
@@ -588,7 +590,7 @@ class InvoicesMixin(SalesInvoiceMixin):
             try: summary=next((r for r in self.client.invoices() if r["id"]==int(invoice_id)),{})
             except Exception as exc: return messagebox.showerror("Return",str(exc))
         if summary.get("status")!="posted":
-            return messagebox.showwarning("Return / Credit Note","Only a posted invoice can be returned. Cancellation is a separate action.")
+            return messagebox.showwarning("Return / Credit Note","Only a saved invoice can be returned. Cancellation is a separate action.")
         if summary.get("doc_subtype")=="credit_note":
             return messagebox.showwarning("Return / Credit Note","A credit note cannot itself be returned.")
         try: detail=self.client.invoice_detail(invoice_id)
@@ -601,7 +603,7 @@ class InvoicesMixin(SalesInvoiceMixin):
         window=tk.Toplevel(self); window.title(title); window.configure(bg=LIGHT); window.transient(self); window.grab_set()
         tk.Label(window,text=f"Return against {invoice['invoice_number']} — {invoice.get('party_name') or ''}",
                  bg=LIGHT,font=("Segoe UI",10,"bold")).pack(anchor="w",padx=12,pady=(12,4))
-        tk.Label(window,text="Enter quantities to return. Value and VAT are calculated proportionally from the posted lines.\n"
+        tk.Label(window,text="Enter quantities to return. Value and VAT are calculated proportionally from the saved lines.\n"
                  "The goods go back into stock (or out to the supplier). No cash is refunded and no payment is allocated.",
                  bg=LIGHT,fg="#5f6b76",justify="left").pack(anchor="w",padx=12,pady=(0,8))
         date_line=tk.Frame(window,bg=LIGHT); date_line.pack(anchor="w",padx=12,pady=4)
@@ -662,7 +664,7 @@ class InvoicesMixin(SalesInvoiceMixin):
             except Exception as exc:
                 return messagebox.showerror(title,str(exc),parent=window)
             window.destroy(); self.load_invoices(); reports_changed(self)
-            messagebox.showinfo(title,f"Posted {created['invoice_number']} linked to {invoice['invoice_number']}. "
+            messagebox.showinfo(title,f"Saved {created['invoice_number']} linked to {invoice['invoice_number']}. "
                               "No cash refund or allocation was created.")
         buttons=tk.Frame(window,bg=LIGHT); buttons.pack(pady=10)
         tk.Button(buttons,text="Save Return / Credit Note",command=save_return,bg=NAVY,fg="white",border=0,padx=16,pady=7).pack(side="left",padx=4)
@@ -671,12 +673,12 @@ class InvoicesMixin(SalesInvoiceMixin):
     def approve_selected_invoices(self):
         """2.9.93: post the selected drafts (approval). The program refuses drafts you prepared yourself."""
         ids=[int(i) for i in self.invoice_tree.selection() if str(i).isdigit()]
-        if not ids: return messagebox.showwarning("Approve","Select the draft invoices to approve")
+        if not ids: return messagebox.showwarning("Invoices","Select the invoices that are not saved yet")
         try: result=self.client.approve_invoices(ids)
-        except Exception as exc: return messagebox.showerror("Approve",str(exc))
-        text=f"{len(result['approved'])} invoice(s) approved and posted."
-        if result["skipped"]: text+="\n\nNot approved:\n"+"\n".join(result["skipped"][:15])
-        messagebox.showinfo("Approve",text); self.load_invoices(); reports_changed(self)
+        except Exception as exc: return messagebox.showerror("Invoices",str(exc))
+        text=f"{len(result['approved'])} invoice(s) saved."
+        if result["skipped"]: text+="\n\nNot saved:\n"+"\n".join(result["skipped"][:15])
+        messagebox.showinfo("Invoices",text); self.load_invoices(); reports_changed(self)
 
     def attach_to_selected_invoice(self):
         invoice_id=self.selected_invoice_id()

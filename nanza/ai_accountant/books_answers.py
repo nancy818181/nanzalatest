@@ -147,7 +147,7 @@ def net_profit(database, entities, day, user):
             rows.append([account, name, code, amount])
     if rows: tables.append({"heading": "Largest expenses", "headers": ["Account", "Account Name", "Currency", "Amount"], "rows": rows, "total_rows": []})
     if hidden: notes.append("Payroll accounts are not listed: you do not have the payroll permission.")
-    headline = "No income or expenses are posted in this period." if not totals else \
+    headline = "No income or expenses are saved in this period." if not totals else \
         "; ".join(f"Net {'profit' if net[code] >= 0 else 'loss'} {code} {money(abs(net[code]))}" for code in sorted(net))
     if all_usd is not None: headline += f". All together: net {'profit' if all_usd >= 0 else 'loss'} USD {money(abs(all_usd))}"
     return _answer("net_profit", headline, tables, "Profit & Loss", [period], notes, {code: float(value) for code, value in net.items()})
@@ -188,7 +188,7 @@ def documents_total(database, entities, day, kind, intent, question=""):
     headline = with_total(f"{word} before VAT: {by_currency({c: v[1] for c, v in totals.items()})} ({len(documents)} document(s))",
                           together(database, [(r["subtotal"], r["currency"], r["day"], None) for r in documents]))
     if parties: headline = f"{', '.join(sorted(names)[:3])}: {headline}"
-    if not documents: headline = f"No {word.lower()}{' of ' + ', '.join(sorted(names)[:3]) if parties else ''} are posted in this period."
+    if not documents: headline = f"No {word.lower()}{' of ' + ', '.join(sorted(names)[:3]) if parties else ''} are saved in this period."
     headline = without(unknown, headline)
     notes = ["Credit notes are deducted. Cancelled documents and documents under review are left out."]; assets = {}
     for r in documents:

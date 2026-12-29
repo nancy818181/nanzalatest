@@ -345,7 +345,7 @@ def build(database, definition, *, limit=500, offset=0, previous_books=None, eve
         headers += [label, *([f"{label} - previous"] if compared and column != "opening" else [])]
     if compared: headers += [f"Change in {LABELS[last].lower()}", "Change %"]
     end_of_page = len(rows) if everything else min(len(rows), offset + limit); offset = 0 if everything else offset
-    source = "posted invoices, net of credit notes" if kind in INVOICE_KINDS else "posted journal lines"
+    source = "saved invoices, net of credit notes" if kind in INVOICE_KINDS else "saved journal lines"
     notes.insert(0, f"{len(current)} {source}, {layout['date_from'][8:]}-{layout['date_from'][5:7]}-{layout['date_from'][:4]} to "
                     f"{layout['date_to'][8:]}-{layout['date_to'][5:7]}-{layout['date_to'][:4]}")
     if kind == "balance": notes.insert(1, "balances at the last day, opening entries included")

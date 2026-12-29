@@ -5,10 +5,10 @@ AR = {
     'Balance Due': 'الرصيد المتبقي',
     'Check amount': 'راجع المبلغ',
     'It is removed with its journal entries. A copy stays in the audit log.': 'يُحذف مع قيوده، وتبقى نسخة في سجل التدقيق.',
-    'Unposted Entries': 'القيود غير المرحّلة',
-    'Everything is posted.': 'كل القيود مرحّلة.',
+    'Not Saved Entries': 'القيود غير المحفوظة',
+    'Everything is saved.': 'كل القيود محفوظة.',
     'Waiting for approval': 'بانتظار الموافقة',
-    'Unposted by administrator': 'أعاده المدير إلى مسودة',
+    'Taken out by the administrator': 'أعاده المدير إلى مسودة',
     'Select an entry first': 'اختر قيداً أولاً',
     'Arrows: move between cells  |  Enter or typing: edit  |  F2: find account':
         'الأسهم: التنقل بين الخانات  |  Enter أو الكتابة: تعديل  |  F2: بحث عن حساب',
@@ -33,9 +33,9 @@ AR = {
     'Common tasks, one click away': 'المهام اليومية بنقرة واحدة',
     'Items that may need your review': 'بنود قد تحتاج إلى مراجعتك',
     'Nothing waiting: no overdue invoice, no document alert, every entry balanced': 'لا توجد فواتير متأخرة أو تنبيهات مستندات، وجميع القيود متوازنة',
-    'Sales/Purchases: posted documents. Expenses/Net profit: posted ledger. Overdue: today.': 'المبيعات والمشتريات: المستندات المرحلة. المصاريف وصافي الربح: الأستاذ المرحل. التأخر: حتى اليوم.',
+    'Sales/Purchases: saved documents. Expenses/Net profit: ledger. Overdue: today.': 'المبيعات والمشتريات: المستندات المحفوظة. المصاريف وصافي الربح: دفتر الأستاذ. التأخر: حتى اليوم.',
     'REVERSED': 'معكوس',
-    'POSTED': 'مرحّل',
+    'SAVED': 'محفوظ',
     'DRAFT': 'مسوّدة',
 
     'Loading dashboard. You can continue entering documents.': 'جارٍ تحميل لوحة المؤشرات. يمكنك متابعة إدخال المستندات.',
@@ -43,7 +43,7 @@ AR = {
     'Some checks are unavailable. Refresh before relying on this overview.': 'بعض الفحوص غير متاحة. حدّث البيانات قبل الاعتماد على هذه اللوحة.',
     'Classic': 'كلاسيك',
     'Review outstanding balances and invoice details': 'راجع الأرصدة المفتوحة وتفاصيل الفواتير',
-    'Explain profit changes from posted accounts': 'فسّر تغير الربح من الحسابات المرحلة',
+    'Explain profit changes': 'فسّر تغير الربح',
     'Preview and copy the daily summary — Ctrl+W': 'عاين ملخص اليوم وانسخه — Ctrl+W',
     'Insufficient cash history': 'الحركة النقدية غير كافية',
     'Explain P&L': 'تفسير الربح',
@@ -78,11 +78,11 @@ AR = {
     'The reader can get amounts and dates wrong. Compare with the source document, correct the fields, then confirm.':
         'قد يخطئ القارئ في المبالغ والتواريخ. قارن المستند الأصلي وصحّح الخانات ثم أكّد المراجعة.',
     'Check the source and tick the confirmation first': 'راجع المستند الأصلي وحدّد خانة التأكيد أولاً',
-    'Review OCR values, then press Save Purchase. OCR never posts automatically.':
-        'راجع القيم المستخرجة ثم اضغط حفظ الشراء. لا تُرحّل القراءة الآلية تلقائياً.',
+    'Review OCR values, then press Save Purchase. OCR never saves automatically.':
+        'راجع القيم المستخرجة ثم اضغط حفظ الشراء. لا تُحفظ القراءة الآلية تلقائياً.',
     'Control Sheet (Excel)': 'ورقة رقابة (Excel)',
     'Control Sheet (PDF)': 'ورقة رقابة (PDF)',
-    'Human-reviewed analysis from this company’s ledger. Confidence is a rule score, not measured accuracy; open the listed evidence before acting. No posting is done here. No verified Lebanese law, tax, IFRS, or IAS source pack is integrated. NEEDS ACCOUNTANT SIGN-OFF.':
+    'Human-reviewed analysis from this company’s ledger. Confidence is a rule score, not measured accuracy; open the listed evidence before acting. No saving is done here. No verified Lebanese law, tax, IFRS, or IAS source pack is integrated. NEEDS ACCOUNTANT SIGN-OFF.':
         'تحليل بمراجعة بشرية من دفتر هذه الشركة. مستوى الثقة نتيجة قواعد وليس دقة مقاسة؛ افتح الأدلة المذكورة قبل اتخاذ إجراء. لا يحدث ترحيل هنا. لا تتوفر مجموعة مصادر موثقة للقوانين أو الضرائب اللبنانية أو IFRS أو IAS. يحتاج إلى اعتماد المحاسب.',
     'Handwritten invoices (experimental, offline)': 'فواتير خط اليد (تجريبي، دون إنترنت)',
     'Handwritten invoices': 'فواتير خط اليد',
@@ -178,7 +178,7 @@ AR = {
         "rther notice'."):
         ('تاريخ البداية الجديد يُنهي الفترة السابقة في اليوم الذي قبله. اترك تاريخ النهاية فارغاً لـ'
             '«حتى إشعار آخر».'),
-    ('A reversing entry is posted; the purchase stays in the list as Cancelled. Then enter it ag'
+    ('A reversing entry is saved; the purchase stays in the list as Cancelled. Then enter it ag'
         'ain correctly.'):
         'يُسجّل قيد عكسي؛ تبقى المشتريات في القائمة كملغاة. ثم أدخلها من جديد بشكل صحيح.',
     'AI PDF preview':
@@ -444,7 +444,7 @@ AR = {
         'اسم الأصل',
     'Asset register - click a line to edit it':
         'سجل الأصول - انقر على سطر لتعديله',
-    'Asset register review is unavailable. The preview row was kept and no invoice was posted.':
+    'Asset register review is unavailable. The preview row was kept and no invoice was saved.':
         'مراجعة سجل الأصول غير متاحة. بقي سطر المعاينة ولم تُقيّد أي فاتورة.',
     'Asset saved':
         'تم حفظ الأصل',
@@ -466,7 +466,7 @@ AR = {
         'إرفاق / استبدال ملف…',
     'Attach / Retry PDF':
         'إرفاق / إعادة PDF',
-    ("Attach / Retry affects only this saved asset's PDF documents; it never saves or posts the "
+    ("Attach / Retry affects only this saved asset's PDF documents; it never saves or saves the "
         'asset.'):
         'الإرفاق / الإعادة يخص ملفات PDF لهذا الأصل المحفوظ فقط؛ لا يحفظ الأصل ولا يقيّده.',
     'Attach Customs PDF':
@@ -711,7 +711,7 @@ AR = {
         'اختر عملة من الإعدادات',
     'Choose a form first.':
         'اختر نموذجاً أولاً.',
-    ('Choose a report and period, then press Generate. Official figures use posted payroll, conv'
+    ('Choose a report and period, then press Generate. Official figures use saved payroll, conv'
         'erted to LBP.'):
         'اختر تقريراً وفترة ثم اضغط إنشاء. الأرقام الرسمية من الرواتب المقيّدة محوّلة إلى الليرة.',
     'Choose a report and press Show.':
@@ -932,7 +932,7 @@ AR = {
     'Credit B/F':
         'دائن منقول',
     'Credit C/F':
-        'دائن مُرحّل',
+        'دائن محفوظ',
     'Ctrl+F  |  searches every column; amounts and dates work with or without , and -':
         'Ctrl+F  |  يبحث في كل الأعمدة؛ المبالغ والتواريخ تعمل مع أو بدون الفاصلة والشرطة',
     'Cur.':
@@ -983,7 +983,7 @@ AR = {
         'قص',
     'DOE date rates:':
         'أسعار تاريخ فروقات الصرف:',
-    'DOE posting date':
+    'DOE entry date':
         'تاريخ قيد فروقات الصرف',
     'Daily Average':
         'المتوسط اليومي',
@@ -1052,7 +1052,7 @@ AR = {
             '.'),
     'Default currency':
         'العملة الافتراضية',
-    'Default posting accounts - used when a document does not name an account':
+    'Default accounts - used when a document does not name an account':
         'حسابات القيد الافتراضية - تُستعمل عندما لا يحدد المستند حساباً',
     'Delete':
         'حذف',
@@ -1094,7 +1094,7 @@ AR = {
         'حذف سطر الكشف المختار؟',
     'Delete this expense and its journal entry?':
         'حذف هذا المصروف وقيده؟',
-    'Delete this unposted asset from the register?':
+    'Delete this asset from the register?':
         'حذف هذا الأصل غير المقيّد من السجل؟',
     'Deleted or cancelled purchases cannot be edited':
         'لا يمكن تعديل المشتريات المحذوفة أو الملغاة',
@@ -1592,9 +1592,9 @@ AR = {
         'استيراد الضريبة',
     'Import from Excel':
         'استيراد من Excel',
-    'Include Review':
+    'Include not saved':
         'تضمين قيد المراجعة',
-    'Include Review documents':
+    'Include documents not saved':
         'تضمين المستندات قيد المراجعة',
     'Include draft payroll (preview only)':
         'تضمين الرواتب المسودة (معاينة فقط)',
@@ -1840,7 +1840,7 @@ AR = {
         'المبيعات / المشتريات الشهرية',
     'Monthly maximum':
         'الحد الأقصى الشهري',
-    'Monthly posting by account is in tab 3.':
+    'Monthly depreciation by account is in tab 3.':
         'القيد الشهري حسب الحساب في التبويب 3.',
     'Months Total':
         'مجموع الأشهر',
@@ -1903,7 +1903,7 @@ AR = {
     'Nationality':
         'الجنسية',
     ("Need approval (users without 'Can approve' save them as drafts; another user with 'Can app"
-        "rove' posts them):"):
+        "rove' saves them):"):
         ('تحتاج موافقة (المستخدمون بلا «يمكنه الموافقة» يحفظونها كمسودة؛ ومستخدم آخر لديه «يمكنه الم'
             'وافقة» يقيّدها):'),
     'Needs attention':
@@ -2002,9 +2002,9 @@ AR = {
         'لا أسطر للتصدير',
     'No positive budget line to save':
         'لا سطر موازنة موجب للحفظ',
-    'No posted income or expense actuals in the report year':
+    'No saved income or expense actuals in the report year':
         'لا إيرادات أو مصاريف فعلية مقيّدة في سنة التقرير',
-    'No posted income or expense data to project':
+    'No saved income or expense data to project':
         'لا بيانات إيرادات أو مصاريف مقيّدة للإسقاط',
     ('No readable item row was found. Enter the item name to create it in Inventory now, or Canc'
         'el to enter it manually later.'):
@@ -2073,7 +2073,7 @@ AR = {
         'لم يوجد OneDrive على هذا الحاسوب. اختر مجلد USB أو شبكة عبر استعراض...',
     'Only':
         'فقط',
-    'Only a posted invoice can be returned. Cancellation is a separate action.':
+    'Only a saved invoice can be returned. Cancellation is a separate action.':
         'يمكن إرجاع فاتورة مقيّدة فقط. الإلغاء إجراء منفصل.',
     'Only purchase and expense VAT can be marked non-deductible':
         'يمكن اعتبار ضريبة المشتريات والمصاريف فقط غير قابلة للحسم',
@@ -2112,9 +2112,9 @@ AR = {
         'فتح في قارئ PDF',
     'Open the invoice to duplicate first (Find No.)':
         'افتح الفاتورة المراد نسخها أولاً (البحث بالرقم)',
-    'Open the posted invoice first (Find), then press Return.':
+    'Open the saved invoice first (Find), then press Return.':
         'افتح الفاتورة المقيّدة أولاً (بحث) ثم اضغط مرتجع.',
-    'Open the posted purchase invoice first (Find), then press Return.':
+    'Open the saved purchase invoice first (Find), then press Return.':
         'افتح فاتورة الشراء المقيّدة أولاً (بحث) ثم اضغط مرتجع.',
     'Open this invoice? The lines you are typing now will be cleared.':
         'فتح هذه الفاتورة؟ ستُمسح الأسطر التي تكتبها الآن.',
@@ -2232,7 +2232,7 @@ AR = {
         'حساب ضريبة الرواتب',
     'Payroll access':
         'صلاحية الرواتب',
-    ('Payroll entries come from the payroll: posted payroll is changed by a new payroll or a jou'
+    ('Payroll entries come from the payroll: saved payroll is changed by a new payroll or a jou'
         'rnal voucher.'):
         'قيود الرواتب تأتي من الرواتب: الرواتب المقيّدة تُعدّل برواتب جديدة أو بقيد يومية.',
     'Payroll sheet':
@@ -2267,8 +2267,6 @@ AR = {
         'محل الولادة',
     'Place of birth':
         'محل الولادة',
-    'Post':
-        'تقييد',
     "Save All to Accounting": "تقييد الكل",
     "Save All Accounts": "تقييد كل الحسابات",
     "Save DOE": "تقييد فروقات الصرف",
@@ -2276,19 +2274,16 @@ AR = {
     "Save Entry for Selected Account": "تقييد قيد للحساب المختار",
     "Save Line": "تقييد السطر",
     "Save Monthly Variation": "تقييد التغير الشهري",
-    "Save Payroll": "تقييد الرواتب",
     "Save Provision": "تقييد المؤونة",
     "Save Return / Credit Note": "تقييد مرتجع / إشعار دائن",
     "Save Selected to Accounting": "تقييد المختار في المحاسبة",
     "Save Settlement Voucher": "تقييد قيد التسوية",
     "Save selected period": "تقييد الفترة المختارة",
-    'Post this payroll to the General Journal? Posted payroll cannot be edited.':
+    'Save this payroll to the General Journal? Saved payroll cannot be edited.':
         'تقييد هذه الرواتب في دفتر اليومية العام؟ لا يمكن تعديل الرواتب المقيّدة.',
-    ('Posted depreciation is shown separately from the unposted schedule; amounts remain in each'
+    ('Saved depreciation is shown separately from the schedule not saved yet; amounts remain in each'
         " asset's currency."):
         'الاستهلاك المقيّد يظهر منفصلاً عن الجدول غير المقيّد؛ المبالغ تبقى بعملة كل أصل.',
-    'Posting accounts':
-        'حسابات القيد',
     'Prepared by':
         'أعدّه',
     'Press Build from the books.':
@@ -2699,7 +2694,7 @@ AR = {
         'حفظ للشركة',
     'Save the filled form':
         'حفظ النموذج المعبأ',
-    'Save the sheet first; only saved (draft) payrolls are posted.':
+    'Save the sheet first; only saved (draft) payrolls are saved.':
         'احفظ الكشف أولاً؛ تُقيّد الرواتب المحفوظة (المسودة) فقط.',
     'Saved':
         'محفوظ',
@@ -2799,7 +2794,7 @@ AR = {
         'اختر حساباً أولاً',
     'Select an account first (click it), then Edit':
         'اختر حساباً أولاً (انقر عليه) ثم تعديل',
-    'Select an account line (grey) or choose the account, or nothing is left to post':
+    'Select an account line (grey) or choose the account, or nothing is left to save':
         'اختر سطر حساب (رمادي) أو اختر الحساب، أو لا يبقى شيء للتقييد',
     'Select an adjustment first':
         'اختر تسوية أولاً',
@@ -2837,7 +2832,7 @@ AR = {
             'أدناه، ثم طبّقه على المختار.'),
     'Select the accounts first (Ctrl / Shift or drag the mouse for several)':
         'اختر الحسابات أولاً (Ctrl / Shift أو اسحب الفأرة لعدة حسابات)',
-    'Select the accounts to post':
+    'Select the accounts to save':
         'اختر الحسابات المراد تقييدها',
     'Select the documents to approve':
         'اختر المستندات للموافقة',
@@ -2931,7 +2926,7 @@ AR = {
         'الزوج/الزوجة يعمل',
     'Spread Annual over 12 Months':
         'توزيع السنوي على 12 شهراً',
-    'Standard Posting Accounts':
+    'Standard Accounts':
         'حسابات القيد المعتمدة',
     'Start':
         'البداية',
@@ -3068,7 +3063,7 @@ AR = {
     'The selected invoice could not be found':
         'تعذر إيجاد الفاتورة المختارة',
     ('The source PDF will be saved as an attachment to this register item. Creating this registe'
-        'r item does not post a journal entry or stock movement.'):
+        'r item does not save a journal entry or stock movement.'):
         'يُحفظ PDF المصدر كمرفق لهذا الأصل. إنشاء السجل لا يقيّد قيداً ولا حركة مخزون.',
     'The tax adviser checked the payroll and VAT rules of this company against Lebanese law.':
         'تحقق المستشار الضريبي من قواعد الرواتب والضريبة لهذه الشركة وفق القانون اللبناني.',
@@ -3093,7 +3088,7 @@ AR = {
         'هذا القيد آلي (افتتاحي، إقفال، استهلاك أو تغير مخزون) وليس له شاشة تعديل. صححه بقيد يومية.',
     'This invoice has no item lines, so a quantity-reviewed return cannot be safely created.':
         'لا أسطر أصناف في هذه الفاتورة، لذا لا يمكن إنشاء مرتجع بالكميات بأمان.',
-    'This payroll is posted and cannot be changed.':
+    'This payroll is saved and cannot be changed.':
         'هذه الرواتب مقيّدة ولا يمكن تغييرها.',
     'This screen is hidden for this company or for you (Settings > Accounting Settings).':
         'هذه الشاشة مخفية لهذه الشركة أو لك (الإعدادات > إعدادات المحاسبة).',
@@ -3517,12 +3512,12 @@ AR.update({
     "split with your accountant. Tax applies only above the taxable threshold.":
         "سياسة ضريبة الرواتب المعتمدة هنا: لا تنزيل عن الزوج/الزوجة إذا كان يعمل؛ نصف التنزيل عن الأولاد. "
         "أكّد هذا التوزيع مع محاسبك. تطبّق الضريبة فقط فوق الحد الخاضع.",
-    "Roles: Admin = everything; Accountant = enter and post; Viewer = read only. New non-admin users are valid for 1 year; "
+    "Roles: Admin = everything; Accountant = enter and save; Viewer = read only. New non-admin users are valid for 1 year; "
     "leave 'Valid until' empty for no expiry. Payroll and VAT access can be removed per user. 'Can delete' allows "
-    "deleting drafts (new users: off); only the administrator deletes a posted document.":
-        "الأدوار: مدير النظام = كل شيء؛ محاسب = إدخال وترحيل؛ مشاهد = قراءة فقط. المستخدمون الجدد من غير المدراء صالحون "
+    "deleting drafts (new users: off); only the administrator deletes a saved document.":
+        "الأدوار: مدير النظام = كل شيء؛ محاسب = إدخال وحفظ؛ مشاهد = قراءة فقط. المستخدمون الجدد من غير المدراء صالحون "
         "لسنة واحدة؛ اترك 'صالح حتى' فارغاً لعدم الانتهاء. يمكن سحب صلاحية الرواتب والضريبة لكل مستخدم. "
-        "'يمكنه الحذف' يسمح بحذف المسودات (المستخدمون الجدد: معطّل)؛ وحده مدير النظام يحذف مستنداً مرحّلاً.",
+        "'يمكنه الحذف' يسمح بحذف المسودات (المستخدمون الجدد: معطّل)؛ وحده مدير النظام يحذف مستنداً محفوظاً.",
     "Reference amounts only. Load Lebanese Law to apply them to this company-year; edit the period table above to customize. "
     "2024: Decrees 12599/12772 \u00b7 2025: Decree 422 / CNSS memo 793 \u00b7 2026: Decree 2923 / CNSS memo 831.":
         "مبالغ مرجعية فقط. اضغط تحميل القانون اللبناني لتطبيقها على هذه الشركة والسنة؛ عدّل جدول الفترات أعلاه للتخصيص. "
@@ -3534,9 +3529,9 @@ AR.update({
         "(RV-2026-000012)؛ الأرقام المكتوبة يدوياً أو المستوردة تبقى. المستندات في دفاتر مقفلة أو سنة مقفلة أو فصل "
         "حُفظ تصريحه الضريبي تحتفظ بأرقامها. تؤخذ نسخة أمان أولاً ويحفظ سجل التدقيق كل رقم قديم -> جديد.",
     "Payroll accounts (salaries 6311 / 6316, employer NSSF 6351, salary tax 4411, NSSF 4311) are set in Payroll > Tax & NSSF "
-    "Settings > Standard Posting Accounts.":
+    "Settings > Standard Accounts.":
         "حسابات الرواتب (الرواتب 6311 / 6316، ضمان صاحب العمل 6351، ضريبة الرواتب 4411، الضمان 4311) تحدد في "
-        "الرواتب > إعدادات الضريبة والضمان > حسابات الترحيل المعتمدة.",
+        "الرواتب > إعدادات الضريبة والضمان > الحسابات المعتمدة.",
     "Item Code: type the code or press F2 in the cell. Issues and adjustments - use automatic cost; receipts and opening stock "
     "need a unit cost.":
         "رمز الصنف: اكتب الرمز أو اضغط F2 في الخانة. الإخراج والتسويات - تستعمل الكلفة التلقائية؛ الإدخال ومخزون أول "
@@ -3557,12 +3552,12 @@ AR.update({
         "مخزون كل صنف ويسجّل مخزون آخر المدة المجرود: البضائع 37 مقابل 6051 / 6052، المواد الأولية 31 مقابل 6151 / "
         "6152، الإنتاج قيد التنفيذ 33 مقابل 7211، المنتجات 35 مقابل 7255 (حساب مخزون الصنف). يُنشأ تلقائياً عند "
         "إقفال السنة، ويصبح مخزون آخر المدة مخزون أول المدة للسنة التالية.",
-    "End of service: last salary x years of service, less the end-of-service contributions paid (Nanza's posted payroll + "
+    "End of service: last salary x years of service, less the end-of-service contributions paid (Nanza's saved payroll + "
     "'contributions before Nanza' on the employee). Save Provision brings 1552.1 to that amount (Dr 6355 / Cr 1552.1, or "
     "Dr 1552.1 / Cr 7552.2 when it goes down). Annual leave: 15 days a year unless set on the employee; the value is the "
     "balance x monthly salary / 30.":
-        "تعويض نهاية الخدمة: آخر راتب x سنوات الخدمة، ناقص اشتراكات نهاية الخدمة المدفوعة (الرواتب المرحّلة في نانزا + "
-        "'الاشتراكات قبل نانزا' على الموظف). ترحيل المؤونة يوصل 1552.1 إلى هذا المبلغ (مدين 6355 / دائن 1552.1، أو "
+        "تعويض نهاية الخدمة: آخر راتب x سنوات الخدمة، ناقص اشتراكات نهاية الخدمة المدفوعة (الرواتب المحفوظة في نانزا + "
+        "'الاشتراكات قبل نانزا' على الموظف). حفظ المؤونة يوصل 1552.1 إلى هذا المبلغ (مدين 6355 / دائن 1552.1، أو "
         "مدين 1552.1 / دائن 7552.2 عند الانخفاض). الإجازة السنوية: 15 يوماً في السنة ما لم تحدد على الموظف؛ القيمة هي "
         "الرصيد x الراتب الشهري / 30.",
 })
@@ -3652,7 +3647,7 @@ AR.update({
     "Audit trail intact": "سجل التدقيق سليم",
     "Debit = credit in every journal entry": "المدين = الدائن في كل قيد",
     "Every entry has amounts": "كل قيد فيه مبالغ",
-    "Every posted invoice, receipt / payment, expense and payroll has its journal entry": "كل فاتورة وسند قبض / دفع ومصروف وراتب مرحّل له قيده",
+    "Every saved invoice, receipt / payment, expense and payroll has its journal entry": "كل فاتورة وسند قبض / دفع ومصروف وراتب محفوظ له قيده",
     "Every invoice, receipt / payment and expense entry has its document": "كل قيد فاتورة وسند ومصروف له مستنده",
     "The lines add up to the subtotal": "مجموع الأسطر يساوي المجموع",
     "Each invoice entry carries the invoice total": "قيد كل فاتورة يحمل إجمالي الفاتورة",
@@ -3734,11 +3729,11 @@ AR.setdefault("Page", "صفحة")
 PATTERNS = PATTERNS + ((r"Period (\S+) - (\S+)", "الفترة {1} - {2}"),)
 # 2.9.120: posting rules learned, classification, optional Azure reader
 for _english, _arabic in {
-    "Posting rules (learned from your invoices)": "قواعد القيد (متعلَّمة من فواتيرك)",
-    "Each supplier's next invoice is filled the way you posted its last one (account, VAT, department, how it was paid). "
+    "Entry rules (learned from your invoices)": "قواعد القيد (متعلَّمة من فواتيرك)",
+    "Each supplier's next invoice is filled the way you saved its last one (account, VAT, department, how it was paid). "
     "Only a suggestion: you check it before Save.":
         "تُعبّأ فاتورة كل مورد التالية كما قيّدت فاتورته السابقة (الحساب، الضريبة، القسم، طريقة الدفع). مجرد اقتراح: تراجعه قبل الحفظ.",
-    "Show Posting Rules": "عرض قواعد القيد", "Posting Rules": "قواعد القيد",
+    "Show Entry Rules": "عرض قواعد القيد", "Entry Rules": "قواعد القيد",
     "What the program learned from the invoices you saved. Delete a rule to stop it (it is learned again from the next invoice saved).":
         "ما تعلّمه البرنامج من الفواتير التي حفظتها. احذف قاعدة لإيقافها (يتعلّمها من جديد من الفاتورة التالية المحفوظة).",
     "Screen": "الشاشة", "Supplier": "المورد", "Found by": "وُجد بواسطة", "Account": "الحساب", "VAT A/C": "حساب الضريبة",
@@ -3763,8 +3758,8 @@ for _english, _arabic in {
 }.items():
     AR.setdefault(_english, _arabic)
 PATTERNS = PATTERNS + (
-    (r"Posted like (.+) of (.+) \(learned from (\d+) invoice\(s\)\) - check before Save", "قُيّدت مثل {1} من {2} (متعلَّمة من {3} فاتورة) - راجعها قبل الحفظ"),
-    (r"Posted like (.+) of (.+) \(learned from (\d+) expense\(s\)\) - check before Save", "قُيّدت مثل {1} من {2} (متعلَّمة من {3} مصروف) - راجعها قبل الحفظ"),
+    (r"Saved like (.+) of (.+) \(learned from (\d+) invoice\(s\)\) - check before Save", "قُيّدت مثل {1} من {2} (متعلَّمة من {3} فاتورة) - راجعها قبل الحفظ"),
+    (r"Saved like (.+) of (.+) \(learned from (\d+) expense\(s\)\) - check before Save", "قُيّدت مثل {1} من {2} (متعلَّمة من {3} مصروف) - راجعها قبل الحفظ"),
     (r"Account (\S+) suggested \((.+), (\d+%) sure\) - check before Save", "الحساب {1} مقترح ({2}، بثقة {3}) - راجعه قبل الحفظ"),
     (r"Used this month: (\d+) of (\d+) pages", "المستعمل هذا الشهر: {1} من {2} صفحة"),
     (r"(\d+) rule\(s\)", "{1} قاعدة"),
@@ -3791,7 +3786,7 @@ PATTERNS = PATTERNS + (
      "{1}: المتبقي غير المسدد {2} {3} فقط - خصّص هذا المبلغ كحد أقصى؛ الباقي يبقى دفعة مسبقة على الحساب"),
     (r"No EUR exchange rate is entered: enter the EUR rate first \(Settings > Exchange Rates\), so the amounts and the VAT of this EUR document are converted at a real rate",
      "لا يوجد سعر صرف لليورو: أدخل سعر اليورو أولاً (الإعدادات > أسعار الصرف) لتُحوَّل مبالغ وضريبة هذا المستند باليورو بسعر حقيقي"),
-    (r"Posted like (.+) of (.+) \(learned from (\d+) invoice\(s\)\)", "قُيّدت مثل {1} من {2} (متعلَّمة من {3} فاتورة)"),
+    (r"Saved like (.+) of (.+) \(learned from (\d+) invoice\(s\)\)", "قُيّدت مثل {1} من {2} (متعلَّمة من {3} فاتورة)"),
 )
 AR.setdefault("A past date shows what was open on that date (receipts / payments after it are not counted); a future date shows the expected lateness if no further payment is made.",
               "التاريخ الماضي يعرض ما كان مفتوحاً في ذلك التاريخ (لا تُحتسب المقبوضات / المدفوعات بعده)؛ التاريخ المستقبلي يعرض التأخير المتوقع إذا لم يُدفع شيء آخر.")
@@ -3799,7 +3794,7 @@ AR.setdefault("With the auditor's report", "مع تقرير مدقق الحسا�
 
 # Purchase-cost and preparation-review controls.
 AR.update({
-    "Posting currency": "عملة القيد", "LBP per USD": "ليرة لبنانية لكل دولار",
+    "Entry currency": "عملة القيد", "LBP per USD": "ليرة لبنانية لكل دولار",
     "Enter the reviewed exchange rate for these costs.": "أدخل سعر الصرف المراجع لهذه الكلف.",
     "Cost component": "نوع الكلفة", "USD amount": "المبلغ بالدولار", "LBP amount": "المبلغ بالليرة",
     "Allocation": "التوزيع", "VAT return, excluded from item cost": "للتصريح الضريبي، خارج كلفة الأصناف",
@@ -3815,7 +3810,7 @@ AR.update({
     "Earlier-quarter errors": "أخطاء الأرباع السابقة", "Documents blocking filing": "مستندات تمنع إتمام التصريح",
     "Excluded draft documents": "مستندات مسودة مستبعدة", "Difference (expected zero)": "الفرق (المتوقع صفر)",
     "Original amount": "المبلغ الأصلي", "Source currency": "العملة الأصلية", "Conversion factor": "معامل التحويل",
-    "Converted amount": "المبلغ المحوّل", "Posted purchase costs": "كلف الشراء المقيّدة",
+    "Converted amount": "المبلغ المحوّل", "Saved purchase costs": "كلف الشراء المقيّدة",
 })
 
 AR.update({
@@ -3825,7 +3820,7 @@ AR.update({
     "Reverse salary payment": "عكس دفعة الراتب", "Reverse": "عكس الدفعة",
     "Reversal date (DD-MM-YYYY)": "تاريخ عكس الدفعة (يوم-شهر-سنة)",
     "Save the payroll to accounting before recording its payment": "احفظ الراتب في المحاسبة قبل تسجيل دفعته",
-    "Select a posted payroll record first": "اختر راتباً مرحّلاً أولاً",
+    "Select a saved payroll record first": "اختر راتباً محفوظاً أولاً",
     "Enter the customs broker / payee name": "أدخل اسم المخلّص الجمركي / المستفيد",
     "Additional cash benefits are taxable by default. Use the existing statutory categories for exemptions; changing an account does not change tax or NSSF.":
         "الدفعات النقدية الإضافية خاضعة افتراضياً. استخدم الفئات القانونية للإعفاءات؛ تغيير الحساب لا يغيّر الضريبة أو الضمان.",
@@ -3845,7 +3840,7 @@ AR.update({
     "Customer / supplier": "العميل / المورد", "Valid until (optional)": "صالح حتى (اختياري)",
     "Payment / delivery terms": "شروط الدفع / التسليم", "Received": "مستلم", "Invoiced": "مفوتر",
     "Item code (optional)": "رمز الصنف (اختياري)", "Receive goods": "استلام بضاعة", "Save receipt": "حفظ الاستلام",
-    "Receipt reference": "مرجع الاستلام", "Create draft — do not post": "إنشاء مسودة دون ترحيل",
+    "Receipt reference": "مرجع الاستلام", "Create draft — do not save": "إنشاء مسودة دون حفظ",
     "Supplier invoice no. (purchases)": "رقم فاتورة المورد (المشتريات)", "Supplier tax ID": "رقم المورد الضريبي",
     "Invoice draft": "مسودة فاتورة", "Not saved": "لم يتم الحفظ",
     "Matched item line": "سطر الصنف المطابق", "Linked Sales Invoice": "فاتورة المبيعات المرتبطة",
@@ -3881,10 +3876,10 @@ AR.update({  # 2.9.134 (layout headings)
 })
 
 AR.update({  # linked supplier/VAT details in fixed-asset entry
-    'Linked supplier invoice (shown from the posted Assets purchase invoice)': 'فاتورة المورد المرتبطة (من فاتورة شراء الأصول المرحلة)',
+    'Linked supplier invoice (shown from the saved Assets purchase invoice)': 'فاتورة المورد المرتبطة (من فاتورة شراء الأصول المحفوظة)',
     'VAT amount': 'مبلغ الضريبة',
-    'Enter a posted Assets purchase invoice ID above to show its supplier and VAT details.':
-        'أدخل رقم فاتورة شراء أصول مرحلة أعلاه لعرض المورد وتفاصيل الضريبة.',
+    'Enter a saved Assets purchase invoice ID above to show its supplier and VAT details.':
+        'أدخل رقم فاتورة شراء أصول محفوظة أعلاه لعرض المورد وتفاصيل الضريبة.',
     'To edit supplier or VAT, edit this linked purchase invoice.':
         'لتعديل المورد أو الضريبة، عدّل فاتورة الشراء المرتبطة.',
 })
@@ -3973,12 +3968,18 @@ AR.update({
     'Paid from A/C': 'مدفوع من حساب',
     'Department and Project': 'القسم والمشروع',
     'Switch language': 'تغيير اللغة',
-    'Sales/Purchases: posted documents. Expenses/Net profit: posted ledger. Overdue: today.': 'المبيعات والمشتريات: مستندات مرحلة. المصاريف وصافي الربح: الأستاذ المرحل. المتأخرات: بتاريخ اليوم.',
+    'Sales/Purchases: saved documents. Expenses/Net profit: ledger. Overdue: today.': 'المبيعات والمشتريات: مستندات محفوظة. المصاريف وصافي الربح: دفتر الأستاذ. المتأخرات: بتاريخ اليوم.',
     'Switching language reloads the current document. Unsaved changes will be discarded. Continue?': 'تغيير اللغة يعيد فتح المستند الحالي. ستُفقد التعديلات غير المحفوظة. هل تريد المتابعة؟',
 })
 
 # Pilot closure: application-owned captions use the selected language.
-AR.update({'Fill in': 'لغة التعبئة', 'Stock below zero': 'مخزون سالب', 'Show in the inventory screens': 'يظهر في الشاشات', 'New item on a purchase: ask for': 'صنف جديد في المشتريات: اطلب', 'Licence of this installation': 'ترخيص البرنامج', 'Family changes': 'الوضع العائلي', 'Married during the year': 'تزوّج خلال السنة', 'Employee register': 'سجل المستخدمين', 'Official forms details': 'معلومات النماذج الرسمية', 'Monthly Payroll Sheet': 'الحركة الشهرية', 'Income not subject to income tax': 'إيراد غير خاضع لضريبة الدخل - السبب القانوني', 'Show the tick "Not deductible for income tax"': 'غير مقبول ضريبياً" on the entry screens', 'Loading': 'جارٍ التحميل…', 'Updating preview': 'تحديث المعاينة…', 'Preparing complete export': 'تحضير التصدير الكامل…', 'Auto-send at 6pm': 'إرسال تلقائي: requires a configured messaging gateway', 'Preparing local preview': 'تحضير المعاينة…', 'Review then copy. Nothing is sent automatically.': 'راجع النص ثم انسخه.', '30-day cash illustration': 'تقدير نقدي ٣٠ يوماً', 'Copied': 'تم النسخ', 'Posted P&L only; preceding equal-length period': 'حسابات مرحّلة فقط', '6pm local reminder': 'تذكير الساعة ٦ (البرنامج مفتوح)', 'Loading board': 'تحميل اللوحة…', 'I reviewed all mappings; empty groups mean confirmed zero': 'راجعت الربط'})
+AR.update({'Lock Period': 'قفل الفترة', 'Save Selected': 'حفظ المحدد', 'NEW': 'جديد', 'Select the invoices that are not saved yet': 'اختر الفواتير غير المحفوظة بعد', 'Locked to': 'مقفل حتى', 'No period is locked': 'لا فترة مقفلة', 'Lock up to': 'القفل حتى', 'Open all periods': 'فتح كل الفترات', 'Not saved': 'غير محفوظ', 'NOT SAVED': 'غير محفوظ',
+    'Nothing dated in a locked period can be saved, edited or deleted. Choose the last day to lock; an earlier day opens the months after it.':
+        'لا يمكن حفظ أو تعديل أو حذف أي مستند تاريخه ضمن فترة مقفلة. اختر آخر يوم للقفل؛ اختيار يوم أبكر يفتح الأشهر التي بعده.',
+    'Open all periods? They can then be changed again. A safety backup is made first.': 'فتح كل الفترات؟ يمكن بعدها تعديلها. تُنشأ نسخة احتياطية أولاً.',
+    'Every payroll of this month is already saved.': 'كل رواتب هذا الشهر محفوظة.', 'Saved only': 'المحفوظ فقط', 'Saved + Not saved': 'المحفوظ وغير المحفوظ', 'Not saved only': 'غير المحفوظ فقط',
+    'Saved Only': 'المحفوظ فقط'})
+AR.update({'Fill in': 'لغة التعبئة', 'Stock below zero': 'مخزون سالب', 'Show in the inventory screens': 'يظهر في الشاشات', 'New item on a purchase: ask for': 'صنف جديد في المشتريات: اطلب', 'Licence of this installation': 'ترخيص البرنامج', 'Family changes': 'الوضع العائلي', 'Married during the year': 'تزوّج خلال السنة', 'Employee register': 'سجل المستخدمين', 'Official forms details': 'معلومات النماذج الرسمية', 'Monthly Payroll Sheet': 'الحركة الشهرية', 'Income not subject to income tax': 'إيراد غير خاضع لضريبة الدخل - السبب القانوني', 'Show the tick "Not deductible for income tax"': 'غير مقبول ضريبياً" on the entry screens', 'Loading': 'جارٍ التحميل…', 'Updating preview': 'تحديث المعاينة…', 'Preparing complete export': 'تحضير التصدير الكامل…', 'Auto-send at 6pm': 'إرسال تلقائي: requires a configured messaging gateway', 'Preparing local preview': 'تحضير المعاينة…', 'Review then copy. Nothing is sent automatically.': 'راجع النص ثم انسخه.', '30-day cash illustration': 'تقدير نقدي ٣٠ يوماً', 'Copied': 'تم النسخ', 'Saved P&L only; preceding equal-length period': 'حسابات محفوظة فقط', '6pm local reminder': 'تذكير الساعة ٦ (البرنامج مفتوح)', 'Loading board': 'تحميل اللوحة…', 'I reviewed all mappings; empty groups mean confirmed zero': 'راجعت الربط'})
 
 # Pilot document captions; canonical storage values are unchanged.
 AR.update({"New Invoice": "فاتورة جديدة", "Item Description": "وصف الصنف", "Item Code (F2)": "رمز الصنف (F2)"})
@@ -4018,8 +4019,8 @@ AR.update({
     "Copy WhatsApp Summary": "نسخ ملخص واتساب", "Expenses by account": "المصاريف حسب الحساب", "Ageing by name": "أعمار الذمم حسب الاسم",
     "Possible duplicate invoices": "فواتير قد تكون مكررة", "Days between": "الفرق بالأيام", "Second invoice": "الفاتورة الثانية",
     "Second date": "التاريخ الثاني", "Income and expense accounts": "حسابات الإيرادات والمصاريف", "Ageing": "أعمار الذمم",
-    "No expenses are posted for this question.": "لا توجد مصاريف مرحّلة لهذا السؤال.",
-    "No income or expenses are posted in this period.": "لا توجد إيرادات أو مصاريف مرحّلة في هذه الفترة.",
+    "No expenses are saved for this question.": "لا توجد مصاريف محفوظة لهذا السؤال.",
+    "No income or expenses are saved in this period.": "لا توجد إيرادات أو مصاريف محفوظة في هذه الفترة.",
     "No possible duplicate invoices found.": "لا توجد فواتير مكررة.",
     "No entries were found on this account.": "لا توجد قيود على هذا الحساب.",
     "You do not have permission to view VAT.": "ليس لديك إذن لعرض الضريبة.",
@@ -4088,9 +4089,9 @@ AR.update({
     "GROSS PROFIT": "الربح الإجمالي", "Net profit": "صافي الربح", "NET PROFIT": "صافي الربح", "PROFIT BEFORE TAX": "الربح قبل الضريبة", "Revenue": "الإيرادات",
         "Operating expenses": "المصاريف التشغيلية",
     "HT + VAT = Total of every client and supplier, in USD and in LBP.": "القيمة + الضريبة = المجموع لكل عميل ومورد، بالدولار وبالليرة.",
-    "HT + VAT = Total. Every posted invoice and every sale or purchase entered as a journal voucher, in USD and in LBP; "
+    "HT + VAT = Total. Every saved invoice and every sale or purchase entered as a journal voucher, in USD and in LBP; "
     "credit notes deducted. Expenses entered without a supplier are not included.":
-        "القيمة + الضريبة = المجموع. كل فاتورة مرحّلة وكل بيع أو شراء مُدخل بسند قيد، بالدولار وبالليرة؛ إشعارات الدائن محسومة. المصاريف المدخلة من دون مورد غير مشمولة.",
+        "القيمة + الضريبة = المجموع. كل فاتورة محفوظة وكل بيع أو شراء مُدخل بسند قيد، بالدولار وبالليرة؛ إشعارات الدائن محسومة. المصاريف المدخلة من دون مورد غير مشمولة.",
     "No invoice": "بدون فاتورة", "entries in other currencies": "قيود بعملات أخرى", "entries dated outside the year": "قيود بتاريخ خارج السنة",
     "entries whose equivalent is not their amount": "قيود معادلها لا يساوي مبلغها", "Chart less profit card": "الرسم ناقص بطاقة الربح",
     "Journal vouchers without a client": "سندات قيد من دون عميل", "Journal vouchers without a supplier": "سندات قيد من دون مورد",
@@ -4114,7 +4115,7 @@ AR.update({
     "Paid to suppliers and expenses": "مدفوع للموردين والمصاريف", "Personnel charges": "أعباء المستخدمين", "Planned payments": "الدفعات المخططة",
     "Planned payments and loans - double-click a month": "الدفعات والقروض المخططة - انقر مرتين على شهر",
         "Taxes to pay (VAT, income tax)": "ضرائب للدفع (TVA، ضريبة الدخل)", "Taxes to pay": "ضرائب للدفع",
-    "Points of attention": "نقاط تحتاج إلى انتباه", "What to look at": "ما يجب مراجعته", "Posted without a budget line": "مرحّل من دون بند في الموازنة",
+    "Points of attention": "نقاط تحتاج إلى انتباه", "What to look at": "ما يجب مراجعته", "Saved without a budget line": "محفوظ من دون بند في الموازنة",
         "Without a budget": "من دون موازنة", "Against last year": "مقارنة بالسنة الماضية",
     "Profit and loss": "الأرباح والخسائر", "Reading": "القراءة", "Received from customers": "مقبوض من العملاء", "Reconcile Automatically": "مطابقة تلقائية",
         "Result to date": "النتيجة حتى تاريخه", "Results": "النتائج",
@@ -4134,8 +4135,8 @@ AR.update({
     "Variance = actual less budget. Favourable: more income or less cost than the budget.": "الفرق = الفعلي ناقص الموازنة. إيجابي: إيرادات أكثر أو كلفة أقل من الموازنة.",
     "A forecast is an estimate, not a guarantee.": "التوقع تقدير وليس ضمانة.",
         "There is stock in the books but no cost of sales: check the stock variation of the period.": "يوجد مخزون في الدفاتر من دون كلفة مبيعات: راجع تغيّر المخزون للفترة.",
-    "Posted entries on cash and banks (51 / 53), sorted by the account on the other side of the entry. Closing cash = the ledger balance.":
-        "القيود المرحّلة على الصندوق والمصارف (51 / 53) مصنفة حسب الحساب المقابل. النقد الختامي = رصيد الدفاتر.",
+    "Saved entries on cash and banks (51 / 53), sorted by the account on the other side of the entry. Closing cash = the ledger balance.":
+        "القيود المحفوظة على الصندوق والمصارف (51 / 53) مصنفة حسب الحساب المقابل. النقد الختامي = رصيد الدفاتر.",
     "Cash: collections and payments follow the collection and payment days above; old balances stay open; VAT, income tax, investments and loans count only as typed in the plan.":
         "النقد: التحصيل والدفع حسب الأيام أعلاه؛ الأرصدة القديمة تبقى مفتوحة؛ الضريبة والاستثمارات والقروض تُحتسب فقط كما كُتبت في الخطة.",
     "Attention: more than 5% worse than the budget, a loss, cash under one month of costs or under the minimum, "
@@ -4184,12 +4185,12 @@ PATTERNS += (
     (r"No company budget is saved for (\d{4}) in (\w+)\.", "لا توجد موازنة محفوظة لسنة {1} بعملة {2}."),
     (r"Company: (.+?)   Currency: (\w+)   Jan - (.+)", "الشركة: {1}   العملة: {2}   حتى {3}"),
         (r"Company: (.+?)   Currency: (\w+)   Period: Jan - (.+)", "الشركة: {1}   العملة: {2}   الفترة: حتى {3}"),
-    (r"Company: (.+?)   Currency: (\w+)   Start: posted books at (.+)", "الشركة: {1}   العملة: {2}   الانطلاق: الدفاتر المرحّلة في {3}"),
+    (r"Company: (.+?)   Currency: (\w+)   Start: books at (.+)", "الشركة: {1}   العملة: {2}   الانطلاق: الدفاتر في {3}"),
         (r"Company: (.+?)   Currency: (\w+)", "الشركة: {1}   العملة: {2}"),
     (r"Company: (.+?)   Period: (\S+) to (\S+)", "الشركة: {1}   الفترة: {2} إلى {3}"),
-    (r"Actual: posted entries Jan - (.+?)   Full-year forecast: actual months \+ the budget of the months left\.",
-        "الفعلي: القيود المرحّلة حتى {1}   توقع السنة: الأشهر الفعلية + موازنة الأشهر الباقية."),
-    (r"Actual: posted entries Jan - (.+?)   Full-year forecast: actual months \+ the average of the (\d+) actual month\(s\) for the months left\.",
-        "الفعلي: القيود المرحّلة حتى {1}   توقع السنة: الأشهر الفعلية + معدل {2} شهر للأشهر الباقية."),
+    (r"Actual: saved entries Jan - (.+?)   Full-year forecast: actual months \+ the budget of the months left\.",
+        "الفعلي: القيود المحفوظة حتى {1}   توقع السنة: الأشهر الفعلية + موازنة الأشهر الباقية."),
+    (r"Actual: saved entries Jan - (.+?)   Full-year forecast: actual months \+ the average of the (\d+) actual month\(s\) for the months left\.",
+        "الفعلي: القيود المحفوظة حتى {1}   توقع السنة: الأشهر الفعلية + معدل {2} شهر للأشهر الباقية."),
     (r"Nanza Accounting ([\d.]+)", "Nanza Accounting {1}"),
 )

@@ -160,7 +160,7 @@ def _forecast_months(actual, budget, month, method):
 def budget_performance(db, options, prior_db=None, home_db=None):
     year, month = _period(options); currency = _currency(db, options)
     actual = monthly_accounts(db, year, currency); budget = monthly_budget((db, home_db), year, currency)
-    if not actual and not budget: raise ValueError(f"No posted income or expense and no budget in {year} ({currency})")
+    if not actual and not budget: raise ValueError(f"No saved income or expense and no budget in {year} ({currency})")
     has_budget = bool(budget); method = str(options.get("forecast") or "budget")
     if not has_budget: method = "average"
     done = range(1, month + 1); forecast = _forecast_months(actual, budget, month, method)
@@ -212,14 +212,14 @@ def budget_performance(db, options, prior_db=None, home_db=None):
         sections.append({"short": "By account", "heading": f"By account, year to date ({currency})",
             "headers": ["Account", "Name", "Annual budget", "Budget YTD", "Actual YTD", "Variance", "Variance %", "Reading",
                                                                                          "Used", "Left for the year"], "rows": rows, "total_rows": []})
-        if unplanned: sections.append({"short": "Without a budget", "heading": "Posted without a budget line", "headers": ["Account", "Name", "Type", f"Actual YTD ({currency})"],
+        if unplanned: sections.append({"short": "Without a budget", "heading": "Saved without a budget line", "headers": ["Account", "Name", "Type", f"Actual YTD ({currency})"],
                                        "rows": sorted(unplanned, key=lambda r: -abs(r[3])), "total_rows": []})
     if before is not None:
         rows = [[label, _r(ytd[key]), _r(before[key]), _r(ytd[key] - before[key]), _show(_pct(ytd[key] - before[key], abs(before[key])))] for key, label, _b, _g in PL]
         sections.append({"short": "Against last year", "heading": f"Year to date against the same months of {year - 1}",
             "headers": ["Item", str(year), str(year - 1), "Change", "Change %"], "rows": rows, "total_rows": bold})
     how = "actual months + the budget of the months left" if method == "budget" else f"actual months + the average of the {month} actual month(s) for the months left"
-    meta = [f"Company: {_company(db)}   Currency: {currency}", f"Actual: posted entries Jan - {_name(year, month)}   Full-year forecast: {how}."]
+    meta = [f"Company: {_company(db)}   Currency: {currency}", f"Actual: saved entries Jan - {_name(year, month)}   Full-year forecast: {how}."]
     if not has_budget: meta.append(f"No company budget is saved for {year} in {currency}: the budget columns are empty (Financial Reports > Budget & Projection > Budget).")
     meta.append("Variance = actual less budget. Favourable: more income or less cost than the budget.")
     return {"title": f"Budget Performance {year}", "meta": meta, "sections": sections, "has_budget": has_budget, "year": year, "month": month, "currency": currency,
@@ -299,7 +299,7 @@ def cash_flow_statement(db, options, prior_db=None, home_db=None):
     sections.append({"short": "Cash and bank accounts", "heading": f"Cash and bank accounts at {display_date(_month_end(year, month))}",
         "headers": ["Account", "Name", f"Balance ({currency})"], "rows": detail, "total_rows": [len(detail) - 1]})
     meta = [f"Company: {_company(db)}   Currency: {currency}   Period: Jan - {_name(year, month)}",
-            "Posted entries on cash and banks (51 / 53), sorted by the account on the other side of the entry. Closing cash = the ledger balance."]
+            "Saved entries on cash and banks (51 / 53), sorted by the account on the other side of the entry. Closing cash = the ledger balance."]
     if negative: meta.append("Cash is negative at the end of: " + ", ".join(negative) + ". Check the opening balance and the missing receipts.")
     return {"title": f"Cash Flow Statement {year}", "meta": meta, "sections": sections, "year": year, "month": month, "currency": currency,
             "closing": float(closing[-1]), "operating": [float(v) for v in groups["operating"]]}
@@ -341,7 +341,7 @@ def rolling_forecast(db, options, prior_db=None, home_db=None):
     while history and not any(abs(v) > 0.004 for v in history[0][2].values()): history.pop(0)
     targets = [_step(year, month, i) for i in range(1, 13)]
     budgets = {y: monthly_budget((db, home_db), y, currency) for y in {t[0] for t in targets}}
-    if not history and not any(budgets.values()): raise ValueError(f"No posted income or expense up to {_name(year, month)} and no budget: there is nothing to forecast from")
+    if not history and not any(budgets.values()): raise ValueError(f"No saved income or expense up to {_name(year, month)} and no budget: there is nothing to forecast from")
     seasonal = len(history) == 12; known = {(y, m): lines for y, m, lines in history}
     average = {key: sum(lines[key] for _y, _m, lines in history) / len(history) if history else 0.0 for key, _e, _a in pm.LINES}
     balances = {"cash": 0.0, "customers": 0.0, "suppliers": 0.0}
@@ -416,7 +416,7 @@ def rolling_forecast(db, options, prior_db=None, home_db=None):
                     ["Customer collection days (from the open balance)", round(dso, 0)], ["Supplier payment days (from the open balance)", round(dpo, 0)],
                     [f"Customer balances older than the known months ({currency})", _r(old_customers)], [f"Supplier balances older than the known months ({currency})", _r(old_suppliers)],
                     [f"Minimum cash wanted ({currency})", floor]]}]
-    meta = [f"Company: {_company(db)}   Currency: {currency}   Start: posted books at {display_date(_month_end(year, month))}",
+    meta = [f"Company: {_company(db)}   Currency: {currency}   Start: books at {display_date(_month_end(year, month))}",
             "Cash: collections and payments follow the collection and payment days above; old balances stay open; VAT, income tax, investments and loans count only as typed in the plan.",
             "A forecast is an estimate, not a guarantee."]
     return {"title": f"12-Month Forecast from {labels[0]}", "meta": meta, "sections": sections, "months": base, "scenarios": {n: m for n, m in scenarios},
@@ -469,7 +469,7 @@ def top_parties(db, options, prior_db=None, home_db=None):
         result[side] = {"rows": [[r[0], float(r[3][0] + r[3][1])] for r in ranked], "total": float(grand)}
     meta = [f"Company: {_company(db)}   Period: {display_date(start)} to {display_date(end)}",
             *notes,
-            "HT + VAT = Total. Every posted invoice and every sale or purchase entered as a journal voucher, in USD and in LBP; credit notes deducted. "
+            "HT + VAT = Total. Every saved invoice and every sale or purchase entered as a journal voucher, in USD and in LBP; credit notes deducted. "
             "Expenses entered without a supplier are not included."]
     return {"title": "Top Clients and Suppliers", "meta": meta, "screen_notes": [*notes, meta[-1]], "sections": sections, "sides": result}
 

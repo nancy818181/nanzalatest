@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 
+from desktop_common import status_word, reports_changed  # 2.9.164
 from desktop_common import (  # 2.9.102: the names this module uses (no more 'import *')
     datetime, export_excel, filedialog, GOLD, json, LIGHT, messagebox, NAVY, tk
 )
@@ -102,6 +103,9 @@ class PayrollSheetMixin:
         editable = [k for k, _ in BASE_COLUMNS] + list(PL.ALLOWANCE_CODES)
         state = {"start": None, "end": None}
 
+        def shown(row):
+            row.setdefault("_display", {})["status"] = status_word(row.get("status")); return row
+
         def changed(iid, key, text):
             row = sheet.rows[iid]
             if row.get("status") == "posted":
@@ -109,7 +113,7 @@ class PayrollSheetMixin:
             row[key] = text.strip()
             if row.get("status") != "new": row["status"] = "changed"
             for k, _ in RESULT_COLUMNS[:-1]: row[k] = ""
-            return True
+            shown(row); return True
 
         sheet = EditableSheetLazy(self, window, columns, editable, changed, height=18)
 
@@ -120,9 +124,9 @@ class PayrollSheetMixin:
             except Exception as exc: return messagebox.showerror("Payroll sheet", str(exc), parent=window)
             state["start"], state["end"] = start, end
             sheet.clear()
-            for row in rows: sheet.insert(row)
+            for row in rows: sheet.insert(shown(row))
             info.config(text=f"{len(rows)} employee(s) in {month.get()}. Double-click a cell to type. Allowances: enter each amount in the taxable "
-                             f"or the not-taxable column; the R6 line is shown in brackets. Posted rows are locked.", fg=NAVY)
+                             f"or the not-taxable column; the R6 line is shown in brackets. Saved rows are locked.", fg=NAVY)
 
         def run(action):
             if not state["end"]: return
@@ -130,29 +134,25 @@ class PayrollSheetMixin:
             for iid, row in list(sheet.rows.items()):
                 if row.get("status") == "posted": continue
                 try:
-                    if action == "post":
-                        if row.get("status") != "draft" or not row.get("payroll_id"): continue
-                        result = self.client.post_payroll(int(row["payroll_id"])); row["status"] = "posted"
-                    else:
-                        payload = payload_for(row, state["end"])
-                        result = self.client.calculate_payroll(payload) if action == "calculate" else self.client.save_payroll(payload)
-                        for key, _ in RESULT_COLUMNS[:-1]: row[key] = _fmt(result.get(key))
-                        if action == "save": row["status"] = "draft"; row["payroll_id"] = result.get("id"); row["payroll_number"] = result.get("payroll_number")
+                    payload = payload_for(row, state["end"])
+                    result = self.client.calculate_payroll(payload) if action == "calculate" else self.client.save_payroll({**payload, "post": True})
+                    for key, _ in RESULT_COLUMNS[:-1]: row[key] = _fmt(result.get(key))
+                    if action == "save": row["status"] = "posted"; row["payroll_id"] = result.get("id"); row["payroll_number"] = result.get("payroll_number")
                     done += 1
                 except Exception as exc:
                     errors += 1; messages.append(f"{row['number']} {row['name']}: {exc}"); row["status"] = "error"
                     log.warning("Payroll sheet %s failed for %s", action, row["number"], exc_info=True)
-                sheet.refresh(iid)
+                shown(row); sheet.refresh(iid)
             text = f"{action.title()}: {done} done" + (f", {errors} error(s):\n" + "\n".join(messages[:8]) if errors else ".")
             info.config(text=text, fg=RED if errors else NAVY)
-            if action in ("save", "post"):
-                try: self.load_payroll()
+            if action == "save":
+                try: self.load_payroll(); reports_changed(self)
                 except Exception: log.debug("Payroll list not refreshed", exc_info=True)
 
-        def post_all():
-            drafts = sum(1 for r in sheet.rows.values() if r.get("status") == "draft")
-            if not drafts: return messagebox.showinfo("Payroll sheet", "Save the sheet first; only saved (draft) payrolls are posted.", parent=window)
-            if messagebox.askyesno("Payroll sheet", f"Save {drafts} payroll(s) to the General Journal?", parent=window): run("post")
+        def save_all():  # 2.9.164: one Save, in the books at once
+            waiting = sum(1 for r in sheet.rows.values() if r.get("status") != "posted")
+            if not waiting: return messagebox.showinfo("Payroll sheet", "Every payroll of this month is already saved.", parent=window)
+            if messagebox.askyesno("Payroll sheet", f"Save {waiting} payroll(s) to the General Journal?", parent=window): run("save")
 
         def export():
             if not sheet.rows: return
@@ -164,9 +164,9 @@ class PayrollSheetMixin:
             except Exception as exc: return messagebox.showerror("Payroll sheet", str(exc), parent=window)
             messagebox.showinfo("Payroll sheet", f"Saved: {path}", parent=window)
 
-        for text, command in (("Load", load), ("Calculate All", lambda: run("calculate")), ("Save All (draft)", lambda: run("save"))):
+        for text, command in (("Load", load), ("Calculate All", lambda: run("calculate"))):
             self.action_button(controls, text, command).pack(side="left", padx=4)
-        tk.Button(controls, text="Save All to Accounting", command=post_all, bg=GOLD, fg=NAVY, border=0, padx=14, pady=6, font=("Segoe UI", 9, "bold")).pack(side="left", padx=4)
+        tk.Button(controls, text="Save All", command=save_all, bg=GOLD, fg=NAVY, border=0, padx=14, pady=6, font=("Segoe UI", 9, "bold")).pack(side="left", padx=4)
         self.action_button(controls, "Export Excel", export).pack(side="left", padx=4)
         load()
         return window

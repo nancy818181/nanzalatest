@@ -109,9 +109,9 @@ def build(db, start, end, currency="USD", prior_db=None, language="en"):
         )
     if not actions:
         actions.append(
-            "راجع مطابقة الأرصدة والمستندات غير المرحّلة"
+            "راجع مطابقة الأرصدة والمستندات غير المحفوظة"
             if ar
-            else "Review reconciliations and unposted documents"
+            else "Review reconciliations and documents not saved"
         )
     result.update(
         title="لوحة الإدارة المالية" if ar else "Executive Financial Dashboard",

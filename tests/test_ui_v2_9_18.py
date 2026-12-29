@@ -455,7 +455,7 @@ class ProgramWindowFixesTest(unittest.TestCase):
         self._button(page, "Preview").invoke(); self._button(page, "Save DOE vouchers").invoke(); self.app.update()
         self.assertFalse([m for m in self.messages if m[0] in ("showerror", "showwarning")], self.messages)
         info = [m for m in self.messages if m[0] == "showinfo"][-1][1][1]
-        self.assertIn("Posted 2 LBP DOE voucher(s)", info); self.assertIn("EUR", info); self.assertIn("USD", info)
+        self.assertIn("Saved 2 LBP DOE voucher(s)", info); self.assertIn("EUR", info); self.assertIn("USD", info)
 
     def test_usd_books_doe_for_one_selected_currency(self):
         api = self.app.client; year = self.app.current_fiscal_year
@@ -475,7 +475,7 @@ class ProgramWindowFixesTest(unittest.TestCase):
         entries[0].delete(0, "end"); entries[0].insert(0, "100000")
         self._button(page, "Preview").invoke(); self._button(page, "Save DOE vouchers").invoke(); self.app.update()
         self.assertFalse([m for m in self.messages if m[0] in ("showerror", "showwarning")], self.messages)
-        self.assertIn("Posted 1 USD DOE voucher(s)", [m for m in self.messages if m[0] == "showinfo"][-1][1][1])
+        self.assertIn("Saved 1 USD DOE voucher(s)", [m for m in self.messages if m[0] == "showinfo"][-1][1][1])
         row = next(r for r in api.doe_candidates(f"30-09-{year}", "USD")["items"] if r["account"] == "531")
         self.assertAlmostEqual(float(row["carrying_usd"]), float(row["balance"]) / 100000, places=2)
 

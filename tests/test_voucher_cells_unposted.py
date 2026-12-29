@@ -60,12 +60,12 @@ class PostedAndUnpostedTest(unittest.TestCase):
         before = self.total()
         draft = self.db.save_journal_voucher(voucher(), lines("512", "101", "40"), self.admin["id"], defer_posting=True)["voucher"]
         rows = approvals.unposted(self.db)
-        self.assertEqual([(r["entry_id"], r["amount"], r["status"]) for r in rows], [(draft["id"], 40.0, "Draft")])
+        self.assertEqual([(r["entry_id"], r["amount"], r["status"]) for r in rows], [(draft["id"], 40.0, "Not saved")])
         self.assertEqual(self.total(), before)
         self.assertTrue(approvals.post_draft_voucher(self.db, draft["id"], self.admin, True)["posted"])
         self.assertEqual(approvals.unposted(self.db), [])
         self.assertEqual(self.total()[0], before[0] + 40); self.assertEqual(self.total()[1], before[1] + 40)
-        with self.assertRaisesRegex(ValueError, "not posted"): approvals.post_draft_voucher(self.db, draft["id"], self.admin, True)
+        with self.assertRaisesRegex(ValueError, "not saved"): approvals.post_draft_voucher(self.db, draft["id"], self.admin, True)
         with self.db.connect() as connection:
             self.assertEqual(connection.execute("SELECT COUNT(*) FROM audit_log WHERE action='post' AND entity_id=?", (draft["id"],)).fetchone()[0], 1)
 
@@ -74,7 +74,7 @@ class PostedAndUnpostedTest(unittest.TestCase):
         second = self.db.save_journal_voucher(voucher(), lines("512", "101", "30"), self.admin["id"], defer_posting=True)["voucher"]
         self.db.unpost_manual(first["id"], self.admin, reason="Synthetic"); approvals.hold(self.db, second["id"], self.admin["id"])
         self.assertEqual({r["entry_id"]: (r["amount"], r["status"]) for r in approvals.unposted(self.db)},
-                         {first["id"]: (70.0, "Unposted by administrator"), second["id"]: (30.0, "Waiting for approval")})
+                         {first["id"]: (70.0, "Taken out by the administrator"), second["id"]: (30.0, "Waiting for approval")})
         for entry in (first, second):
             with self.assertRaises(ValueError): approvals.post_draft_voucher(self.db, entry["id"], self.admin, True)
 

@@ -404,7 +404,7 @@ class PaymentsStore:
             if not row: raise KeyError("Payment not found")
             posted = self._payment_is_posted(db, payment_id)
         if posted and role != "admin":
-            raise PermissionError("Only an administrator can delete a posted receipt / payment. Edit it instead.")
+            raise PermissionError("Only an administrator can delete a saved receipt / payment. Edit it instead.")
         return self._delete_document("payment", payment_id, user_id)
 
     def update_payment(self, payment_id, item, user_id):
@@ -429,7 +429,7 @@ class PaymentsStore:
                 if 'department' in item or 'project' in item:
                     if self._dimension_ids(db,item)!=(row['department_id'],row['project_id']): changed.append('dimensions')
                 if changed:
-                    raise ValueError('Delete the taxable advance and enter a corrected receipt; only allocations can be edited on a posted taxable advance')
+                    raise ValueError('Delete the taxable advance and enter a corrected receipt; only allocations can be edited on a saved taxable advance')
                 if 'allocations' in item:self.save_allocations(payment_id,item['allocations'],user_id)
                 return payment_id
         return self._safe_replacement("payment", payment_id, item, user_id)
@@ -558,7 +558,7 @@ class PaymentsStore:
                 if amount <= 0: continue
                 invoice = db.execute("SELECT * FROM invoices WHERE id=?", (int(entry["invoice_id"]),)).fetchone()
                 if not invoice or invoice["party_id"] != payment["party_id"]: raise ValueError("Allocate only to documents of the same customer / supplier")
-                if invoice["status"] != "posted": raise ValueError("Allocate only to posted documents")
+                if invoice["status"] != "posted": raise ValueError("Allocate only to saved documents")
                 if invoice["currency"] != payment["currency"]: raise ValueError(f"{invoice['invoice_number']} is in {invoice['currency']}; the payment is in {payment['currency']}")
                 expected = settlement_kind.get((invoice["kind"], invoice["doc_subtype"] == "credit_note"))
                 if expected != payment["kind"]:

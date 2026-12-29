@@ -50,7 +50,7 @@ class DesktopOptionsTest(unittest.TestCase):
         from desktop_dimensions import DimensionsMixin
         var = lambda value: SimpleNamespace(get=lambda: value)
         v = {"account_from": var(""), "account_to": var(""), "date_from": var("01-01-2025"), "date_to": var("31-12-2025"), "print_date": var(""),
-             "first_column": var("account"), "second_column": var("none"), "summary_digits": var("4"), "posting": var("Posted only"),
+             "first_column": var("account"), "second_column": var("none"), "summary_digits": var("4"), "posting": var("Saved only"),
              "department": var("D01 - Sales; D03 - Office"), "project": var("All"), "branch": var("North; South")}
         app = SimpleNamespace(dimension_code=DimensionsMixin.dimension_code,
                               client=SimpleNamespace(branches=lambda: [{"id": 4, "name": "North"}, {"id": 5, "name": "South"}]))

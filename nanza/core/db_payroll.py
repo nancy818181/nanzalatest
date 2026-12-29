@@ -651,7 +651,7 @@ class PayrollStore:
             later=db.execute("SELECT period_date FROM payroll_records WHERE employee_id=? AND period_date>? AND substr(period_date,1,4)=? AND status='posted' ORDER BY period_date LIMIT 1",
                              (employee_id,self.month_end(period),period[:4])).fetchone()
             if later:
-                raise ValueError(f"Cannot change {period[:7]} payroll: later payroll {later['period_date']} is posted; its cumulative tax would become incorrect")
+                raise ValueError(f"Cannot change {period[:7]} payroll: later payroll {later['period_date']} is saved; its cumulative tax would become incorrect")
             # 2.9.126: an update keeps its record and its number; a number is allocated only for a new record.
             record_id=item.get("id") or item.get("payroll_id")
             if record_id not in (None,""):
@@ -663,7 +663,7 @@ class PayrollStore:
             else:
                 existing=db.execute("SELECT id,employee_id,period_date,status,payroll_number FROM payroll_records WHERE employee_id=? AND period_date=?",
                                     (employee_id,period)).fetchone()
-            if existing and existing["status"]=="posted": raise ValueError("Posted payroll cannot be changed")
+            if existing and existing["status"]=="posted": raise ValueError("Saved payroll cannot be changed")
             if existing: number=existing["payroll_number"]
             elif not number:
                 prefix=f"PAY-{period[:7].replace('-','')}-"; row=db.execute("SELECT payroll_number FROM payroll_records WHERE payroll_number LIKE ? ORDER BY payroll_number DESC LIMIT 1",
@@ -686,21 +686,26 @@ class PayrollStore:
         return next(row for row in self.list_payroll() if row["id"]==saved_id)
 
     @atomic
+    def save_payroll_in_books(self,item,user_id):
+        """2.9.164 (owner: no separate posting): Save enters the payroll in the General Journal at once - both, or nothing."""
+        return self.post_payroll(self.save_payroll(item,user_id)["id"],user_id)
+
+    @atomic
     def post_payroll(self,payroll_id,user_id):
         with self.connect() as db:
             record=db.execute("""SELECT p.*,e.full_name,e.salary_account employee_salary_account,
                 e.payable_account employee_payable_account,e.branch_id,e.employee_group FROM payroll_records p
                 JOIN employees e ON e.id=p.employee_id WHERE p.id=?""",(int(payroll_id),)).fetchone()
             if not record: raise KeyError("Payroll record not found")
-            if record["status"]=="posted": raise ValueError("Payroll is already posted")
+            if record["status"]=="posted": raise ValueError("Payroll is already saved")
             duplicate=db.execute("SELECT 1 FROM payroll_records WHERE employee_id=? AND substr(period_date,1,7)=? AND id<>? LIMIT 1",
                                  (record["employee_id"],record["period_date"][:7],record["id"])).fetchone()
-            if duplicate: raise ValueError("More than one payroll exists for this employee in this month; correct the duplicate before posting")
+            if duplicate: raise ValueError("More than one payroll exists for this employee in this month; correct the duplicate before saving")
             payload=dict(record); payload["allowances"]=self._record_allowances(record)
             payload["family_allowance_override"]=record["family_allowance"]
             current=self.calculate_payroll(payload)
             if abs(Decimal(str(current["income_tax_lbp"]))-Decimal(str(record["income_tax_lbp"] or 0)))>Decimal("0.01"):
-                raise ValueError("Payroll tax is outdated: recalculate and save this payroll before posting")
+                raise ValueError("Payroll tax is outdated: recalculate this payroll, then press Save")
             self._assert_period_open(record["period_date"])
             settings=self.payroll_settings_for(record["period_date"])
             mapping=dict(settings["manager_account_map"] if record["employee_group"]=="manager" else settings["employee_account_map"])

@@ -379,7 +379,7 @@ class OcrPageTests(unittest.TestCase):
         self.assertIsNone(result["vat"])
         self.assertIn("do not reconcile", result["notes"])
         self.assertIn("suggestion cleared", result["notes"])
-        self.assertIn("before posting", result["notes"])
+        self.assertIn("before saving", result["notes"])
 
     def test_tax_rate_and_registration_number_are_not_vat_amounts(self):
         extracted = ("Invoice No: 45\nDate: 15/03/2026\nSupplier Co\nVAT Number: 123456\n"

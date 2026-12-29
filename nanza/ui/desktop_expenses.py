@@ -241,7 +241,7 @@ class ExpensesMixin:
             code = data.get(key) or ""
             match = next((c for c in choices() if self.dimension_code(c) == code), None) if code else None
             if match: variable.set(match)
-        return (f"Posted like {rule.get('last_reference') or 'the last expense'} of {rule['label']} "
+        return (f"Saved like {rule.get('last_reference') or 'the last expense'} of {rule['label']} "
                 f"(learned from {rule['times']} expense(s)) - check before Save")
 
     @staticmethod

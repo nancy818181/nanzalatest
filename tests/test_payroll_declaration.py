@@ -230,7 +230,7 @@ class PayrollSheetTest(_Base):
             employees = lambda self: db.list_employees()
             payroll = lambda self, a=None, b=None: db.list_payroll(a, b)
             calculate_payroll = lambda self, item: db.calculate_payroll(item)
-            save_payroll = lambda self, item: db.save_payroll(item, 1)
+            save_payroll = lambda self, item: (db.save_payroll_in_books if item.get("post") else db.save_payroll)(item, 1)
             post_payroll = lambda self, pid: db.post_payroll(pid, 1)
 
         class App(desktop.PayrollSheetMixin, tk.Tk):
@@ -247,9 +247,8 @@ class PayrollSheetTest(_Base):
                 fake_now.now.return_value.strftime.return_value = "01-2026"
                 window = app.open_payroll_sheet()
             buttons = {w.cget("text"): w for w in window.winfo_children()[0].winfo_children() if isinstance(w, tk.Button)}
-            buttons["Calculate All"].invoke(); buttons["Save All (draft)"].invoke()
-            self.assertEqual(db.list_payroll()[0]["status"], "draft")
-            with patch("desktop_payroll_sheet.messagebox.askyesno", return_value=True): buttons["Save All to Accounting"].invoke()
+            buttons["Calculate All"].invoke(); self.assertEqual(db.list_payroll(), [])
+            with patch("desktop_payroll_sheet.messagebox.askyesno", return_value=True): buttons["Save All"].invoke()  # 2.9.164: one Save, in the books at once
             self.assertEqual(db.list_payroll()[0]["status"], "posted")
             window.destroy()
         finally: app.destroy()

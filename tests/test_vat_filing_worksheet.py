@@ -201,7 +201,7 @@ class VATFilingWorksheetTest(unittest.TestCase):
             filing_worksheet(data, {})
         data["currency_filter"] = "All"
         data["include_review"] = True
-        with self.assertRaisesRegex(ValueError, "Review"):
+        with self.assertRaisesRegex(ValueError, "not saved"):
             filing_worksheet(data, {})
 
     def test_exempt_purchase_preserves_declared_vat_and_reclasses_ledger(self):

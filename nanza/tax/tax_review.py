@@ -141,5 +141,5 @@ def settings_report(db, date):
         {"heading": "NSSF ceilings and rates by period (LBP / month)", "headers": ["From", "To", "Employee ceiling", "Sickness ceiling", "Family ceiling",
                 "Employee %", "Employer sick. %", "Family %", "EOS %"], "rows": period_rows},
         {"heading": "NSSF family allowance by period (LBP / month)", "headers": ["From", "To", "Spouse", "Per child (up to 5)", "Monthly maximum"], "rows": family},
-        {"heading": "Standard posting accounts", "headers": ["Component", "Employees", "Managers"], "rows": accounts},
+        {"heading": "Standard accounts", "headers": ["Component", "Employees", "Managers"], "rows": accounts},
     ]}

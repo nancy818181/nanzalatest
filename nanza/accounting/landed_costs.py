@@ -36,7 +36,7 @@ def _normalize(item, default_currency):
     sources = []
     rate = None
     if inputs is not None and currency not in ("USD", "LBP"):
-        raise ValueError("Dual-currency purchase costs must be posted in USD or LBP")
+        raise ValueError("Dual-currency purchase costs must be in USD or LBP")
     for key, label in COMPONENTS:
         legacy = amount(item.get(key), label)
         if inputs is None:

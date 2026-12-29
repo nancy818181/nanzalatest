@@ -75,7 +75,7 @@ class BalanceReportsMixin:
         year = getattr(self, "current_fiscal_year", datetime.now().year)
         v = {"account_from": tk.StringVar(), "account_to": tk.StringVar(), "date_from": tk.StringVar(value=f"01-01-{year}"), "date_to": tk.StringVar(value=f"31-12-{year}"),
              "print_date": tk.StringVar(value=datetime.now().strftime("%d-%m-%Y")), "branch": tk.StringVar(value="All Branches"), "summary_digits": tk.StringVar(value="4"),
-             "posting": tk.StringVar(value="Posted only"), "first_column": tk.StringVar(value="account" if statement else "USD"), "second_column": tk.StringVar(value=main_currency(self, 2) if statement else "LBP"), "party": tk.StringVar()}
+             "posting": tk.StringVar(value="Saved only"), "first_column": tk.StringVar(value="account" if statement else "USD"), "second_column": tk.StringVar(value=main_currency(self, 2) if statement else "LBP"), "party": tk.StringVar()}
         flags = {name: tk.BooleanVar(value=default) for name, default in (("summary", False), ("by_due_date", False), ("reference", statement), ("with_branch", False),
                  ("detailed", statement), ("include_zero", False), ("order_by_description", False), ("non_zero_only", False), ("chapters", False), ("sub_chapters", False),
                  ("balance_sheet_only", False), ("profit_loss_only", False), ("tax_basis", False), ("balance_format", False), ("carry_forward", statement), ("monthly", False),
@@ -133,7 +133,7 @@ class BalanceReportsMixin:
         tk.Label(row1, text="To", bg=LIGHT).pack(side="left"); self.date_entry(row1, v["date_to"], 11).pack(side="left", padx=(4, 8))
         tk.Label(row1, text="Print Date", bg=LIGHT).pack(side="left"); self.date_entry(row1, v["print_date"], 11).pack(side="left", padx=(4, 8))
         tk.Label(row1, text="Branch", bg=LIGHT).pack(side="left"); self.branch_multi_selector(row1, v["branch"], v).pack(side="left", padx=(4, 8))
-        ttk.Combobox(row1, textvariable=v["posting"], values=["Posted only", "Posted + Review", "Review only"], state="readonly", width=15).pack(side="left", padx=4)
+        ttk.Combobox(row1, textvariable=v["posting"], values=["Saved only", "Saved + Not saved", "Not saved only"], state="readonly", width=15).pack(side="left", padx=4)
 
         year_mode = tk.Label(row1, text="", bg=LIGHT, fg=MUTED)
         year_mode.pack(side="left", padx=4)
@@ -422,7 +422,7 @@ class BalanceReportsMixin:
                 self.go_to_main_tab(self.purchases_tab); self.load_expenses(); self.expense_form["tree"].selection_set(str(source_id)); self.edit_expense(); return True
             if source == "payroll" and hasattr(self, "payroll_tab"):
                 self.go_to_main_tab(self.payroll_tab)
-                messagebox.showinfo("Transaction", "Payroll entries come from the payroll: posted payroll is changed by a new payroll or a journal voucher."); return True
+                messagebox.showinfo("Transaction", "Payroll entries come from the payroll: saved payroll is changed by a new payroll or a journal voucher."); return True
             self._report_return = None
             messagebox.showinfo("Transaction", "This entry is made automatically (opening, closing, depreciation or stock variation) and has no editing screen. Correct it with a Journal Voucher.")
         except Exception as exc:
@@ -487,7 +487,7 @@ class BalanceReportsMixin:
                        date_from=v["date_from"].get().strip(), date_to=v["date_to"].get().strip(), print_date=v["print_date"].get().strip(),
                        first_column=v["first_column"].get(), second_column=v["second_column"].get(), summary_digits=v["summary_digits"].get(),
                        currencies=[code for code, var in state["currencies"].items() if var.get()], statement=state["statement"],
-                       posting_status={"Posted only": "posted", "Posted + Review": "all", "Review only": "review"}[v["posting"].get()],
+                       posting_status={"Saved only": "posted", "Saved + Not saved": "all", "Not saved only": "review"}[v["posting"].get()],
                        departments=[self.dimension_code(x) for x in chosen_values(v["department"].get())],
                        projects=[self.dimension_code(x) for x in chosen_values(v["project"].get())])
         if len(options["currencies"]) == len(state["currencies"]): options["currencies"] = []
@@ -611,8 +611,8 @@ class BalanceReportsMixin:
         for row in rows:
             iid = self.unposted_tree.insert("", "end", values=self.unposted_values(row)); self.unposted_rows[iid] = row
             totals[row["currency"]] = totals.get(row["currency"], Decimal(0)) + Decimal(str(row["amount"]))
-        self.unposted_info.config(fg=RED if rows else NAVY, text="Everything is posted." if not rows else
-            f"{len(rows)} not posted - in no trial balance, statement or VAT return:   " + "   ".join(f"{value:,.2f} {code}" for code, value in sorted(totals.items())))
+        self.unposted_info.config(fg=RED if rows else NAVY, text="Everything is saved." if not rows else
+            f"{len(rows)} not saved - in no trial balance, statement or VAT return:   " + "   ".join(f"{value:,.2f} {code}" for code, value in sorted(totals.items())))
 
     def unposted_values(self, row):
         kind = self.UNPOSTED_TYPES.get(row["source_type"], str(row["source_type"] or "Entry").replace("_", " ").title())
@@ -620,20 +620,20 @@ class BalanceReportsMixin:
 
     def open_unposted(self):
         selected = self.unposted_tree.selection()
-        if not selected: return messagebox.showwarning("Unposted Entries", "Select an entry first")
+        if not selected: return messagebox.showwarning("Not Saved Entries", "Select an entry first")
         row = self.unposted_rows.get(selected[0])
         if row["source_type"] == "payroll" and hasattr(self, "payroll_tab"): return self.go_to_main_tab(self.payroll_tab)
         self.open_entry_source({**row, "entry_number": row["number"]})
 
     def delete_unposted(self):
         selected = self.unposted_tree.selection()
-        if not selected: return messagebox.showwarning("Unposted Entries", "Select an entry first")
+        if not selected: return messagebox.showwarning("Not Saved Entries", "Select an entry first")
         row = self.unposted_rows[selected[0]]; admin = (self.current_user or {}).get("role") == "admin"
         if row["source_type"] not in (DELETABLE if admin else ("journal_voucher",)):
-            return messagebox.showinfo("Unposted Entries", "Open this document and delete it on its own screen.")
-        if not messagebox.askyesno("Unposted Entries", f"Delete {row['number']}   {row['date']}   {row['amount']:,.2f} {row['currency']} ?\nA copy stays in the audit log."): return
+            return messagebox.showinfo("Not Saved Entries", "Open this document and delete it on its own screen.")
+        if not messagebox.askyesno("Not Saved Entries", f"Delete {row['number']}   {row['date']}   {row['amount']:,.2f} {row['currency']} ?\nA copy stays in the audit log."): return
         try: delete_entry(self, row) if admin else delete_voucher(self, row["entry_id"])
-        except Exception as exc: return messagebox.showerror("Unposted Entries", str(exc))
+        except Exception as exc: return messagebox.showerror("Not Saved Entries", str(exc))
         self.load_unposted(); self.load_manual_vouchers(); self.load_journal()
 
     def show_unposted(self):
@@ -643,10 +643,10 @@ class BalanceReportsMixin:
     def export_unposted(self, format_name):
         self.load_unposted()
         rows = [list(self.unposted_values(row)[:5]) + [row["amount"], row["status"], row["reason"], row["prepared_by"]] for row in self.unposted_rows.values()]
-        if not rows: return messagebox.showinfo("Unposted Entries", "Everything is posted.")
+        if not rows: return messagebox.showinfo("Not Saved Entries", "Everything is saved.")
         company = (getattr(self, "current_company", None) or {}).get("name", "")
-        self.output_sections("Unposted Entries", [f"Company: {company}", f"Fiscal year: {self.current_fiscal_year}   Printed: {datetime.now():%d-%m-%Y}"],
-                             [{"heading": "Entries not posted", "headers": [c[1] for c in self.UNPOSTED_COLUMNS], "rows": rows, "total_rows": []}],
+        self.output_sections("Not Saved Entries", [f"Company: {company}", f"Fiscal year: {self.current_fiscal_year}   Printed: {datetime.now():%d-%m-%Y}"],
+                             [{"heading": "Entries not saved", "headers": [c[1] for c in self.UNPOSTED_COLUMNS], "rows": rows, "total_rows": []}],
                              f"Unposted_{self.current_fiscal_year}", format_name)
 
     # ---- tabs

@@ -34,7 +34,7 @@ class JournalStore(VoucherAttachmentsStore):
             if not entry or entry["source_type"] != "journal_voucher" or entry["source_id"] is not None or entry["voucher_type"] != "01":
                 raise ValueError("Select a manual General Voucher")
             if entry["posting_status"] != "posted" or entry["approval_status"] == "review":
-                raise ValueError("Select a posted voucher")
+                raise ValueError("Select a saved voucher")
             if entry["reversal_of"] or db.execute("SELECT 1 FROM journal_entries WHERE reversal_of=?", (entry_id,)).fetchone():
                 raise ValueError("This voucher belongs to a reversal")
             if (db.execute("SELECT 1 FROM fixed_asset_postings WHERE entry_id=?", (entry_id,)).fetchone()
@@ -42,21 +42,21 @@ class JournalStore(VoucherAttachmentsStore):
                 raise ValueError("Use the originating module for this system voucher")
             if correcting_to and self._date_year(entry["entry_date"]) != getattr(self, "selected_fiscal_year", None):
                 closed = db.execute("SELECT 1 FROM fiscal_years WHERE year=? AND status='closed'", (self._date_year(entry["entry_date"]),)).fetchone()
-                if closed: raise ValueError("The original posting period is closed")
+                if closed: raise ValueError("The original period is closed")
             else:
                 self._assert_period_open(entry["entry_date"])
             self._assert_books_unlocked(entry["entry_date"])
             self._assert_vat_open(entry["entry_date"])
             lines = [dict(r) for r in db.execute("SELECT * FROM journal_lines WHERE entry_id=? ORDER BY id", (entry_id,))]
             if not lines:
-                raise ValueError("No posted lines to unpost")
+                raise ValueError("This voucher has no lines")
             db.execute("INSERT INTO admin_unposted_vouchers VALUES(?,?)", (entry_id, uuid4().hex))
             db.execute("UPDATE journal_entries SET posting_status='draft',approval_status='admin_draft',posted_at=NULL,posted_by=NULL WHERE id=?", (entry_id,))
             columns = ",".join(_line_columns(db))
             db.execute(f"INSERT INTO held_journal_lines({columns},held_at) SELECT {columns},? FROM journal_lines WHERE entry_id=?", (utcnow(), entry_id))
             db.execute("DELETE FROM journal_lines WHERE entry_id=?", (entry_id,))
             db.execute("INSERT INTO audit_log(user_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?)",
-                       (user["id"], "unpost", "journal_voucher", entry_id, json.dumps({"voucher":dict(entry),"lines":lines,"reason":reason or f"Correct posting date to {correcting_to}"}), utcnow()))
+                       (user["id"], "unpost", "journal_voucher", entry_id, json.dumps({"voucher":dict(entry),"lines":lines,"reason":reason or f"Correct entry date to {correcting_to}"}), utcnow()))
         return self.journal_voucher_detail(entry_id)
 
     def preview_unpost_period(self, date_from, date_to, user):
@@ -92,7 +92,7 @@ class JournalStore(VoucherAttachmentsStore):
                 elif row["reversal_of"] or row["has_reversal"]:
                     blocked = "This voucher belongs to a reversal."
                 elif row["approval_status"] == "review" or not row["has_lines"]:
-                    blocked = "This voucher has no eligible posted lines."
+                    blocked = "This voucher has no eligible saved lines."
                 else:
                     try:
                         self._assert_period_open(row["entry_date"])
@@ -118,12 +118,12 @@ class JournalStore(VoucherAttachmentsStore):
     def correct_manual_date(self, entry_id, user, old_date, new_date):
         if user["role"] != "admin":
             raise PermissionError("Administrator permission required")
-        new_date = display_date(iso_date(new_date, "New posting date"))
+        new_date = display_date(iso_date(new_date, "New entry date"))
         self._assert_period_open(new_date)
         with self.connect() as db:
             entry = db.execute("SELECT entry_date FROM journal_entries WHERE id=?", (entry_id,)).fetchone()
             if not entry or entry["entry_date"] != old_date:
-                raise ValueError("The posting date changed. Open the voucher again.")
+                raise ValueError("The entry date changed. Open the voucher again.")
             if iso_date(old_date) == iso_date(new_date):
                 raise ValueError("The voucher already has this date.")
             self._assert_books_unlocked(old_date)
@@ -148,7 +148,7 @@ class JournalStore(VoucherAttachmentsStore):
         with self.connect() as db:
             row = db.execute("SELECT revision FROM admin_unposted_vouchers WHERE entry_id=?", (entry_id,)).fetchone()
             if not row or row["revision"] != body.get("revision"):
-                raise ValueError("Voucher status changed. Reopen it before posting.")
+                raise ValueError("Voucher status changed. Reopen it before saving.")
             db.execute("UPDATE journal_entries SET approval_status=NULL WHERE id=? AND approval_status='admin_draft'", (entry_id,))
             self.save_journal_voucher(body["voucher"], body["lines"], user["id"], entry_id)
             db.execute("UPDATE journal_entries SET posting_status='posted',posted_at=?,posted_by=? WHERE id=?", (utcnow(),user["id"],entry_id))
@@ -197,7 +197,7 @@ class JournalStore(VoucherAttachmentsStore):
             if entry["source_type"]!="journal_voucher" and (not invoice or invoice["source_file"]!="Journal Voucher"):
                 raise ValueError("Only Journal Voucher entries can be deleted here")
             if entry["source_type"] == "journal_voucher" and entry["posting_status"] == "posted":
-                raise ValueError("A posted journal voucher is immutable for you; an administrator can edit or delete it")
+                raise ValueError("A saved journal voucher is immutable for you; an administrator can edit or delete it")
             held_lines=db.execute("SELECT COUNT(*) FROM held_journal_lines WHERE entry_id=?",(int(entry_id),)).fetchone()[0]
             live_lines=db.execute("SELECT COUNT(*) FROM journal_lines WHERE entry_id=?",(int(entry_id),)).fetchone()[0]
             details={"entry_number":entry["entry_number"],"description":entry["description"],
@@ -253,7 +253,7 @@ class JournalStore(VoucherAttachmentsStore):
             if period["status"] == "disposed": raise ValueError(f"{number}: asset {period['asset_code']} was sold or scrapped, delete the voucher of its disposal first")
             later = db.execute("SELECT period_end FROM fixed_asset_postings WHERE asset_id=? AND period_end>? AND entry_id IS NOT NULL AND entry_id<>? ORDER BY period_end LIMIT 1",
                                (period["asset_id"], period["period_end"], entry_id)).fetchone()
-            if later: raise ValueError(f"{number}: asset {period['asset_code']}, delete the depreciation of {later['period_end']} first (later periods are posted)")
+            if later: raise ValueError(f"{number}: asset {period['asset_code']}, delete the depreciation of {later['period_end']} first (later periods are saved)")
         return periods, disposed
 
     def _erase_entries(self, db, entries):
@@ -515,7 +515,7 @@ class JournalStore(VoucherAttachmentsStore):
                 existing=db.execute("SELECT * FROM journal_entries WHERE id=? AND source_type='journal_voucher'",(int(entry_id),)).fetchone()
                 if not existing: raise KeyError(entry_id)
                 if existing["posting_status"] == "posted":
-                    raise ValueError("A posted journal voucher is immutable for you; an administrator can edit or delete it")
+                    raise ValueError("A saved journal voucher is immutable for you; an administrator can edit or delete it")
                 if existing["approval_status"] in ("review", "admin_draft"):
                     raise ValueError("A journal voucher awaiting approval cannot be edited")
                 self._assert_period_open(existing["entry_date"]); voucher_number=str(item.get("entry_number") or existing["entry_number"]).strip()
@@ -772,9 +772,9 @@ class JournalStore(VoucherAttachmentsStore):
         original = self.journal_voucher_detail(int(entry_id),include_opening=True)
         entry = original["voucher"]
         if entry["source_type"] not in ("journal_voucher","opening"):
-            raise ValueError("Only a posted journal voucher or opening entry can be reversed")
+            raise ValueError("Only a saved journal voucher or opening entry can be reversed")
         if entry["posting_status"] != "posted":
-            raise ValueError("Only a posted journal voucher or opening entry can be reversed")
+            raise ValueError("Only a saved journal voucher or opening entry can be reversed")
         with self.connect() as db:
             if db.execute("SELECT 1 FROM journal_entries WHERE reversal_of=? LIMIT 1", (int(entry_id),)).fetchone():
                 raise ValueError("This journal voucher has already been reversed")
@@ -788,7 +788,7 @@ class JournalStore(VoucherAttachmentsStore):
                 later = db.execute("SELECT period_end FROM fixed_asset_postings WHERE asset_id=? AND period_end>? AND entry_id IS NOT NULL ORDER BY period_end LIMIT 1",
                                    (period["asset_id"], period["period_end"])).fetchone()
                 if later:
-                    raise ValueError(f"Asset {period['asset_code']}: reverse the depreciation of {later['period_end']} first (later periods are posted)")
+                    raise ValueError(f"Asset {period['asset_code']}: reverse the depreciation of {later['period_end']} first (later periods are saved)")
         date = display_date(iso_date(reversal_date, "Reversal date"))
         self._assert_period_open(date)
         with self.connect() as db: mirrored = self._mirrored_lines(db, entry)

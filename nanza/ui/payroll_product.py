@@ -28,17 +28,18 @@ GENERAL_LABELS = {"Registered in VAT", "VAT Registration Date", "VAT Rate %", "V
 PAID_FROM = ("512 - Bank", "531 - Cash")
 # the sentences of the Payroll page that speak of the accounting -> what they say here (the longest first)
 WORDS = (
-    ("Save the payroll to accounting before recording its payment", "Approve the payroll before recording its payment"),
-    ("Save Selected to Accounting", "Approve Selected"), ("Save this payroll to the General Journal?", "Approve this payroll?"), (" posted successfully", " approved"),
+    ("Save the payroll to accounting before recording its payment", "Save the payroll before recording its payment"),
+    # 2.9.164 (owner): Save is Save - there is nothing to approve after it
+    ("Save Selected to Accounting", "Save Selected"), (" to the General Journal?", "?"),
     (" and its journal entry", ""), (" and their journal entries", ""),
-    ("Accountant = enter and post", "Accountant = enter and approve"), ("Payroll and VAT access can be removed per user.", "Payroll access can be removed per user."),
+    ("Payroll and VAT access can be removed per user.", "Payroll access can be removed per user."),
         ("MOF / VAT Number", "MOF Number"),
-    ("already saved in the accounts", "already approved"), ("saved in the accounts", "approved"), ("saved to accounting", "approved"), ("to accounting", ""),
-    ("Paid from (cash / bank account)", "Paid from"), ("Posting accounts are kept. ", ""), ("your accountant", "your adviser"),
-    ("Posted ", "Approved "), ("posted payroll", "approved payroll"), ("NanzaAccountingSetup.exe", "NanzaPayrollSetup.exe"), ("Nanza Accounting", NAME),
+    ("saved in the accounts", "saved"), ("saved to accounting", "saved"), ("to accounting", ""),
+    ("Paid from (cash / bank account)", "Paid from"), ("Accounts are kept. ", ""), ("your accountant", "your adviser"),
+    ("NanzaAccountingSetup.exe", "NanzaPayrollSetup.exe"), ("Nanza Accounting", NAME),
     ("PROFESSIONAL ACCOUNTING", "PAYROLL, INCOME TAX & NSSF"),
 )
-EOS_TEXT = ("End of service: last salary x years of service, less the end-of-service contributions paid (approved payroll + contributions paid before, on the "
+EOS_TEXT = ("End of service: last salary x years of service, less the end-of-service contributions paid (saved payroll + contributions paid before, on the "
             "employee). Annual leave: 15 days a year unless set on the employee; the value is the balance x monthly salary / 30.")
 
 
@@ -163,11 +164,6 @@ class PayrollApp(SaberApp):
         super().highlight_main_tab()
         if self.__dict__.get("payroll_menu_buttons") and "payroll_notebook" in self.__dict__: self._mark_menu()
 
-    def load_payroll(self):
-        super().load_payroll()
-        for item in self.payroll_tree.get_children() if "payroll_tree" in self.__dict__ else ():
-            if self.payroll_tree.set(item, "status") == "posted": self.payroll_tree.set(item, "status", _translated("approved"))
-
     def open_rule_updates(self, topic="payroll"):
         """Law Update: the salary tax and the NSSF only."""
         window = super().open_rule_updates("payroll")
@@ -201,7 +197,7 @@ class PayrollApp(SaberApp):
         hide_rows(page, ACCOUNT_LABELS, close_gap=True)
         for widget in list(walk(page)):
             text = _text(widget)
-            if text == _translated("Standard Posting Accounts"): widget.grid_remove()
+            if text == _translated("Standard Accounts"): widget.grid_remove()
             elif text == _translated("Save Provision"): widget.destroy()
         reword(page)
 
@@ -211,7 +207,6 @@ class PayrollApp(SaberApp):
             if nested.tab(tab, "text") not in allowed: nested.hide(tab)
         hide_rows(self.settings_tab, GENERAL_LABELS)
         for widget in list(walk(self.settings_tab)):
-            if _text(widget) == _translated("Close the books (period lock)"): widget.pack_forget()
             if _text(widget) == _translated("VAT access"): widget.destroy()
         users = self.__dict__.get("users_tree")
         if users is not None: users.configure(displaycolumns=[column for column in users["columns"] if column != "vat"])

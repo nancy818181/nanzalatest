@@ -135,7 +135,7 @@ class AssetBeforeSaberTest(_Book):
         self.assertEqual(result["amount"], 100)
         roll = fixed_assets.rollforward(self.db, 2025)["items"][0]
         self.assertEqual((roll["opening_accumulated"], roll["depreciation_posted"]), ("3600.00", "100.00"))
-        with self.assertRaisesRegex(ValueError, "posted depreciation"):  # January 2025 is posted in Saber
+        with self.assertRaisesRegex(ValueError, "saved depreciation"):  # January 2025 is posted in Saber
             fixed_assets.save_asset(self.db, {**{k: asset[k] for k in ("asset_code", "name", "currency", "cost", "useful_months", "asset_account", "depreciation_account", "accumulated_account")},
                                               "acquired_on": "01-01-2022", "start_on": "01-01-2022", "opening_date": "30-06-2024"}, asset["id"], 1)
 

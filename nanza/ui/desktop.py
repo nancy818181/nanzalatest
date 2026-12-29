@@ -88,7 +88,7 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, CfoReportsMixin,
         self.trial_to_date = tk.StringVar()
         self.trial_account = tk.StringVar(); self.trial_account_from=tk.StringVar(); self.trial_account_to=tk.StringVar(); \
             self.trial_scope=tk.StringVar(value="Detailed Trial Balance"); self.trial_display_currency=tk.StringVar(value="USD + LBP")
-        self.trial_posting_status=tk.StringVar(value="Posted Only")
+        self.trial_posting_status=tk.StringVar(value="Saved Only")
         self.invoice_account_search=tk.StringVar()
         self.invoice_sort_by=tk.StringVar(value="Date"); self.invoice_sort_order=tk.StringVar(value="Descending")
         self.invoice_branch=tk.StringVar(value="All Branches"); self.manual_branch=tk.StringVar(value="Head Office"); \
@@ -606,6 +606,10 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, CfoReportsMixin,
         self.board_nav_button.pack(side="right",padx=5)
         self.alerts_button=tk.Button(top,text="Document Alerts",command=self.show_document_alerts,bg=NAVY,fg="white",border=1,padx=10,pady=5)
         self.alerts_button.pack(side="right",padx=5)
+        self.lock_button=None
+        if (getattr(self,"current_user",None) or {}).get("role")=="admin":  # 2.9.164 (owner): the lock of the period on the first line
+            self.lock_button=tk.Button(top,text="Lock Period",command=self.open_period_lock,bg=NAVY,fg="white",border=1,padx=10,pady=5,cursor="hand2")
+            self.lock_button.pack(side="right",padx=5); self.show_lock_caption()
         company_name=str(getattr(self,"current_company",{}).get("name","") or "")
         short_company=company_name if len(company_name)<=20 else company_name[:19]+"…"
         company_caption=tk.Label(top,text=f'{short_company}\n{getattr(self,"current_fiscal_year","")}',bg=NAVY,fg="white",font=("Segoe UI",8),justify="center")
@@ -718,7 +722,7 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, CfoReportsMixin,
             setattr(self,attribute,frame); notebook.add(container,text=name); self.main_tab_pages.append(container)
         account_notebook=ttk.Notebook(self.account_reports_tab); account_notebook.pack(fill="both",expand=True,padx=8,pady=8)
         for attribute,name in (("trial_tab",tr(lang,"trial_balance")),("statement_tab",tr(lang,"statement_account")),
-                               ("accounts_tab",tr(lang,"chart_accounts")),("unposted_tab","Unposted Entries")):
+                               ("accounts_tab",tr(lang,"chart_accounts")),("unposted_tab","Not Saved Entries")):
             frame=tk.Frame(account_notebook,bg=LIGHT); setattr(self,attribute,frame); account_notebook.add(frame,text=name)
         import desktop_design
         desktop_design.tab_bar(account_notebook,min_tabs=3)
@@ -1250,7 +1254,7 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, CfoReportsMixin,
         self.build_dashboard_charts(self.dashboard_tab)
         desktop_layout.build_today_panel(self,self.dashboard_tab)
         self.build_workbench_tools(self.dashboard_tab)
-        tk.Label(self.dashboard_tab,text="Sales/Purchases: posted documents. Expenses/Net profit: posted ledger. Overdue: today.",bg=LIGHT,fg="#506274",
+        tk.Label(self.dashboard_tab,text="Sales/Purchases: saved documents. Expenses/Net profit: ledger. Overdue: today.",bg=LIGHT,fg="#506274",
                  font=("Segoe UI",8),anchor="w",wraplength=900,justify="left").pack(fill="x",padx=14,pady=(0,8))
         self.load_dashboard()
 

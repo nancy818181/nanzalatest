@@ -106,7 +106,7 @@ def _learn(action, *args):
         import posting_rules
         getattr(posting_rules, action)(*args)
     except (sqlite3.Error, ValueError, KeyError, TypeError) as exc:
-        log.warning("Posting rule not learned (%s): %s", action, exc)
+        log.warning("Entry rule not learned (%s): %s", action, exc)
 
 
 def _log_unexpected(path, status):
@@ -1078,7 +1078,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     row = connection.execute("SELECT kind,status FROM invoices WHERE id=?", (int(invoice_id),)).fetchone()
                 if row: kind, status = row["kind"], row["status"]
             if kind in ("sale", "sales") and status == "posted":
-                raise PermissionError("A posted sales invoice can be changed by an administrator only; correct it with a credit note (reversal)")
+                raise PermissionError("A saved sales invoice can be changed by an administrator only; correct it with a credit note (reversal)")
         if not self._approval_required() or not isinstance(invoice, dict): return None
         wants_post = str(invoice.get("status") or "posted").lower() == "posted"
         if not wants_post: return None
@@ -1565,7 +1565,7 @@ class ApiHandler(BaseHTTPRequestHandler):
             except Exception as exc: return self._json(400,{"error":str(exc)})
             return self._json(200,result)
         if path == "/api/payroll":
-            try: result=self.db.save_payroll(body,user["id"])
+            try: result=(self.db.save_payroll_in_books if body.get("post") else self.db.save_payroll)(body,user["id"])
             except Exception as exc: return self._json(400,{"error":str(exc)})
             return self._json(201,{"payroll":result})
         if path.startswith("/api/payroll/") and path.endswith("/post"):
@@ -1943,7 +1943,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 with self.db.connect() as connection:
                     row=connection.execute("SELECT status FROM invoices WHERE id=?",(int(path.rsplit("/",1)[-1]),)).fetchone()
                 if row and row["status"]=="posted" and user["role"]!="admin":
-                    return self._json(403,{"error":"Only an administrator can delete a posted invoice."})
+                    return self._json(403,{"error":"Only an administrator can delete a saved invoice."})
                 body=self._body() if int(self.headers.get("Content-Length") or 0) else {}
                 try: result=self.db.mark_invoice_deleted(int(path.rsplit("/",1)[-1]),user["id"],reason=body.get("reason"),role=user["role"])
                 except PermissionError as exc: return self._json(403,{"error":str(exc)})

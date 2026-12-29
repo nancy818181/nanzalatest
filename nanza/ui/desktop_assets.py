@@ -139,10 +139,10 @@ class AssetsMixin:
             tree.insert("", "end", iid=f"g{g['account']}|{index}", values=(g["account"], f"{g['name']} ({currency}) - {rate_label}", "", "", "", "", "", "", ""), tags=("group",))
             for a in g["assets"]:
                 tree.insert("", "end", values=(a["code"], a["name"], _dd(a["acquired_on"]), money(a["value"]), money(a["old"]), money(a["current"]), money(a["total"]), money(a["net"]),
-                                               "Posted" if a["posted"] else ("-" if not float(a["current"]) else "To post")))
+                                               "Saved" if a["posted"] else ("-" if not float(a["current"]) else "To save")))
             tree.insert("", "end", iid=f"t{g['account']}|{index}", values=(f"Total {g['account']}", f"Entry: Dr {g['depreciation_account']} / Cr {g['accumulated_account']}", "", money(g["value"]),
                                                                    money(g["old"]), money(g["current"]), money(g["total"]), money(g["net"]),
-                                                                           f"{float(g['to_post']):,.2f} to post" if float(g["to_post"]) else "Posted"),
+                                                                           f"{float(g['to_post']):,.2f} to save" if float(g["to_post"]) else "Saved"),
                                                                            tags=("total",))
             for k in totals: totals[k] += float(g[k])
         for currency,totals in sorted(grand.items()):
@@ -158,7 +158,7 @@ class AssetsMixin:
         else:
             selected = self.dt_tree.selection(); iid = selected[0] if selected else ""
             accounts = [iid[1:].split("|",1)[0]] if iid[:1] in ("g", "t") else ([self._dt_account()] if self._dt_account() else [])
-        if not accounts: return messagebox.showwarning("Depreciation", "Select an account line (grey) or choose the account, or nothing is left to post")
+        if not accounts: return messagebox.showwarning("Depreciation", "Select an account line (grey) or choose the account, or nothing is left to save")
         done = []
         for account in accounts:
             try:
@@ -175,7 +175,7 @@ class AssetsMixin:
         if not data: return
         sections = []
         for g in data["groups"]:
-            rows = [[a["code"], a["name"], _dd(a["acquired_on"]), a["value"], a["old"], a["current"], a["total"], a["net"], "Posted" if a["posted"] else ""] for a in g["assets"]]
+            rows = [[a["code"], a["name"], _dd(a["acquired_on"]), a["value"], a["old"], a["current"], a["total"], a["net"], "Saved" if a["posted"] else ""] for a in g["assets"]]
             rows.append([f"Total {g['account']}", f"Dr {g['depreciation_account']} / Cr {g['accumulated_account']}", "", g["value"], g["old"], g["current"], g["total"], g["net"], ""])
             rate_label=f"{float(g['rate']):g}% per year" if g.get("rate") else "By useful life"
             sections.append({"heading": f"{g['account']} - {g['name']} ({g['currency']}, {rate_label})", "headers": ["Asset", "Name", "Date of Purchase", "Value", "Old Depreciation",

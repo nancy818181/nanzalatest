@@ -245,7 +245,7 @@ def suggest(db, scope="purchase", name=None, number=None, text="", lines=()):
     accounts = _posting_accounts(db); account = result.get("account")
     if accounts is not None and account and str(account.get("code") or "").split(" - ", 1)[0].strip() not in accounts:
         # 2.9.132 (Phase 2): never propose an account that is not an active posting account of this chart
-        warning = f"The account {account.get('code')} ({account.get('source')}) is not an active posting account of this chart; choose the account."
+        warning = f"The account {account.get('code')} ({account.get('source')}) is not an active account of this chart; choose the account."
         result = {**result, "account": None, "review_required": True, "review_warnings": [*result.get("review_warnings", []), warning]}
     return result
 
@@ -270,7 +270,7 @@ def _suggest(db, scope="purchase", name=None, number=None, text="", lines=()):
             elif current["status"] == "ambiguous" or differs:
                 return {"rule": None, "account": None, "lines": classified, "review_required": True,
                         "conflicting_rule": rule,
-                        "review_warnings": ["The current expense description conflicts with the supplier's saved posting rule; choose the accounts manually"]}
+                        "review_warnings": ["The current expense description conflicts with the supplier's saved rule; choose the accounts manually"]}
         account = {"code": code, "confidence": 0.95, "source": f"rule of {rule['label']} ({rule['times']} time(s), last {rule['last_reference'] or '-'})"}
     else:
         votes = {}

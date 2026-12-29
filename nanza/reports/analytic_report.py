@@ -109,7 +109,7 @@ def build_report(study, filters=None):
             headers = (["العملة", "الإيرادات", "الكلفة دون الضريبة المحددة", "EDL", "TEL", "CELL", "FUEL", "أخرى",
                         "الكلفة المسجّلة شاملة الضريبة", "صافي المساهمة", "دليل الضريبة"] if arabic else
                        ["Currency", "Revenue", "Cost excluding identified VAT", "EDL VAT", "TEL VAT", "CELL VAT", "FUEL VAT", "Other VAT",
-                        "Posted cost including VAT", "Net contribution", "VAT evidence"])
+                        "Saved cost including VAT", "Net contribution", "VAT evidence"])
             sections.append({"key": key, "heading": heading, "headers": dimension_headers + headers,
                              "rows": section_rows, "total_rows": []})
     warning = None

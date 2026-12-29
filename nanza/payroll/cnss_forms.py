@@ -145,7 +145,7 @@ def form_data(
         missing.append("No payroll report loaded: generate payroll for the period first.")
         report = {}
     elif int(report.get("record_count") or 0) == 0:
-        missing.append("There is no posted payroll in this period: the amounts are empty.")
+        missing.append("There is no saved payroll in this period: the amounts are empty.")
 
     if form.kind == "period":
         figures = contributions.branch_figures(report)
@@ -165,7 +165,7 @@ def form_data(
     rates = {branch: figures[branch]["rate"] for branch in ("sick", "eos", "family")}
     if from_payroll:
         missing.append("Wages declared during the year were not saved for months " + ", ".join(f"{m:02d}" for m in from_payroll)
-                       + ": the posted payroll of those months is used (change them in Excel if you declared other amounts).")
+                       + ": the saved payroll of those months is used (change them in Excel if you declared other amounts).")
     if form.kind == "annual":
         data.update(filed=filed, employees=employees, rates=rates)
         if not employees:

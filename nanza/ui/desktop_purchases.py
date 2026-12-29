@@ -324,7 +324,7 @@ class PurchasesMixin:
         self.action_button(heading, "Import Excel", self.import_purchases_excel).pack(side="left", padx=(6, 3))
         self.action_button(heading, "Excel Template", lambda: self.save_invoice_template("purchases")).pack(side="left", padx=3)
         lookup_options = tk.Frame(header_parent, bg=LIGHT)
-        f["status_label"] = tk.Label(heading, text="DRAFT", bg=LIGHT, fg=NAVY, font=("Segoe UI",9,"bold"))
+        f["status_label"] = tk.Label(heading, text="NEW", bg=LIGHT, fg=NAVY, font=("Segoe UI",9,"bold"))
         f["status_label"].pack(side="right",padx=(8,0))
         self.action_button(heading, "Upload PDF", self.choose_purchase_pdf).pack(side="left", padx=3)
         self.action_button(heading, "View PDF", lambda: self.purchase_attachments()).pack(side="left", padx=3)  # 2.9.156: before and after Save
@@ -505,7 +505,7 @@ class PurchasesMixin:
         f["lc_usd"] = {key: tk.StringVar() for key, _ in COMPONENTS}
         f["lc_lbp"] = {key: tk.StringVar() for key, _ in COMPONENTS}
         settings = tk.Frame(cost, bg=LIGHT); settings.pack(fill="x", pady=4)
-        tk.Label(settings, text="Posting currency", bg=LIGHT).pack(side="left")
+        tk.Label(settings, text="Entry currency", bg=LIGHT).pack(side="left")
         ttk.Combobox(settings, textvariable=f["lc_currency"], values=["USD", "LBP"], state="readonly", width=7).pack(side="left", padx=6)
         tk.Label(settings, text="LBP per USD", bg=LIGHT).pack(side="left")
         tk.Entry(settings, textvariable=f["lc_rate"], width=14).pack(side="left", padx=6)
@@ -670,7 +670,7 @@ class PurchasesMixin:
     def return_open_purchase(self):
         """Purchases screen: send goods of the open purchase invoice back to the supplier (2.9.49)."""
         invoice_id = getattr(self, "purchase_form", {}).get("id")
-        if not invoice_id: return messagebox.showwarning("Return", "Open the posted purchase invoice first (Find), then press Return.")
+        if not invoice_id: return messagebox.showwarning("Return", "Open the saved purchase invoice first (Find), then press Return.")
         return self.return_selected_invoice(invoice_id)
 
     def purchase_found(self):
@@ -744,7 +744,7 @@ class PurchasesMixin:
             if method in PAID_BY and "paid_by" in f:
                 f["paid_by"].set(method); f["paid_account"].set(account_label(self, data.get("payment_account") or "") if method != PAID_BY[0] else "")
             if "not_deductible" in f: f["not_deductible"].set(bool(data.get("not_deductible")))
-            return (f"Posted like {rule.get('last_reference') or 'the last invoice'} of {rule['label']} "
+            return (f"Saved like {rule.get('last_reference') or 'the last invoice'} of {rule['label']} "
                     f"(learned from {rule['times']} invoice(s)) - check before Save")
         if account and account.get("code") and float(account.get("confidence") or 0) >= 0.6 and v["account"].get().split(" - ", 1)[0].strip() in ("", "601100000"):
             code = account["code"]
@@ -826,7 +826,7 @@ class PurchasesMixin:
         f["pdf_label"].config(text="No PDF", fg=MUTED); f["selected_id"] = None; f["pdf_mof"] = None; f["utilities_answer"] = None
         from desktop_document_pane import nothing_beside
         nothing_beside(self, f.get("find_box"))
-        if "status_label" in f: f["status_label"].config(text="DRAFT")
+        if "status_label" in f: f["status_label"].config(text="NEW")
         f["items_sheet"].clear(); f["find"].set("")
         self.purchase_amounts_changed("none")
 
@@ -1179,7 +1179,7 @@ class PurchasesMixin:
         if f.get("pdf_label"):
             warnings=f.get("pdf_review_warnings") or []
             detail=(" Checks: " + "; ".join(str(item) for item in warnings)) if warnings else ""
-            f["pdf_label"].config(text="OCR is a suggestion. Review the original, then press Save Purchase to post."+detail, fg=RED)
+            f["pdf_label"].config(text="OCR is a suggestion. Review the original, then press Save Purchase."+detail, fg=RED)
 
     def save_purchase(self, auto=False):
         if auto:
@@ -1199,7 +1199,7 @@ class PurchasesMixin:
                     f"Purchase {pending_id} is already SAVED; PDF is not confirmed attached: {exc}\n"
                     "Press Save to retry ONLY the PDF, or check Attachments. Do not create the invoice again.")
             self.new_purchase(); self.load_purchases(); PurchasesMixin._refresh_loaded_invoice_reports(self)
-            return messagebox.showinfo("Purchases", f"PDF attached to the already saved purchase {pending_id}; invoice was not posted again.")
+            return messagebox.showinfo("Purchases", f"PDF attached to the already saved purchase {pending_id}; invoice was not saved again.")
         if pending_id:
             f["pdf_pending_invoice_id"] = None
         try:
@@ -1218,7 +1218,7 @@ class PurchasesMixin:
             if not messagebox.askyesno("Review PDF type",
                     f"This PDF suggests {suggestion}, but the form is set to {f['vars']['type'].get()}.\n"
                     "A paid Expense belongs in Expenses; an unpaid supplier bill belongs in Purchases. "
-                    "Confirm the type and accounts before posting.\n\nSave with the selected type anyway?"):
+                    "Confirm the type and accounts before saving.\n\nSave with the selected type anyway?"):
                 return
         if not f["id"]:
             try: found = self.client.invoice_duplicates([{**invoice, "kind": invoice.get("kind")}])[0]
@@ -1247,13 +1247,13 @@ class PurchasesMixin:
                 self.load_purchases(); PurchasesMixin._refresh_loaded_invoice_reports(self)
                 return messagebox.showwarning("Purchases",
                     f"Purchase {invoice_id} is SAVED, but the PDF attachment failed: {exc}\n"
-                    "Press Save again to retry ONLY the PDF; the purchase and its items will not be posted twice.")
+                    "Press Save again to retry ONLY the PDF; the purchase and its items will not be saved twice.")
         if asked:  # 2.9.101: the items this purchase created get their category / brand in a table
             try: created = [i for i in self.client.inventory_items() if i["id"] not in items_before]
             except Exception: created = []
             if created: ask_new_item_details(self, created, "Purchase", asked); self.load_inventory()
         if auto:
-            messagebox.showinfo("Purchases", f"Uploaded invoice {invoice['invoice_number']} saved automatically: journal entry INV-{invoice_id} posted"
+            messagebox.showinfo("Purchases", f"Uploaded invoice {invoice['invoice_number']} saved automatically: journal entry INV-{invoice_id} saved"
                                 + (", items received in stock" if len(lines) > 1 or lines[0].get("item_code") else "") + (" and PDF attached." if f["pdf"] else "."))
         else:
             known = {p["name"] for p in f.get("supplier_map", {}).values()}; name = invoice.get("party_name"); number = invoice.get("party_mof")
@@ -1332,7 +1332,7 @@ class PurchasesMixin:
         f["org"].set(row["org"])
         f["id"] = row["id"]; f["pdf"] = None; f["vat_typed"] = True
         if "status_label" in f:
-            f["status_label"].config(text={"posted":"POSTED","review":"DRAFT","void":"VOID","cancelled":"CANCELLED"}.get(row.get("status"),str(row.get("status") or "").upper()))
+            f["status_label"].config(text={"posted":"SAVED","review":"NOT SAVED","void":"VOID","cancelled":"CANCELLED"}.get(row.get("status"),str(row.get("status") or "").upper()))
         if "not_deductible" in f: load_tax_flag(self.client, "invoice", row["id"], f["not_deductible"])
         discount=_num(row.get("invoice_discount_amount")) or 0
         net_taxable=float(row.get("deductible_subtotal") or 0)
@@ -1500,9 +1500,9 @@ class PurchasesMixin:
         detail = [[c["invoice_number"], labels.get(s["component"], s["component"]), s["currency"], Decimal(s["amount"]),
                    factor(s["conversion_rate"]), c["currency"], Decimal(s["converted_amount"])]
                   for c in costs for s in c.get("source_amounts", [])]
-        sections = [{"heading": "Posted purchase costs", "headers": ["Document", "Date", "Currency", "Item cost", "Import VAT", "Payable"], "rows": summary},
+        sections = [{"heading": "Saved purchase costs", "headers": ["Document", "Date", "Currency", "Item cost", "Import VAT", "Payable"], "rows": summary},
                     {"heading": "Original amounts and conversion (before component rounding)", "headers": ["Document", "Component", "Source currency", "Original amount",
-                        "Conversion factor (display rounded)", "Posting currency", "Converted amount"], "rows": detail}]
+                        "Conversion factor (display rounded)", "Entry currency", "Converted amount"], "rows": detail}]
         meta = [f"Purchase: {row['invoice_number']}", "Import VAT is excluded from item cost. Amounts in different currencies are not added together."]
         if any(not c.get("source_amounts") for c in costs): meta.append("Original currency breakdown was not recorded for older costs.")
         self.output_sections("Cost on Purchase", meta, sections, "Purchase_Cost_Breakdown", format_name)
@@ -1510,7 +1510,7 @@ class PurchasesMixin:
     def edit_landed_cost_accounts(self):
         import chart_extra
         window = tk.Toplevel(self); window.title("Cost on Purchase Accounts"); window.configure(bg=LIGHT); window.transient(self); window.grab_set()
-        tk.Label(window, text="Default accounts are filled in. Edit an account when this purchase needs a different posting.", bg=LIGHT, fg=NAVY).pack(anchor="w", padx=12, pady=10)
+        tk.Label(window, text="Default accounts are filled in. Edit an account when this purchase needs other accounts.", bg=LIGHT, fg=NAVY).pack(anchor="w", padx=12, pady=10)
         for key, var in self.purchase_form["lc_accounts"].items():
             row = tk.Frame(window, bg=LIGHT); row.pack(fill="x", padx=12, pady=3)
             tk.Label(row, text=key.replace("_", " ").title(), width=18, anchor="w", bg=LIGHT).pack(side="left")

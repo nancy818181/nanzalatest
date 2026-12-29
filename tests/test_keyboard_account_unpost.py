@@ -91,7 +91,7 @@ class ManualUnpostTests(unittest.TestCase):
         self.assertEqual(self.posted(), [])
         self.assertEqual(self.db.general_ledger()["items"], [])
         self.assertEqual(self.db.trial_balance(), [])
-        with self.assertRaisesRegex(ValueError, "posted"):
+        with self.assertRaisesRegex(ValueError, "saved"):
             self.db.unpost_manual(self.entry, self.admin, reason="Duplicate click")
         with self.db.connect() as db:
             details = db.execute("SELECT details FROM audit_log WHERE action='unpost'").fetchall()

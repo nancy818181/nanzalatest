@@ -43,7 +43,7 @@ class AssetRegisterMixin:
                     widget.bind("<FocusOut>",lambda _event:self.show_asset_invoice_details(),add="+")
                     self.action_button(invoice_cell,"Show supplier / VAT",self.show_asset_invoice_details).pack(side="left",padx=(4,0))
                 widget.grid(row=row,column=column+1,sticky="w",padx=(2,14),pady=3) if key!="invoice_id" else invoice_cell.grid(row=row,column=column+1,sticky="w",padx=(2,8),pady=3)
-        linked=tk.LabelFrame(form,text="Linked supplier invoice (shown from the posted Assets purchase invoice)",bg=LIGHT,padx=6,pady=2)
+        linked=tk.LabelFrame(form,text="Linked supplier invoice (shown from the saved Assets purchase invoice)",bg=LIGHT,padx=6,pady=2)
         linked.grid(row=3,column=0,columnspan=6,sticky="ew",padx=4,pady=(0,3))
         for column,(caption,var,width) in enumerate((("Supplier",self.asset_supplier_display,32),
                                                       ("VAT A/C",self.asset_vat_account_display,34),
@@ -52,7 +52,7 @@ class AssetRegisterMixin:
             tk.Label(cell,text=caption,bg=LIGHT,fg=NAVY,font=("Segoe UI",9,"bold")).pack(anchor="w")
             ttk.Entry(cell,textvariable=var,width=width,state="readonly").pack(fill="x",expand=True)
             linked.grid_columnconfigure(column,weight=1)
-        self.asset_invoice_info=tk.Label(linked,text="Enter a posted Assets purchase invoice ID above to show its supplier and VAT details.",
+        self.asset_invoice_info=tk.Label(linked,text="Enter a saved Assets purchase invoice ID above to show its supplier and VAT details.",
                                          bg=LIGHT,fg="#5f6b76",anchor="w")
         self.asset_invoice_info.grid(row=1,column=0,columnspan=3,sticky="ew",padx=3,pady=(2,0))
         rules=tk.LabelFrame(page,text="Depreciation (filled from the asset account in tab 1 - change only if needed)",bg=LIGHT,padx=10,pady=4); rules.pack(fill="x",padx=8,pady=(4,0))
@@ -108,7 +108,7 @@ class AssetRegisterMixin:
         self.asset_schedule_tree=tree
         bar=tk.Frame(window,bg=LIGHT); bar.pack(fill="x",padx=8,pady=(0,8))
         self.action_button(bar,"Save selected period",self.post_asset_period).pack(side="left",padx=3)
-        tk.Label(bar,text="Monthly posting by account is in tab 3.",bg=LIGHT,fg=MUTED).pack(side="left",padx=10)
+        tk.Label(bar,text="Monthly depreciation by account is in tab 3.",bg=LIGHT,fg=MUTED).pack(side="left",padx=10)
         flow_toolbars(bar)
         window.bind("<Destroy>",lambda e:setattr(self,"asset_schedule_tree",None) if e.widget is window else None)
         self.select_asset()
@@ -120,7 +120,7 @@ class AssetRegisterMixin:
             var.set({"acquired_on":self.fiscal_today(),"start_on":self.fiscal_today(),"currency":"USD","residual":"0",
                      "useful_months":"60","frequency":"monthly"}.get(key,""))
         if hasattr(self,"asset_invoice_info"):
-            self.asset_invoice_info.config(text="Supplier and VAT details appear here when a posted Assets purchase invoice is linked.")
+            self.asset_invoice_info.config(text="Supplier and VAT details appear here when a saved Assets purchase invoice is linked.")
             self.asset_supplier_display.set(""); self.asset_vat_account_display.set(""); self.asset_vat_display.set("")
         if getattr(self,"asset_schedule_tree",None) is not None: self.asset_schedule_tree.delete(*self.asset_schedule_tree.get_children())
 
@@ -160,7 +160,7 @@ class AssetRegisterMixin:
         if not cost or not party: return None
         account=str(asset.get("asset_account") or "").split(" - ",1)[0]; total=round(float(cost)+float(vat),2)
         if not messagebox.askyesno("Book the asset purchase",
-                f"The register item does not post an entry. Book the supplier's invoice now?\n\n"
+                f"The register item does not save an entry. Book the supplier's invoice now?\n\n"
                 f"{data.get('invoice_number') or ''}  {data.get('invoice_date') or ''}  {party}\n"
                 f"Dr {account} (asset)  {float(cost):,.2f}\nDr deductible VAT  {float(vat):,.2f}\nCr {party}  {total:,.2f} {data.get('currency') or asset.get('currency')}\n\n"
                 "Choose No if this invoice is already entered in Purchases."): return None
@@ -217,7 +217,7 @@ class AssetRegisterMixin:
         tk.Checkbutton(window,text="I reviewed and verified the asset classification, all three accounts, and annual rate.",
                        variable=agreed,bg=LIGHT,fg=NAVY,wraplength=680,justify="left").pack(anchor="w",padx=12,pady=7)
         tk.Label(window,text="The source PDF will be saved as an attachment to this register item. "
-                 "Creating this register item does not post a journal entry or stock movement.",
+                 "Creating this register item does not save a journal entry or stock movement.",
                  bg=LIGHT,fg=MUTED,wraplength=690,justify="left").pack(fill="x",padx=12,pady=3)
         controls=tk.Frame(window,bg=LIGHT); controls.pack(fill="x",padx=12,pady=(4,10))
         def create():
@@ -247,7 +247,7 @@ class AssetRegisterMixin:
                 action="already existed in the register" if was_duplicate else "was added to the fixed-asset register"
                 messagebox.showinfo("Asset PDF",
                     f"Asset {created['asset_code']} {action}; its schedule is visible and the source PDF is attached.\n"
-                    "No journal entry or stock movement was posted.")
+                    "No journal entry or stock movement was saved.")
         self.action_button(controls,"Create register item",create).pack(side="right",padx=4)
         self.action_button(controls,"Cancel",window.destroy).pack(side="right",padx=4)
         window.grab_set()
@@ -275,10 +275,10 @@ class AssetRegisterMixin:
         window.configure(bg=LIGHT); window.transient(self)
         title=f"Fixed Asset Register & Depreciation Rollforward — {year}"
         tk.Label(window,text=title,bg=LIGHT,fg=NAVY,font=("Segoe UI",14,"bold")).pack(anchor="w",padx=14,pady=(12,4))
-        tk.Label(window,text="Posted depreciation is shown separately from the unposted schedule; amounts remain in each asset's currency.",
+        tk.Label(window,text="Saved depreciation is shown separately from the schedule not saved yet; amounts remain in each asset's currency.",
                  bg=LIGHT,fg=MUTED,wraplength=1250,justify="left").pack(anchor="w",padx=14,pady=(0,8))
         headers=("Asset code","Description","Currency","Opening cost","Additions","Disposals (cost)","Closing cost","Opening accumulated depreciation",
-                 "Depreciation posted","Disposals (depreciation)","Closing accumulated depreciation","Closing net book value","Unposted schedule")  # 2.9.132
+                 "Depreciation saved","Disposals (depreciation)","Closing accumulated depreciation","Closing net book value","Schedule not saved")  # 2.9.132
         keys=("asset_code","name","currency","opening_cost","additions","disposals_cost","closing_cost","opening_accumulated","depreciation_posted",
               "disposals_accumulated","closing_accumulated","closing_net_book_value","unposted_scheduled")
         container=tk.Frame(window,bg=LIGHT); container.pack(fill="both",expand=True,padx=12,pady=4)
@@ -299,8 +299,8 @@ class AssetRegisterMixin:
         total_lines=[]
         for currency,amounts in report["totals"].items():
             total_lines.append(f'{currency}: Opening cost {float(amounts["opening_cost"]):,.2f} · Additions {float(amounts["additions"]):,.2f} · '
-                f'Depreciation posted {float(amounts["depreciation_posted"]):,.2f} · Closing net book value {float(amounts["closing_net_book_value"]):,.2f} · '
-                f'Unposted schedule {float(amounts["unposted_scheduled"]):,.2f}')
+                f'Depreciation saved {float(amounts["depreciation_posted"]):,.2f} · Closing net book value {float(amounts["closing_net_book_value"]):,.2f} · '
+                f'Schedule not saved {float(amounts["unposted_scheduled"]):,.2f}')
         tk.Label(window,text="\n".join(total_lines) if total_lines else "No active fixed assets for this year.",
                  bg=LIGHT,fg=NAVY,wraplength=1350,justify="left",anchor="w").pack(fill="x",padx=14,pady=8)
         controls=tk.Frame(window,bg=LIGHT); controls.pack(fill="x",padx=12,pady=(0,10))
@@ -326,7 +326,7 @@ class AssetRegisterMixin:
         self.asset_supplier_display.set(""); self.asset_vat_account_display.set(""); self.asset_vat_display.set("")
         invoice_id=self.asset_fields["invoice_id"].get().strip()
         if not invoice_id:
-            self.asset_invoice_info.config(text="No supplier invoice linked. Enter the ID of a posted Assets purchase invoice.")
+            self.asset_invoice_info.config(text="No supplier invoice linked. Enter the ID of a saved Assets purchase invoice.")
             return
         try:
             invoice=self.client.invoice_detail(int(invoice_id))["invoice"]
@@ -337,7 +337,7 @@ class AssetRegisterMixin:
             self.asset_invoice_info.config(text=f"Supplier / VAT details unavailable: {exc}")
             return
         if invoice.get("kind")!="purchase" or invoice.get("entry_type")!="assets" or invoice.get("status")!="posted":
-            self.asset_invoice_info.config(text="This is not a posted Assets purchase invoice. Choose a posted invoice with Type = Assets.")
+            self.asset_invoice_info.config(text="This is not a saved Assets purchase invoice. Choose a saved invoice with Type = Assets.")
             return
         amount=float(invoice.get("vat") or 0)
         self.asset_supplier_display.set(invoice.get("party_name") or "—")
@@ -360,7 +360,7 @@ class AssetRegisterMixin:
         tree.delete(*tree.get_children())
         try: rows=self.client.asset_schedule(self.asset_edit_id)
         except Exception as exc: return messagebox.showerror("Assets",str(exc))
-        for row in rows: tree.insert("","end",iid=row["period_end"],values=(_dd(row["period_end"]),row["amount"],row["accumulated"],row["net_book_value"],"Posted" if row["posted"] else "Draft"))
+        for row in rows: tree.insert("","end",iid=row["period_end"],values=(_dd(row["period_end"]),row["amount"],row["accumulated"],row["net_book_value"],"Saved" if row["posted"] else "Not saved"))
 
     def upload_asset_pdf(self,asset_id,path):
         path=Path(path)
@@ -407,7 +407,7 @@ class AssetRegisterMixin:
                     "You can retry this PDF attachment here. The register and accounting postings will not be changed.",parent=window)
             refresh()
             messagebox.showinfo("Asset PDF","PDF attachment saved" + (" (identical content already attached)." if result.get("duplicate") else ".")
-                                + "\nThe register was not recreated and no posting was made.",parent=window)
+                                + "\nThe register was not recreated and no entry was made.",parent=window)
         def selected_record():
             selected=tree.selection()
             return next((item for item in records if str(item["id"])==selected[0]),None) if selected else None
@@ -445,7 +445,7 @@ class AssetRegisterMixin:
         self.action_button(controls,"Open in PDF reader",lambda:download(True)).pack(side="left",padx=3)
         self.action_button(controls,"Refresh",refresh).pack(side="left",padx=3)
         self.action_button(controls,"Close",window.destroy).pack(side="right",padx=3)
-        tk.Label(window,text="Attach / Retry affects only this saved asset's PDF documents; it never saves or posts the asset.",
+        tk.Label(window,text="Attach / Retry affects only this saved asset's PDF documents; it never changes the asset.",
                  bg=LIGHT,fg=MUTED,wraplength=690,justify="left").pack(anchor="w",padx=10,pady=(0,6))
         refresh(); self.fit_dialog(window,760,420,min_width=650,min_height=320)
 
@@ -505,7 +505,7 @@ class AssetRegisterMixin:
 
     def delete_asset_entry(self):
         if not self.asset_edit_id: return messagebox.showwarning("Assets","Select an asset first")
-        if not messagebox.askyesno("Assets","Delete this unposted asset from the register?"): return
+        if not messagebox.askyesno("Assets","Delete this asset from the register?"): return
         try: self.client.delete_asset(self.asset_edit_id)
         except Exception as exc: return messagebox.showerror("Assets",str(exc))
         self.new_asset(); self.load_assets()

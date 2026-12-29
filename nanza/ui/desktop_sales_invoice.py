@@ -97,7 +97,7 @@ class SalesInvoiceMixin:
         tabs_row=tk.Frame(header,bg=LIGHT); tabs_row.pack(fill="x")
         details=ttk.Notebook(tabs_row); details.pack(side="left",fill="x",expand=True)
         invoice_details=tk.Frame(details,bg=LIGHT); account_details=tk.Frame(details,bg=LIGHT); extra_details=tk.Frame(details,bg=LIGHT)
-        details.add(invoice_details,text="Invoice details"); details.add(account_details,text="Posting accounts")
+        details.add(invoice_details,text="Invoice details"); details.add(account_details,text="Accounts")
         details.add(extra_details,text="More")
         # ttk otherwise reserves the height of its tallest, hidden page. Size
         # the notebook to the selected content so Posting accounts/More do not
@@ -196,7 +196,7 @@ class SalesInvoiceMixin:
         detail_fields.sort(key=lambda pair:order.index(pair[0]._nanza_field_key))
         _responsive_invoice_details(form,detail_fields,None)
         # the NEW INVOICE / EDITING badge sits at the end of the Find invoice row, as a status in Zoho
-        self.sales_mode_label=tk.Label(nav,text="DRAFT",bg=GOLD,fg=NAVY,font=("Segoe UI",8,"bold"),padx=8)
+        self.sales_mode_label=tk.Label(nav,text="NEW",bg=GOLD,fg=NAVY,font=("Segoe UI",8,"bold"),padx=8)
         self.sales_mode_label.pack(side="right",padx=(6,2))
         flow_toolbar(nav)
         # 2.9.113: income not subject to income tax (already taxed / exempt by law) - the legal reason is required; Settings switches it on
@@ -552,7 +552,7 @@ class SalesInvoiceMixin:
         finally:
             self._resetting_sales_invoice = False
         self.sales_category_changed()
-        self.sales_mode_label.config(text="DRAFT",bg=GOLD); self.load_sales_customer_list(); self.refresh_sales_number()
+        self.sales_mode_label.config(text="NEW",bg=GOLD); self.load_sales_customer_list(); self.refresh_sales_number()
         from desktop_document_pane import nothing_beside
         nothing_beside(self,self.sales_mode_label)
         self.add_sales_item()
@@ -862,7 +862,7 @@ class SalesInvoiceMixin:
     def sales_entry_report(self, format_name):
         if not self.sales_items:
             return messagebox.showwarning("Manual Entry","Add at least one invoice item")
-        invoice_no=self.sales_no.get().strip() or "Draft"
+        invoice_no=self.sales_no.get().strip() or "New"
         party=self.sales_party.get().strip() or "Unspecified"
         currency=self.sales_currency.get()
         title=f"Invoice {invoice_no} - {party} - {currency}"
@@ -963,7 +963,7 @@ class SalesInvoiceMixin:
                   "unit_price":float(line["unit_price"]),"discount_percent":float(line.get("discount_percent") or 0),"vat_rate":float(line["vat_rate"])}
             self.add_sales_item(item, update_totals=False)
         self.update_sales_totals()
-        status={"posted":"POSTED","review":"DRAFT"}.get(detail.get("status"),str(detail.get("status")).upper())
+        status={"posted":"SAVED","review":"NOT SAVED"}.get(detail.get("status"),str(detail.get("status")).upper())
         source = f"  |  {self._sales_quotation}" if self._sales_quotation else ""
         self.sales_mode_label.config(text=f"EDITING {detail['invoice_number']} ({status}){source}",bg="#dfe6ee")
         self._sales_loaded_state=self.sales_form_state()
@@ -1058,7 +1058,7 @@ class SalesInvoiceMixin:
         except Exception as exc: return messagebox.showerror("Sales Invoice",str(exc))
         number=invoice["invoice_number"]
         waiting=bool(locals().get("created") and isinstance(locals().get("created"),dict) and locals()["created"].get("approval"))  # 2.9.93
-        messagebox.showinfo("Sales Invoice",f'Invoice {number} saved as a draft: it waits for approval by another user.' if waiting else f'Invoice {number} saved as {"Posted" if post else "Draft"}.')
+        messagebox.showinfo("Sales Invoice",f'Invoice {number} saved as a draft: it waits for approval by another user.' if waiting else f'Invoice {number} saved.')
         self.new_sales_invoice(confirm=False)
         self.load_dashboard(); self._refresh_loaded_invoice_reports()
 

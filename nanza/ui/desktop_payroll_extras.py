@@ -34,7 +34,7 @@ class PayrollExtrasMixin:
         tk.Label(bar, text="Payslips of month (MM-YYYY)", bg=LIGHT).pack(side="left", padx=(18, 2)); tk.Entry(bar, textvariable=self.px_month, width=8).pack(side="left")
         tk.Button(bar, text="All Payslips (PDF)", command=self.export_month_payslips, bg=GOLD, fg=NAVY, border=0, padx=12, pady=6, font=("Segoe UI", 9, "bold")).pack(side="left", padx=4)
         flow_toolbars(bar)
-        tk.Label(page, text="End of service: last salary x years of service, less the end-of-service contributions paid (Nanza's posted payroll + 'contributions before Nanza' "
+        tk.Label(page, text="End of service: last salary x years of service, less the end-of-service contributions paid (Nanza's saved payroll + 'contributions before Nanza' "
                  "on the employee). Save Provision brings 1552.1 to that amount (Dr 6355 / Cr 1552.1, or Dr 1552.1 / Cr 7552.2 when it goes down). "
                  "Annual leave: 15 days a year unless set on the employee; the value is the balance x monthly salary / 30.",
                  bg=LIGHT, fg=MUTED, anchor="w", justify="left", wraplength=1150).pack(fill="x", padx=12)
@@ -100,7 +100,7 @@ class PayrollExtrasMixin:
                                    f"Save {'an increase' if change > 0 else 'a decrease'} of {abs(change):,.2f} LBP at {self.px_date.get()}?"): return
         try: posted = self.client.post_eos_provision(self.px_date.get())
         except Exception as exc: return messagebox.showerror("End of Service", str(exc))
-        messagebox.showinfo("End of Service", f'Voucher {posted["voucher"]} posted.'); self.show_eos_provision(); reports_changed(self)
+        messagebox.showinfo("End of Service", f'Voucher {posted["voucher"]} saved.'); self.show_eos_provision(); reports_changed(self)
 
     def show_leave_balances(self):
         try: result = self.client.leave_balances(self.px_date.get())

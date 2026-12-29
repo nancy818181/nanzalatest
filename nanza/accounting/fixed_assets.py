@@ -154,7 +154,7 @@ def save_asset(database, payload, asset_id=None, user_id=None):
         if opening_date<start: raise ValueError("'Depreciation booked before Nanza up to' cannot be before the depreciation start")
     currency=str(payload.get("currency") or "USD").upper(); frequency=str(payload.get("frequency") or "monthly").lower()
     if currency not in database.currency_codes() or frequency not in ("monthly","yearly"):
-        raise ValueError("Choose a supported currency and monthly or yearly posting")
+        raise ValueError("Choose a supported currency and monthly or yearly entries")
     accounts=[str(payload.get(k) or "").split(" - ",1)[0].strip() for k in ("asset_account","depreciation_account","accumulated_account")]
     with database.connect() as db:
         invoice_id=payload.get("invoice_id") or None
@@ -163,7 +163,7 @@ def save_asset(database, payload, asset_id=None, user_id=None):
             except (ValueError, TypeError): raise ValueError("Purchase invoice ID must be a number")
             invoice=db.execute("SELECT kind,entry_type,currency,status,doc_subtype FROM invoices WHERE id=?",(invoice_id,)).fetchone()
             if not invoice or invoice["kind"]!="purchase" or invoice["entry_type"]!="assets" or invoice["status"]!="posted" or invoice["doc_subtype"]=="credit_note":
-                raise ValueError("Choose an existing posted Assets purchase invoice (not a credit note)")
+                raise ValueError("Choose an existing saved Assets purchase invoice (not a credit note)")
             if invoice["currency"]!=currency: raise ValueError("Asset currency must match the purchase invoice")
         for label,account,prefix in zip(("Asset","Depreciation expense","Accumulated depreciation"),accounts,("2","6","2")):
             if not account.startswith(prefix): raise ValueError(f"{label} account must be class {prefix}")
@@ -177,7 +177,7 @@ def save_asset(database, payload, asset_id=None, user_id=None):
             if old["opening_date"]:  # the periods booked before Saber are rebuilt from the new data
                 db.execute("DELETE FROM fixed_asset_postings WHERE asset_id=? AND entry_id IS NULL AND period_end<=?",(asset_id,old["opening_date"]))
             if db.execute("SELECT 1 FROM fixed_asset_postings WHERE asset_id=?",(asset_id,)).fetchone():
-                raise ValueError("This asset has posted depreciation; delete those vouchers before changing the schedule")
+                raise ValueError("This asset has saved depreciation; delete those vouchers before changing the schedule")
             db.execute("""UPDATE fixed_assets SET asset_code=?,name=?,acquired_on=?,start_on=?,currency=?,cost=?,residual=?,useful_months=?,frequency=?,
                 asset_account=?,depreciation_account=?,accumulated_account=?,invoice_id=?,annual_rate=? WHERE id=?""",values+(asset_id,))
         else:
@@ -293,12 +293,12 @@ def post_period(database, asset_id, period_end, user_id, fiscal_year=None):
     row=next((item for item in schedule(database,asset_id) if item["period_end"]==_iso(period_end)),None)
     if not row: raise ValueError("Choose a period in the asset amortisation schedule")
     if fiscal_year is not None and int(row["period_end"][:4])!=int(fiscal_year):
-        raise ValueError(f"Select fiscal year {row['period_end'][:4]} before posting this amortisation")
-    if row["posted"]: raise ValueError("This amortisation period was already posted")
+        raise ValueError(f"Select fiscal year {row['period_end'][:4]} before saving this amortisation")
+    if row["posted"]: raise ValueError("This amortisation period was already saved")
     previous=[item for item in schedule(database,asset_id) if item["period_end"]<row["period_end"] and not item["posted"]]
-    if previous: raise ValueError("Post earlier amortisation periods first")
+    if previous: raise ValueError("Save earlier amortisation periods first")
     amount=Decimal(row["amount"])
-    if amount<=0: raise ValueError("This period has no amount to post")
+    if amount<=0: raise ValueError("This period has no amount to save")
     date_text=datetime.strptime(row["period_end"],"%Y-%m-%d").strftime("%d-%m-%Y")
     rates,note=_historical_rates(database,asset)  # 2.9.132: IAS 21.23(b)
     voucher=database.save_journal_voucher({"entry_date":date_text,"description":f"Asset amortisation {asset['asset_code']} - {row['period_end']}",
@@ -315,7 +315,7 @@ def post_period(database, asset_id, period_end, user_id, fiscal_year=None):
 def delete_asset(database, asset_id, user_id=None):
     with database.connect() as db:
         if db.execute("SELECT 1 FROM fixed_asset_postings WHERE asset_id=?",(asset_id,)).fetchone():
-            raise ValueError("Posted assets cannot be deleted; delete their journal vouchers first")
+            raise ValueError("Saved assets cannot be deleted; delete their journal vouchers first")
         if not db.execute("SELECT 1 FROM fixed_assets WHERE id=? AND status='active'",(asset_id,)).fetchone(): raise KeyError(asset_id)
         db.execute("UPDATE fixed_assets SET status='deleted' WHERE id=?",(asset_id,))
         db.execute("INSERT INTO audit_log(user_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,datetime('now'))",
@@ -338,7 +338,7 @@ def dispose_asset(database, asset_id, disposal_date, user_id, nbv_account=None, 
         raise ValueError(f"Select fiscal year {day[:4]} before disposing of this asset")
     rows=schedule(database,asset_id)
     late=[r["period_end"] for r in rows if r["period_end"]<day and not r["posted"] and Decimal(r["amount"])>0]
-    if late: raise ValueError(f"Post the depreciation up to {late[-1]} first (periods before the disposal date)")
+    if late: raise ValueError(f"Save the depreciation up to {late[-1]} first (periods before the disposal date)")
     with database.connect() as db:
         accumulated=sum((Decimal(r["amount"]) for r in db.execute("SELECT amount FROM fixed_asset_postings WHERE asset_id=?",(int(asset_id),))),Decimal("0"))
     cost=Decimal(asset["cost"]); book_value=cost-accumulated
@@ -396,7 +396,7 @@ def check_carry_forward(source,target_year):
     for asset in assets:
         prior=[row for row in schedule(source,asset["id"]) if row["period_end"][:4]<str(target_year)]
         if any(not row["posted"] for row in prior):
-            raise ValueError(f"Post earlier amortisation periods for {asset['asset_code']} before creating {target_year}")
+            raise ValueError(f"Save earlier amortisation periods for {asset['asset_code']} before creating {target_year}")
     return assets
 
 
@@ -440,7 +440,7 @@ def carry_late(source,target,target_year):
             prior=[row for row in schedule(source,asset["id"]) if row["period_end"][:4]<str(target_year)]; code=asset["asset_code"]
             if any(not row["posted"] and Decimal(row["amount"])>0 for row in prior):
                 notes.append(f"Fixed asset {code}: its depreciation of {int(target_year)-1} is not complete, so it was "+("not updated" if code in there else "not brought")
-                             +f". Reopen {int(target_year)-1}, post the months and close again")
+                             +f". Reopen {int(target_year)-1}, save the months and close again")
             elif code not in there: _carry_asset(source,db,asset,target_year)
             else:
                 for row in prior:
@@ -530,7 +530,7 @@ def post_category_month(database, account_code, month, user_id, fiscal_year=None
     if not table["groups"]: raise ValueError("No asset in this account for this month")
     end=table["month"]
     if fiscal_year is not None and int(end[:4])!=int(fiscal_year):
-        raise ValueError(f"Select fiscal year {end[:4]} before posting this depreciation")
+        raise ValueError(f"Select fiscal year {end[:4]} before saving this depreciation")
     batches=[]; late=[]
     for group in table["groups"]:
         pending=[a for a in group["assets"] if not a["posted"] and a["current"]>0]
@@ -539,8 +539,8 @@ def post_category_month(database, account_code, month, user_id, fiscal_year=None
             earlier=[r for r in schedule(database,asset["id"]) if r["period_end"]<end and not r["posted"] and Decimal(r["amount"])>0]
             if earlier: late.append(asset["code"])
         batches.append((group,pending))
-    if late: raise ValueError("Post the earlier months first for: "+", ".join(late))
-    if not batches: raise ValueError("The depreciation of this account for this month is already posted (or is zero)")
+    if late: raise ValueError("Save the earlier months first for: "+", ".join(late))
+    if not batches: raise ValueError("The depreciation of this account for this month is already saved (or is zero)")
     vouchers=[]; amounts={}; count=0; notes=[]
     registered={a["id"]:a for a in list_assets(database)}
     for group,pending in batches:

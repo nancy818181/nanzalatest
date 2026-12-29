@@ -503,7 +503,7 @@ class BrainsScreensMixin(BalanceReportsMixin):
         self.action_button(line_bar,"Duplicate Line",self.duplicate_manual_item).pack(side="left",padx=2,pady=4)
         tk.Button(line_bar,text="Delete Line",command=self.remove_manual_item,bg=RED,fg="white",border=0,padx=10).pack(side="left",padx=2,pady=4)
         self.action_button(line_bar,"Show Rates",self.toggle_voucher_rates).pack(side="left",padx=(8,2),pady=4)
-        self.action_button(line_bar,"Unposted Entries",self.show_unposted).pack(side="left",padx=(8,2),pady=4)
+        self.action_button(line_bar,"Not Saved Entries",self.show_unposted).pack(side="left",padx=(8,2),pady=4)
         flow_toolbar(line_bar)
         bottom = tk.Frame(page, bg=LIGHT); bottom.pack(side="bottom", fill="x", padx=10, pady=(2, 6))
         totals = tk.LabelFrame(bottom, text="Totals", bg=LIGHT, padx=10, pady=2); totals.pack(side="right")
@@ -1068,7 +1068,7 @@ class BrainsScreensMixin(BalanceReportsMixin):
         page.configure(bg=LIGHT); page.transient(self)
         date=tk.StringVar(value=self.manual_date.get()); basis=tk.StringVar(value="LBP"); only=tk.StringVar(value="All currencies")
         bar=tk.Frame(page,bg=LIGHT); bar.pack(fill="x",padx=10,pady=(10,4))
-        tk.Label(bar,text="DOE posting date",bg=LIGHT).pack(side="left")
+        tk.Label(bar,text="DOE entry date",bg=LIGHT).pack(side="left")
         self.date_entry(bar,date,12).pack(side="left",padx=(4,12))
         tk.Label(bar,text="Revalue in",bg=LIGHT).pack(side="left")
         # 2.9.78: the books to revalue - LBP, USD, EUR or another currency of the company
@@ -1159,7 +1159,7 @@ class BrainsScreensMixin(BalanceReportsMixin):
 
         def post():
             selected=list(tree.selection())
-            if not selected: return messagebox.showwarning("DOE","Select the accounts to post",parent=page)
+            if not selected: return messagebox.showwarning("DOE","Select the accounts to save",parent=page)
             if state["date"]!=date.get().strip() or state["basis"]!=basis.get(): return messagebox.showwarning("DOE","Preview again after changing the date or the books",parent=page)
             try:
                 if not state["preview"] or read_rates()!=state["rates"]: return messagebox.showwarning("DOE","Preview again after changing a rate",parent=page)
@@ -1189,9 +1189,9 @@ class BrainsScreensMixin(BalanceReportsMixin):
                     posted.append(code_currency)
             except Exception as exc:
                 reports_changed(self); load()
-                return messagebox.showerror("DOE",f"Posted: {', '.join(posted) or 'none'}. Not posted: {exc}",parent=page)
+                return messagebox.showerror("DOE",f"Saved: {', '.join(posted) or 'none'}. Not saved: {exc}",parent=page)
             reports_changed(self); load()
-            messagebox.showinfo("DOE",f"Posted {len(posted)} {books} DOE voucher(s) on {state['date']}: {', '.join(posted)}.",parent=page)
+            messagebox.showinfo("DOE",f"Saved {len(posted)} {books} DOE voucher(s) on {state['date']}: {', '.join(posted)}.",parent=page)
 
         def redo():
             """Owner decision 28-12-2026: a DOE is deleted and made again, not reversed."""
@@ -1216,7 +1216,7 @@ class BrainsScreensMixin(BalanceReportsMixin):
             return messagebox.showwarning("Journal Voucher", "Enter a valid date as DD-MM-YYYY")
         if year != int(self.current_fiscal_year):
             self.manual_date_box.focus_set()
-            return messagebox.showwarning("Journal Voucher", f"Posting date must be in the selected fiscal year {self.current_fiscal_year}.")
+            return messagebox.showwarning("Journal Voucher", f"Entry date must be in the selected fiscal year {self.current_fiscal_year}.")
         lines = self.voucher_lines(); debit, credit = self.update_manual_totals()
         if len(lines) < 2: return messagebox.showwarning("Journal Voucher", "Enter at least two lines with an account and an amount")
         if any(self.voucher_value(row) is None for row in lines):

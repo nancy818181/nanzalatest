@@ -39,7 +39,7 @@ class NanzaPayroll(unittest.TestCase):
             del os.environ["NANZA_PAYROLL_DATA_DIR"]; product.use(); self.assertEqual(app_runtime.data_dir(), Path.home() / "NanzaPayroll")
 
     def test_the_words(self):
-        self.assertEqual(product.say("Save Selected to Accounting"), "Approve Selected")
+        self.assertEqual(product.say("Save Selected to Accounting"), "Save Selected")
         self.assertEqual(product.say("Salary month 02/2026: JV-2026-000001"), "Salary month 02/2026: payment recorded")
         self.assertEqual(product.say("Payment voucher JV-7 saved: Dr NSSF payable / Cr cash 5.00 LBP"), "Payment JV-7 saved: 5.00 LBP"); self.assertEqual(product.say("Base Salary"), "Base Salary")
 
@@ -65,7 +65,7 @@ class NanzaPayroll(unittest.TestCase):
             saved = client.post_payroll(client.save_payroll({"employee_id": employee["id"], "period_date": "31-01-2026"})["id"]); app.load_payroll(); app.update()
             # by hand: 150m x 12 = 1,800m less 450 + 225 + 2 x 45 = 1,035m; 2% of 360m + 4% of 540m + 7% of 135m = 38.25m a year, 3,187,500 a month, rounded up to 10,000
             row = next(r for r in client.payroll() if r["employee_id"] == employee["id"]); self.assertEqual(float(row["income_tax"]), 3190000.0, saved)
-            self.assertEqual(app.payroll_tree.set(app.payroll_tree.get_children()[0], "status"), product._translated("approved"))
+            self.assertEqual(app.payroll_tree.set(app.payroll_tree.get_children()[0], "status"), product._translated("Saved"))
             self.assertEqual(len(app.main_tab_pages), 2); self.assertEqual(len(app.payroll_menu_buttons), len(app.payroll_notebook.tabs())); self.assertTrue(app.title().startswith("Nanza Payroll"))
             # 2.9.162: another page opens from its top, and the buttons of the reports stay on one or two lines however narrow their row was made at first
             outer = app.payroll_notebook
@@ -83,7 +83,7 @@ class NanzaPayroll(unittest.TestCase):
             if language == "en":
                 hidden = {str(app.nametowidget(t)) for t in app.settings_notebook.tabs() if str(app.settings_notebook.tab(t, "state")) == "hidden"}
                 shown = [product._text(w) for w in product.walk(app) if w.winfo_manager() and not any(str(w).startswith(page) for page in hidden)
-                         and not str(w).startswith(str(app._hidden_pages_holder)) and "standard posting" not in product._text(w).lower()]
+                         and not str(w).startswith(str(app._hidden_pages_holder)) and "standard accounts" not in product._text(w).lower()]
                 said = {text for text in shown if ACCOUNTING.search(text)}; self.assertEqual(said, set())
             self.assertFalse([call for call in box.call_args_list if "Nanza Accounting" in str(call)]); self.assertFalse((self.home / "Accounting").exists())
 

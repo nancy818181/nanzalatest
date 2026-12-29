@@ -30,14 +30,14 @@ class InvoiceReturnsStore:
         from decimal import ROUND_HALF_UP
         source=self.get_invoice(int(invoice_id))
         if source.get("status")!="posted":
-            raise ValueError("Returns can only be created from a posted invoice")
+            raise ValueError("Returns can only be created from a saved invoice")
         if source.get("doc_subtype")=="credit_note":
             raise ValueError("A credit note cannot itself be returned")
         try:
             source_exchange_rate=Decimal(str(source.get("exchange_rate") or "0"))
             if not source_exchange_rate.is_finite() or source_exchange_rate<=0: raise ValueError
         except (ArithmeticError, ValueError, TypeError, KeyError) as exc:
-            raise ValueError("The original invoice has no valid positive exchange rate; return not posted") from exc
+            raise ValueError("The original invoice has no valid positive exchange rate; return not saved") from exc
         originals=self.invoice_detail(int(invoice_id))["items"]
         if not originals: raise ValueError("This invoice has no item lines to return; no return was created")
         with self.connect() as db:

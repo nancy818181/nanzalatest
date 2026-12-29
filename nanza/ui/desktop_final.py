@@ -350,7 +350,7 @@ class FinalFeaturesMixin:
             refresh_index()
         report_box.bind("<<ComboboxSelected>>", refresh_report)
         period_box.bind("<<ComboboxSelected>>", refresh_index); refresh_report()
-        self.pr_info = tk.Label(page, text="Choose a report and period, then press Generate. Official figures use posted payroll, converted to LBP.", bg=LIGHT, fg=MUTED, anchor="w", justify="left")
+        self.pr_info = tk.Label(page, text="Choose a report and period, then press Generate. Official figures use saved payroll, converted to LBP.", bg=LIGHT, fg=MUTED, anchor="w", justify="left")
         self.pr_info.pack(fill="x", padx=12)
         self.pr_tree = self.report_viewer(page)
         self.payroll_report_result = None
@@ -433,7 +433,7 @@ class FinalFeaturesMixin:
         self.show_sections(self.pr_tree, result["sections"])
         note = f"{result['title']}  |  {result['period_label']}  |  {result['record_count']} payroll record(s)"
         if not result["record_count"]:
-            note += "  |  No posted payroll in this period. Save the payroll records to accounting, or tick 'Include draft payroll' to preview."
+            note += "  |  No saved payroll in this period. Save the payroll records to accounting, or tick 'Include draft payroll' to preview."
         if result.get("report") == "NSSF": note += (f"  |  {result['employee_count']} employee(s) in period, "
             f"{result['payroll_employee_count']} with payroll  |  Net payable: {result['net_payable_lbp']:,.2f} LBP")
         if result.get("report") == "SETTLEMENT" and not result.get("complete"):
@@ -628,7 +628,7 @@ class FinalFeaturesMixin:
         tk.Button(controls, text=">", command=lambda: self.move_vat_quarter(1), bg=LIGHT, fg=NAVY, border=0, padx=6, font=("Segoe UI", 10, "bold")).pack(side="left", padx=(0, 6))
         tk.Label(controls, text="Currency", bg=LIGHT).pack(side="left", padx=(6, 0))
         ttk.Combobox(controls, textvariable=self.vat_currency, values=["All Currencies", "USD", "EUR", "LBP", "AED"], state="readonly", width=13).pack(side="left", padx=4)
-        tk.Checkbutton(controls, text="Include Review documents", variable=self.vat_include_review, bg=LIGHT).pack(side="left", padx=6)
+        tk.Checkbutton(controls, text="Include documents not saved", variable=self.vat_include_review, bg=LIGHT).pack(side="left", padx=6)
         tk.Button(controls, text="Generate", command=self.load_vat_return, bg=GOLD, fg=NAVY, border=0, padx=16, pady=6, font=("Segoe UI", 9, "bold")).pack(side="left", padx=4)
         self.action_button(controls,"Law Update",lambda:self.open_rule_updates("vat")).pack(side="left",padx=4)
         law = tk.Frame(page, bg=LIGHT); law.pack(fill="x", padx=10, pady=(0, 4))
@@ -753,7 +753,7 @@ class FinalFeaturesMixin:
                 self.vat_filing_tree.insert("", "end", values=("Filing worksheet unavailable", str(exc)))
         else:
             self.vat_filing_tree.delete(*self.vat_filing_tree.get_children())
-            self.vat_filing_tree.insert("", "end", values=("Select All Currencies and untick Include Review documents",))
+            self.vat_filing_tree.insert("", "end", values=("Select All Currencies and untick Include documents not saved",))
         payable = result["payable_lbp"]; credit_cf = result["credit_carried_forward_lbp"]
         vc = result.get("vat_currency") or "LBP"; digits = 0 if vc == "LBP" else 2  # 2.9.72: the company's VAT currency
         outcome = f"VAT PAYABLE: {payable:,.{digits}f} {vc}" if payable else f"CREDIT CARRIED FORWARD: {credit_cf:,.{digits}f} {vc}" if credit_cf else f"NIL RETURN: 0 {vc}"
@@ -822,7 +822,7 @@ class FinalFeaturesMixin:
         self.fit_dialog(window, 900, 520)
         tk.Label(window, text="At the end of the quarter the VAT accounts are closed: Dr output VAT (4427) / Cr deductible VAT (442...), the VAT the partial deduction "
                  "does not allow goes to an expense, the credit brought forward is used, and the rest is VAT payable (Cr 4425) or VAT to recover (Dr 4429). "
-                 "The return must be saved first. Posting again replaces the voucher.", bg=LIGHT, fg=MUTED, wraplength=860, justify="left").pack(fill="x", padx=12, pady=8)
+                 "The return must be saved first. Saving again replaces the voucher.", bg=LIGHT, fg=MUTED, wraplength=860, justify="left").pack(fill="x", padx=12, pady=8)
         from desktop_common import default_account_code  # 2.9.81
         chosen = {"payable_account": "vat_payable", "credit_account": "vat_credit", "non_deductible_account": "vat_non_deductible"}
         accounts = {key: tk.StringVar(value=account_label(self, default_account_code(self, chosen[key]) or code)) for key, code in SETTLEMENT_DEFAULTS.items()}
@@ -853,14 +853,14 @@ class FinalFeaturesMixin:
             vc = plan["currency"]
             note = f'Voucher date {_display(plan["date"])} in {vc}.  VAT payable in the voucher: {float(plan["payable"]):,.2f}   Return payable: {float(plan["return_payable"]):,.2f} {vc}'
             if abs(float(plan["payable"]) - float(plan["return_payable"])) >= 1: note += "  (difference = rounding / manual adjustments / items only on the return)"
-            if not check.get("saved"): note += "\nSave the return (Save Return) before posting."
+            if not check.get("saved"): note += "\nSave the return (Save Return) first."
             info.config(text=note, fg=NAVY if check.get("saved") else RED)
         def post():
             if not state["plan"]: return
             if not messagebox.askyesno("VAT Settlement", f"Save the VAT settlement voucher of Q{quarter} {year}? An earlier one for this quarter is replaced.", parent=window): return
             try: result = self.client.post_vat_settlement(year, quarter, **chosen())
             except Exception as exc: return messagebox.showerror("VAT Settlement", str(exc), parent=window)
-            messagebox.showinfo("VAT Settlement", f'Voucher {result["voucher"]} posted.', parent=window); window.destroy()
+            messagebox.showinfo("VAT Settlement", f'Voucher {result["voucher"]} saved.', parent=window); window.destroy()
             reports_changed(self); self.load_vat_return()
         bar = tk.Frame(window, bg=LIGHT); bar.pack(fill="x", padx=12, pady=8)
         self.action_button(bar, "Preview", preview).pack(side="left", padx=3)
@@ -1002,9 +1002,9 @@ class FinalFeaturesMixin:
         self.user_companies_label = tk.Label(form, text="Companies: all", bg=LIGHT, fg=MUTED)
         self.user_companies_label.grid(row=2, column=1, columnspan=2, sticky="w", padx=4)
         self.action_button(form, "Companies...", self.choose_user_companies).grid(row=2, column=0, sticky="w", padx=4)
-        tk.Label(users, text="Roles: Admin = everything; Accountant = enter and post; Viewer = read only. New non-admin users are valid for 1 year; "
+        tk.Label(users, text="Roles: Admin = everything; Accountant = enter and save; Viewer = read only. New non-admin users are valid for 1 year; "
                  "leave 'Valid until' empty for no expiry. Payroll and VAT access can be removed per user. 'Can delete' allows "
-                 "deleting drafts (new users: off); only the administrator deletes a posted document.",
+                 "deleting drafts (new users: off); only the administrator deletes a saved document.",
                          bg=LIGHT, fg=MUTED, wraplength=1050, justify="left").pack(fill="x", padx=12)
         self.users_tree = self.table(users, [("id", "ID", 50), ("username", "Username", 160), ("role", "Role", 95), ("language", "Language", 70), ("status", "Status", 80),
             ("expires", "Valid Until", 95), ("days", "Days Left", 75), ("payroll", "Payroll", 65), ("vat", "VAT", 55), ("delete", "Delete", 60), ("approve", "Approve", 65)])

@@ -130,7 +130,7 @@ def project(base_accounts, assumptions, balances=None, scenario="Base"):
     "accounts":{year: {code: amount}}, "factors":{year: {line: factor}}}."""
     base_year = int(assumptions["base_year"]); count = int(assumptions.get("years") or 3)
     if not 1 <= count <= MAX_YEARS: raise ValueError(f"Project between 1 and {MAX_YEARS} years ahead")
-    if not base_accounts: raise ValueError("There is no posted income or expense in the base period to project from")
+    if not base_accounts: raise ValueError("There is no saved income or expense in the base period to project from")
     spread = _f(assumptions.get("scenario_spread"), 10.0) * {"Pessimistic": -1, "Base": 0, "Optimistic": 1}[scenario]
     tax_rate = _f(assumptions.get("tax_rate"), 17.0) / 100; life = max(1.0, _f(assumptions.get("asset_life"), 5.0))
     balances = balances or {"cash": 0.0, "receivables": 0.0, "payables": 0.0}

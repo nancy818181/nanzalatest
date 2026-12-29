@@ -867,7 +867,7 @@ class WorkbenchMixin:
             actions,
             tr(language,"Explain P&L"),
             self.open_profit_explanation,
-            tr(language,"Explain profit changes from posted accounts"),
+            tr(language,"Explain profit changes"),
         )
         button(
             actions, tr(language,"Copy WhatsApp Summary"), self.open_whatsapp_summary, tr(language,"Preview and copy the daily summary — Ctrl+W")
@@ -999,7 +999,7 @@ class WorkbenchMixin:
         def done(result):
             text.insert("1.0", result["text"])
             text.configure(state="disabled")
-            window.status.configure(text="Posted P&L only; preceding equal-length period")
+            window.status.configure(text="Saved P&L only; preceding equal-length period")
 
         async_call(
             window,

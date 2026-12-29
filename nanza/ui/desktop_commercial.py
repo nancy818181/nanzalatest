@@ -55,7 +55,7 @@ def open_commercial_documents(app, *, quotations_only=False):
         text=(
             "Save the quotation, then convert it to a draft for review in Sales Invoice."
             if quotations_only
-            else "Confirm a saved document before receiving or creating a draft invoice. Review and post invoices in Uploaded Data."
+            else "Confirm a saved document before receiving or creating a draft invoice. Review and save invoices in Uploaded Data."
         ),
         wraplength=1000,
         justify="left",
@@ -665,7 +665,7 @@ def open_commercial_documents(app, *, quotations_only=False):
         tk.Button(
             dialog,
             text=(
-                "Save receipt" if action == "receive" else "Create draft — do not post"
+                "Save receipt" if action == "receive" else "Create draft — do not save"
             ),
             command=apply,
         ).grid(row=5, column=0, columnspan=3, pady=10)

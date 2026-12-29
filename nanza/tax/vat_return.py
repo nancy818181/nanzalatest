@@ -147,7 +147,7 @@ def _documents(db, start, end, currency, include_review, memo=None):
             if row["status"] == "review": review_excluded += 1
             continue
         if row["status"] == "posted" and entries.get(("invoice", row["id"])) is False:  # 2.9.132 (H-05)
-            skipped.append(f"{row['invoice_number']}: its journal entry is a draft - not on the return until it is posted"); continue
+            skipped.append(f"{row['invoice_number']}: its journal entry is a draft - not on the return until it is saved"); continue
         bad = _unreadable(row, ("subtotal", "deductible_subtotal", "non_deductible_subtotal", "vat"))
         if bad: skipped.append(f"{row['invoice_number']}: {', '.join(bad)} is not a number"); continue
         if row["kind"] == "sale": category = "sales"
@@ -873,7 +873,7 @@ def post_settlement(db, year, quarter, user_id, previous_year_db=None, payable_a
                     "closing_voucher":by_description.get(plan["closing_description"])}
     for old in old_entries:
         if old["posting_status"]!="posted":
-            raise ValueError("An existing VAT settlement is not posted and must be resolved before replacing it")
+            raise ValueError("An existing VAT settlement is not saved and must be resolved before replacing it")
     with db.connect() as connection:  # with the ones an earlier version reversed
         gone = [row["id"] for row in connection.execute("""SELECT id FROM journal_entries WHERE source_type='journal_voucher' AND reversal_of IS NULL
             AND (description=? OR description=?) ORDER BY id""", (plan["description"], plan["closing_description"]))]
@@ -949,7 +949,7 @@ def export_sections(result):
                 "11230/2023). The payable is rounded up to the next LBP 10,000 from 25-11-2024 (MoF decision 1195)."
             )
             if vc == "LBP" else f"VAT return in {vc} at {rate_text}, converted at the saved accounting rate of each document date; second currency {vc2} at the rate of the last day of the period."]
-    if result["review_excluded"]: meta.append(f"Note: {result['review_excluded']} document(s) in Review status are excluded from this return")
+    if result["review_excluded"]: meta.append(f"Note: {result['review_excluded']} document(s) not saved are excluded from this return")
     for warning in result.get("warnings", []): meta.append("Check: " + warning)
     keys = [key for _, key, _ in LINES]; totals_index = [keys.index(k) for k in ("total_output", "total_input", "net")]
     no_base = ("adj_output", "adj_input", "net", "prorata", "annual_adjustment", "total_output")
@@ -1006,7 +1006,7 @@ def filing_worksheet(result, company):
     not their box layout. A-F references remain internal worksheet references.
     """
     if result.get("currency_filter") != "All" or result.get("include_review"):
-        raise ValueError("The filing worksheet requires All Currencies and excludes Review documents")
+        raise ValueError("The filing worksheet requires All Currencies and excludes documents not saved")
     totals = result["totals_lbp"]
     company_fields = (
         ("Registered company name", company.get("company_name")),
@@ -1022,7 +1022,7 @@ def filing_worksheet(result, company):
         ["Period to", display_date(result["date_to"])],
         ["Filing due date", display_date(result["due_date"])],
         ["Deduction ratio", f"{Decimal(str(result['deduction_ratio'])) * 100:.2f}% ({result['ratio_source']})"],
-        ["Source", "Posted invoices, expenses, customs and approved VAT adjustments"],
+        ["Source", "Saved invoices, expenses, customs and approved VAT adjustments"],
         ["Return state", result["status"]],
     ]
     bases = {}
@@ -1065,7 +1065,7 @@ def filing_worksheet(result, company):
         "No electronic filing or submission is performed by this software.",
     ]
     if missing: notices.append("Missing employer information: " + ", ".join(missing))
-    if result["review_excluded"]: notices.append(f"{result['review_excluded']} Review document(s) excluded; resolve before filing.")
+    if result["review_excluded"]: notices.append(f"{result['review_excluded']} document(s) not saved excluded; resolve before filing.")
     if result.get("changed_since_saved"): notices.append("Saved return changed: review and save it again.")
     if result.get("skipped"):  # 2.9.121: which ones and why (an unreadable date or amount) - correct them before filing
         notices.append(f"{len(result['skipped'])} document(s) NOT counted (unreadable date or amount) - correct them before filing: "
@@ -1097,7 +1097,7 @@ def official_form(result, company):
     linked applications reduce final taxable revenues in100. This configuration still requires review against
     the applicable Ministry form. Unrecorded withholding, asset-sale classifications and penalties need review."""
     if result.get("currency_filter") != "All" or result.get("include_review"):
-        raise ValueError("The official form requires All Currencies and excludes Review documents")
+        raise ValueError("The official form requires All Currencies and excludes documents not saved")
     D = lambda v: Decimal(str(v or 0)); ratio = D(result["deduction_ratio"]); totals = {k: D(v) for k, v in result["totals_lbp"].items()}
     box = {code: [ZERO, ZERO, ZERO] for code in (100, 110, 120, 130, 140, 150, 160, 165, 170, 180, 190, 200, 210, 220, 230, 240, 250)}
     annex = {code: [ZERO, ZERO] for code in (600, 610, 620, 630, 460, 560, 660, 670, 680, 690, 700, 710)}
@@ -1169,7 +1169,7 @@ def official_form(result, company):
         return [[str(i), name, mof, m(value)] for i, ((name, mof), value) in enumerate(rows, 1)] or [["-", "None in this period", "", 0]]
     head = [f"Company: {company.get('company_name') or '-'}     VAT registration No.: {company.get('company_mof') or '-'}",
             f"Period: Q{result['quarter']} {result['year']} ({display_date(result['date_from'])} to {display_date(result['date_to'])})     Filing due: {display_date(result['due_date'])}     Amounts in LBP",
-            "Prepared from posted documents in the layout of the periodic declaration Q1-2 and its annexes Q11-2 and Q13-2. Check against the form issued by the Ministry before filing."]
+            "Prepared from saved documents in the layout of the periodic declaration Q1-2 and its annexes Q11-2 and Q13-2. Check against the form issued by the Ministry before filing."]
     sections = [{"heading": "Q1-2 Periodic declaration | ق1-2 التصريح الدوري - Revenues and purchases", "fixed": True,
                  "headers": ["Box | الخانة", "Item", "البيان", "(1) Amount | المبلغ", "(2) VAT due | الضريبة المستحقة", "(3) Deductible VAT | الضريبة القابلة للحسم"],
                  "rows": q12, "total_rows": [10, 16]},
@@ -1191,7 +1191,7 @@ def recoverable_rate_sheet(result, company):
     VAT on goods / assets / expenses whose use is "taxable" or "export" is 100% recoverable, "mixed" use x rate,
     "exempt" use or non-deductible = 0%. Amounts in LBP."""
     if result.get("currency_filter") != "All" or result.get("include_review"):
-        raise ValueError("The recoverable rate sheet requires All Currencies and excludes Review documents")
+        raise ValueError("The recoverable rate sheet requires All Currencies and excludes documents not saved")
     D = lambda v: Decimal(str(v or 0)); ratio = D(result["deduction_ratio"]); totals = {k: D(v) for k, v in result["totals_lbp"].items()}
     quarter = {"taxable": ZERO, "export": ZERO, "exempt": ZERO, "out": ZERO}
     for doc in result.get("documents", []):
