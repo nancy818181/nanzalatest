@@ -624,7 +624,7 @@ class PayrollMixin:
             result=self.client.calculate_payroll(payload)
         except Exception: return
         value=float(result.get("family_allowance") or 0)
-        self.payroll_family_override.set(f"{value:.0f}" if result.get("currency")=="LBP" else f"{value:.2f}")
+        self.payroll_family_override.set(f"{value:.2f}".removesuffix(".00"))
 
     def payroll_transport_from_days(self):
         """Transport = transport days x daily transport of the payroll period, in the employee's currency."""
@@ -647,7 +647,7 @@ class PayrollMixin:
         except Exception: return
         if daily<=0 or rate<=0: return
         amount=daily*days/rate
-        self.payroll_vars["transport"].set(f"{amount:.0f}" if currency=="LBP" else f"{amount.quantize(Decimal('0.01'))}")
+        self.payroll_vars["transport"].set(f"{amount.quantize(Decimal('0.01'))}".removesuffix(".00"))
 
     def mark_payroll_stale(self,*_args):
         if hasattr(self,"payroll_result"):
@@ -683,7 +683,7 @@ class PayrollMixin:
             return None
         if not getattr(self,"_family_manual",False) and hasattr(self,"payroll_family_override"):
             value=float(result.get("family_allowance") or 0)
-            self.payroll_family_override.set(f"{value:.0f}" if result.get("currency")=="LBP" else f"{value:.2f}")
+            self.payroll_family_override.set(f"{value:.2f}".removesuffix(".00"))
         retro=f' (of which retro tax {result["retro_tax"]:,.2f})' if result.get("retro_tax") else ""
         rules=result.get("settings_period") or {}
         period=f' | Rules from {safe_display_date(rules["date_from"])}' if rules.get("date_from") else ""

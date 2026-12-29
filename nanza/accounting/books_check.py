@@ -122,7 +122,7 @@ def _cancelled_vouchers(db, add):
         if lbp >= 1000 or usd >= Decimal("0.05"): rows.append({"number": pair["number"], "lbp": float(lbp), "usd": float(usd)})
     if rows:
         add(WARNING, "Cancelled vouchers leave nothing", f"{len(rows)} cancelled voucher(s) left a difference in LBP or USD (the largest on one account): "
-            + ", ".join(f"{r['number']} ({r['lbp']:,.0f} LBP, {r['usd']:,.2f} USD)" for r in rows[:SHOWN]) + (f" (+{len(rows) - SHOWN} more)" if len(rows) > SHOWN else ""),
+            + ", ".join(f"{r['number']} ({r['lbp']:,.2f} LBP, {r['usd']:,.2f} USD)" for r in rows[:SHOWN]) + (f" (+{len(rows) - SHOWN} more)" if len(rows) > SHOWN else ""),
             "Press Delete Void Documents below. A reversal of another date stays: open it in the General Journal and delete the original, both go", rows)
     else: add(OK, "Cancelled vouchers leave nothing", "Every cancelled voucher is zero in every currency")
 

@@ -33,8 +33,8 @@ def _r(value): return round(float(value or 0), 2)
 def _cents(value): return Decimal(str(value or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 def _pct(part, whole): return round(part / whole * 100, 1) if abs(whole) > 0.004 else None
 def _amount(value, currency):
-    """2.9.163: the cents of USD and EUR are shown; LBP has none."""
-    return f"{value:,.0f}" if currency == "LBP" else f"{value:,.2f}"
+    """2.9.164 (owner): two decimals in every currency, LBP too."""
+    return f"{value:,.2f}"
 def _show(percent): return "" if percent is None else f"{percent:+,.1f}%"
 def _share(part, whole): return "" if abs(whole) <= 0.004 else f"{part / whole * 100:,.1f}%"
 def _month_end(year, month): return f"{year}-{month:02d}-{calendar.monthrange(year, month)[1]:02d}"

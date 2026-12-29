@@ -144,6 +144,31 @@ class Rules(unittest.TestCase):
             paid = [new.calculate_payroll({"employee_id": person["id"], "period_date": day})["family_allowance"] for day in ("31-12-2026", "31-01-2027")]
             self.assertEqual(paid, [6100000.0, 6100000.0] if own else [4410000.0, 6200000.0]); self.assertEqual(float(new.payroll_settings_for("2027-01-31")["family_ceiling"]), 28000000)
 
+    def test_two_decimals_in_every_document_and_both_equivalents(self):
+        """At 89,500: 300,000 LBP is 3.35 USD and 100,000 LBP is 1.12, three times 3.36: the cent goes on the largest line, 3.36 = 3 x 1.12.
+        1,234.5678 USD is 1,234.57 in a voucher and in an expense (1,234.57 x 89,500 = 110,494,015.00 LBP); 1,234,567.89 LBP keeps its cents."""
+        from decimal import Decimal as D
+        from cfo_reports import _amount
+        from database import Database
+        folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True); self.addCleanup(folder.cleanup)
+        db = Database(Path(folder.name) / "d.db"); db.initialize("secret12345"); self.addCleanup(db.release)
+        db.save_exchange_rate({"rate_date": "01-01-2026", "from_currency": "USD", "to_currency": "LBP", "rate": "89500"}, 1)
+        def entry(number):
+            with db.connect() as c:
+                return [tuple(r) for r in c.execute("SELECT debit,credit,amount_lbp,amount_usd FROM journal_lines WHERE entry_id=? ORDER BY id", (number,))]
+        def voucher(currency, debit, *credits):
+            lines = [("531", "D", debit), *(("601100001", "C", credit) for credit in credits)]
+            db.save_journal_voucher({"entry_date": "10-02-2026", "description": "t", "currency": currency, "voucher_type": "01"},
+                                    [{"account_code": a, "side": side, "amount": amount, "line_currency": currency} for a, side, amount in lines], 1)
+            with db.connect() as c: return entry(c.execute("SELECT MAX(id) FROM journal_entries").fetchone()[0])
+        self.assertEqual([r[3] for r in voucher("LBP", "300000", *["100000"] * 3)], ["3.36", "1.12", "1.12", "1.12"])
+        self.assertEqual(voucher("USD", "1234.5678", "1234.5678")[0], ("1234.57", "0.00", "110494015.00", "1234.57"))
+        self.assertEqual(voucher("LBP", "1234567.89", "1234567.89")[0], ("1234567.89", "0.00", "1234567.89", "13.79"))
+        db.add_expense({"expense_date": "10-02-2026", "description": "x", "currency": "USD", "with_vat_subtotal": "1234.5678", "vat": "0"}, 1)
+        with db.connect() as c: last = c.execute("SELECT MAX(id) FROM journal_entries").fetchone()[0]
+        self.assertEqual([(D(r[0]), D(r[1])) for r in entry(last)], [(D("1234.57"), 0), (0, D("1234.57"))])
+        self.assertEqual((_amount(D("89500.40"), "LBP"), _amount(D("7654321.9"), "USD")), ("89,500.40", "7,654,321.90"))
+
     def test_the_vulnerable_part_of_pillow_is_not_used_nor_packed(self):
         root = Path(__file__).resolve().parents[1]; build = (root / ".github/workflows/build-windows-installer.yml").read_text(encoding="utf-8")
         self.assertEqual(build.count("--exclude-module PIL.ImageMath --exclude-module PIL._imagingmath"), 2)

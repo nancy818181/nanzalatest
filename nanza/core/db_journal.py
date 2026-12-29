@@ -489,6 +489,7 @@ class JournalStore(VoucherAttachmentsStore):
                 raise ValueError(f"Line {index}: choose an account and enter either Debit or Credit")
             normalized.append((code,str(line.get("description") or "").strip(),debit,credit,extra,line)); total_debit+=debit; total_credit+=credit
         if total_debit!=total_credit: raise ValueError(f"Journal Voucher is unbalanced. Debit {total_debit}; Credit {total_credit}; Remaining {abs(total_debit-total_credit)}")
+        self._balance_equivalents(normalized)
         import vat_return  # 2.9.157: a voucher with VAT enters the quarterly return as an invoice does: a saved quarter refuses it
         if voucher_type!="07" and not reversal_of and not description.startswith(vat_return.SETTLEMENT_PREFIX) and any(vat_return.vat_account_role(row[0]) for row in normalized):
             self._assert_vat_open(date)
@@ -725,16 +726,32 @@ class JournalStore(VoucherAttachmentsStore):
             rate_lbp=Decimal(str(line.get("rate_lbp") or suggested["rate_lbp"]).replace(",","")); rate_usd=Decimal(str(line.get("rate_usd") or suggested["rate_usd"]).replace(",",""))
         except (ArithmeticError, ValueError, TypeError, KeyError) as exc: raise ValueError(f"Line {index}: amount and rates must be numbers") from exc
         if amount<=0 or rate_lbp<=0 or rate_usd<=0: raise ValueError(f"Line {index}: amount and rates must be above zero")
-        amount_lbp=(amount*rate_lbp).quantize(Decimal("0.01")); amount_usd=((amount/rate_usd) if currency=="LBP" else amount*rate_usd).quantize(Decimal("0.001"))
+        amount=amount.quantize(_CENT,rounding=_HALF_UP)
+        if not amount: raise ValueError(f"Line {index}: amount and rates must be above zero")
+        # 2.9.164 (owner): two decimals in LBP and in USD - the equivalent in USD kept a third one that no report shows
+        exact_lbp=amount*rate_lbp; exact_usd=(amount/rate_usd) if currency=="LBP" else amount*rate_usd
+        amount_lbp=exact_lbp.quantize(_CENT,rounding=_HALF_UP); amount_usd=exact_usd.quantize(_CENT,rounding=_HALF_UP)
         if currency==voucher_currency: value=amount
         elif voucher_currency=="USD": value=amount_usd
         elif voucher_currency=="LBP": value=amount_lbp
         else: raise ValueError(f"Line {index}: a {voucher_currency} voucher can only contain {voucher_currency} lines. Use a USD or LBP voucher to mix currencies")
-        value=value.quantize(Decimal("0.01"))
+        value=value.quantize(_CENT,rounding=_HALF_UP)
         due=str(line.get("due_date") or "").strip()
         return {"debit":value if side=="D" else Decimal("0"),"credit":value if side=="C" else Decimal("0"),"line_currency":currency,"amount":amount,
                 "amount_lbp":amount_lbp,"amount_usd":amount_usd,"rate_lbp":rate_lbp,"rate_usd":rate_usd,"due_date":display_date(due) if due else None,
-                "reference":str(line.get("reference") or "").strip() or None}
+                "reference":str(line.get("reference") or "").strip() or None,"_exact":{"amount_lbp":exact_lbp,"amount_usd":exact_usd}}
+
+    @staticmethod
+    def _balance_equivalents(rows):
+        """2.9.164: 300,000 = 3 x 100,000 LBP is 3.35 = 3 x 1.12 USD: the cent left by the rounding goes on the largest line, so that the
+        voucher balances in LBP and in USD too. A voucher whose lines have different rates keeps its own difference."""
+        lines=[(extra,1 if debit else -1) for _code,_desc,debit,_credit,extra,_raw in rows if extra and "_exact" in extra]
+        if len(lines)!=len(rows): return
+        for key in ("amount_lbp","amount_usd"):
+            if abs(sum(extra["_exact"][key]*side for extra,side in lines))>=Decimal("0.005"): continue
+            left=sum(extra[key]*side for extra,side in lines)
+            if left:
+                largest,side=max(lines,key=lambda line:line[0][key]); largest[key]-=left*side
 
     def journal_voucher_detail(self,entry_id,include_opening=False):
         with self.connect() as db:

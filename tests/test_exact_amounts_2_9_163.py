@@ -39,7 +39,7 @@ class ExactAmounts(unittest.TestCase):
         self.assertEqual(amount_in_words("1234.56", "USD")["en"], "One thousand two hundred thirty-four US Dollars and fifty-six Cents only")
 
     def test_the_summary_shows_the_cents(self):
-        self.assertEqual((_amount(7654321.9, "USD"), _amount(-12.5, "EUR"), _amount(89500.4, "LBP")), ("7,654,321.90", "-12.50", "89,500"))
+        self.assertEqual((_amount(7654321.9, "USD"), _amount(-12.5, "EUR"), _amount(89500.4, "LBP")), ("7,654,321.90", "-12.50", "89,500.40"))  # 2.9.164 (owner): LBP with its two decimals too
 
 
     def test_a_payment_opens_as_saved_and_the_list_stays_whole(self):

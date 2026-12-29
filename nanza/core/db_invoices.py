@@ -581,6 +581,9 @@ class InvoicesStore(InvoiceReturnsStore, InvoiceAttachmentsStore, InvoiceNumbers
             non_deductible=Decimal(str(item.get("non_deductible_subtotal") or 0)); subtotal=deductible+non_deductible
             vat = Decimal(str(item.get("vat") or 0))
             total = Decimal(str(item.get("total") or 0))
+            if total == subtotal + vat and all(value.is_finite() for value in (deductible, non_deductible, vat)):  # 2.9.164: two decimals, as a new invoice
+                cent = Decimal("0.01"); deductible, non_deductible, vat = (value.quantize(cent, rounding="ROUND_HALF_UP") for value in (deductible, non_deductible, vat))
+                subtotal = deductible + non_deductible; total = subtotal + vat
         except (ArithmeticError, ValueError, TypeError, KeyError) as exc:
             raise ValueError("Before VAT, VAT, and Total must be valid numbers") from exc
         if min(subtotal, vat, total) < 0:

@@ -222,7 +222,10 @@ class PaymentsStore:
         if not description: raise ValueError("Expense description is required")
         legacy=Decimal(str(item.get("subtotal") or 0)); with_vat=Decimal(str(item.get("with_vat_subtotal") if item.get("with_vat_subtotal") not in (None,
                 "") else legacy)); without_vat=Decimal(str(item.get("without_vat_subtotal") or 0)); subtotal=with_vat+without_vat
-        vat=Decimal(str(item.get("vat") or 0)); total=subtotal+vat
+        vat=Decimal(str(item.get("vat") or 0))
+        if all(value.is_finite() for value in (with_vat,without_vat,vat)):  # 2.9.164: two decimals, as every other document (1,234.5678 was kept whole)
+            with_vat,without_vat,vat=(value.quantize(Decimal("0.01"),rounding=ROUND_HALF_UP) for value in (with_vat,without_vat,vat)); subtotal=with_vat+without_vat
+        total=subtotal+vat
         if min(with_vat,without_vat,vat)<0 or total<=0: raise ValueError("Expense amounts must be valid")
         defaults=self.default_accounts()  # 2.9.81
         currency=str(item.get("currency") or "USD").upper(); expense_account=str(item.get("expense_account") or defaults["expenses_import"]).strip()
