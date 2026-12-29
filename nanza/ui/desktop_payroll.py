@@ -628,11 +628,18 @@ class PayrollMixin:
 
     def payroll_transport_from_days(self):
         """Transport = transport days x daily transport of the payroll period, in the employee's currency."""
-        text=self.payroll_transport_days.get().strip()
-        if not text: return
-        try: days=int(text)
-        except ValueError: return
-        if days<0 or days>31: return
+        amount=self._transport_of_days()
+        if amount is None: return
+        written=self.payroll_vars["transport"].get().strip()  # 2.9.165: an amount typed by the user is never replaced
+        if written not in ("","0","0.00",self.__dict__.get("_transport_filled")): return
+        self._transport_filled=amount
+        if amount!=written: self.payroll_vars["transport"].set(amount)
+
+    def _transport_of_days(self):
+        """The amount as text, or None when there is nothing to fill."""
+        try: days=int(self.payroll_transport_days.get().strip())
+        except ValueError: return None
+        if days<0 or days>31: return None
         employee=getattr(self,"payroll_employee_map",{}).get(self.payroll_employee.get())
         currency=(employee or {}).get("currency") or "LBP"
         try: period=formatted_user_date(self.payroll_period.get())
@@ -644,10 +651,13 @@ class PayrollMixin:
                 rate=Decimal("1") if currency=="LBP" else Decimal(str(self.client.suggested_rates(currency,period)["rate_lbp"]))
                 cache[key]=(daily,rate)
             daily,rate=cache[key]
-        except Exception: return
-        if daily<=0 or rate<=0: return
-        amount=daily*days/rate
-        self.payroll_vars["transport"].set(f"{amount.quantize(Decimal('0.01'))}".removesuffix(".00"))
+        except Exception: return None
+        if daily<=0 or rate<=0: return None
+        return f"{(daily*days/rate).quantize(Decimal('0.01'))}".removesuffix(".00")
+
+    def show_payroll_saved(self,number):
+        """2.9.165: after Save the figures stay and the line says Saved (it asked to calculate again)."""
+        if self.calculate_payroll() is not None and getattr(self,"payroll_status",None) is not None: self.payroll_status.set(f"{number} saved","success")
 
     def mark_payroll_stale(self,*_args):
         if hasattr(self,"payroll_result"):
@@ -717,7 +727,8 @@ class PayrollMixin:
         if rows: return self._correct_payroll({"id":0,"payroll_number":""},{**payload,"post":True})  # only later months are left
         try: saved=self.client.save_payroll({**payload,"post":True})  # 2.9.164: one Save, in the books at once
         except Exception as exc: return messagebox.showerror("Payroll",str(exc))
-        self.load_payroll(); reports_changed(self); messagebox.showinfo("Payroll",f'Payroll {saved["payroll_number"]} saved')
+        self.load_payroll(); reports_changed(self); self.show_payroll_saved(saved["payroll_number"])
+        messagebox.showinfo("Payroll",f'Payroll {saved["payroll_number"]} saved')
 
     def additional_payroll_payments(self):
         """2.9.134: every benefit can be entered as taxable or as not taxable (both lists are shown; the calculation already treated them
@@ -834,7 +845,8 @@ class PayrollMixin:
         self.payroll_employee.set(name); self.payroll_period.set(formatted_user_date(row["period_date"]))
         plain=lambda value: f"{float(value or 0):.2f}".rstrip("0").rstrip(".") or "0"
         for key,variable in self.payroll_vars.items(): variable.set(plain(row.get(key)))
-        self.payroll_transport_days.set(str(row.get("transport_days") or ""))
+        self.payroll_transport_days.set(str(row.get("transport_days") or "")); amount=self._transport_of_days()
+        self._transport_filled=self.payroll_vars["transport"].get() if amount and plain(amount)==plain(row.get("transport")) else None  # new days fill it again
         self.payroll_retro_from.set(safe_display_date(row.get("retro_from")) if row.get("retro_from") else "")
         self.payroll_retro_to.set(safe_display_date(row.get("retro_to")) if row.get("retro_to") else "")
         self.payroll_extra_allowances=json.loads(row.get("allowances") or "{}"); self.payroll_allowance_accounts=json.loads(row.get("allowance_accounts") or "{}")
@@ -855,7 +867,8 @@ class PayrollMixin:
         if not messagebox.askyesno("Payroll",question): return
         try: result=self.client.correct_payroll(saved["id"],payload)
         except (RuntimeError,ValueError,OSError) as exc: return messagebox.showerror("Payroll",str(exc))
-        self.load_payroll(); reports_changed(self); messagebox.showinfo("Payroll","Correction saved.\n"+self._payroll_changes(result))
+        self.load_payroll(); reports_changed(self); self.show_payroll_saved(saved["payroll_number"] or "Payroll")
+        messagebox.showinfo("Payroll","Correction saved.\n"+self._payroll_changes(result))
 
     def delete_selected_payroll(self):
         row=self._selected_payroll()

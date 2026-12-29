@@ -100,6 +100,8 @@ class PayrollApp(SaberApp):
     def __init__(self):
         super().__init__(); self.title(f"{NAME} {app_runtime.APP_VERSION}"); self.bind_class("Toplevel", "<Map>", self._dialog_shown, add="+")
 
+    LAW_AREAS = ("NSSF", "Payroll", "Salary tax")
+
     # ------------------------------------------------------------ sign in and company
     def login_screen(self): super().login_screen(); reword(self); self.title(f"{NAME} {app_runtime.APP_VERSION}")
 

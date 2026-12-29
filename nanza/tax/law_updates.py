@@ -138,6 +138,63 @@ def refresh(folder, fetch=None):
     return items, checked, [item["id"] for item in items if before.get(item["id"]) != item]
 
 
+def _key(item): return "|".join((item["id"], item["date"], item["status"], json.dumps(item["values"], sort_keys=True)))
+
+
+def _state_file(folder): return Path(folder) / "law_alerts.json"
+
+
+def _alert_state(folder):
+    try: data = json.loads(_state_file(folder).read_text(encoding="utf-8"))
+    except (OSError, ValueError): return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _write_state(folder, data):
+    try: _state_file(folder).write_text(json.dumps(data), encoding="utf-8")
+    except OSError as exc: log.info("Law alerts not written: %s", exc)
+
+
+def check_daily(folder, fetch=None, now=None):
+    """2.9.165: read the list online at most once a day. Without internet the list already known is used (never an error)."""
+    now = now or datetime.now(); data = _alert_state(folder)
+    if data.get("checked_on") == now.strftime("%Y-%m-%d"): return False
+    try: refresh(folder, fetch)
+    except (OSError, ValueError) as exc: log.info("Law check skipped: %s", exc); return False
+    _write_state(folder, {**data, "checked_on": now.strftime("%Y-%m-%d")}); return True
+
+
+def transport_due(items, periods, today):
+    """The last finished month (MM-YYYY) whose daily transport is not entered: the Ministry of Energy gives its average price in the first days
+    of the next month. '' when nothing is due, or when the list already has the figure of that month (then it is an ordinary law)."""
+    year, month = int(today[:4]), int(today[5:7]); year, month = (year, month - 1) if month > 1 else (year - 1, 12); due = f"{year:04d}-{month:02d}"
+    if due <= TRANSPORT_FROM[:7]: return ""
+    if not any(str(p.get("date_from") or "") >= TRANSPORT_FROM and float(p.get("transport_daily_exempt") or 0) >= TRANSPORT_LOW for p in periods):
+        return ""  # the decree itself is not in the settings yet: that is told first
+    if any(str(p.get("date_from") or "")[:7] == due for p in periods): return ""
+    if any(item["date"][:7] == due and "transport_daily_exempt" in item["values"] for item in items): return ""
+    return f"{due[5:]}-{due[:4]}"
+
+
+def alerts(folder, company, periods, areas=AREAS, today=None):
+    """What to tell about a company: {missing: laws in force whose figures are not in its periods, new: other laws that came after its first
+    check, transport: the month to enter, tell: something was not told yet}. periods is None when the company or the user has no payroll."""
+    today = today or datetime.now().strftime("%Y-%m-%d"); items = [item for item in current(folder)[0] if item["area"] in areas]
+    missing = [item for item in items if periods and item["values"] and state(item, periods) == "missing"]
+    seen = (_alert_state(folder).get("seen") or {}).get(str(company)); keys = {item["id"] for item in missing}
+    new = [item for item in items if seen is not None and _key(item) not in seen and item["id"] not in keys and state(item, periods or []) != "applied"]
+    month = transport_due(items, periods or [], today)
+    told = set(seen or ()); tell = any("missing:" + _key(item) not in told for item in missing) or bool(new) or bool(month and "transport:" + month not in told)
+    return {"missing": sorted(missing, key=lambda item: item["date"]), "new": new, "transport": month, "tell": tell}
+
+
+def mark_seen(folder, company, found):
+    data = _alert_state(folder); seen = data.get("seen") if isinstance(data.get("seen"), dict) else {}
+    told = [_key(item) for item in current(folder)[0]] + ["missing:" + _key(item) for item in found["missing"]]
+    if found["transport"]: told.append("transport:" + found["transport"])
+    _write_state(folder, {**data, "seen": {**seen, str(company): sorted(set(seen.get(str(company)) or ()) | set(told))}})
+
+
 def state(item, periods):
     """'announced' / 'info' (nothing to set) / 'applied' / 'missing', against the Tax & NSSF periods of the company."""
     if item["status"] == "announced": return "announced"

@@ -606,6 +606,9 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, CfoReportsMixin,
         self.board_nav_button.pack(side="right",padx=5)
         self.alerts_button=tk.Button(top,text="Document Alerts",command=self.show_document_alerts,bg=NAVY,fg="white",border=1,padx=10,pady=5)
         self.alerts_button.pack(side="right",padx=5)
+        self.law_button=tk.Button(top,text="Law Update",command=self.open_rule_updates,bg="#287547",fg="white",border=1,padx=10,pady=5,cursor="hand2")
+        self.law_button.pack(side="right",padx=5)  # 2.9.165 (owner): the laws on the first line; red with the number when something waits
+        self.start_law_check()
         self.lock_button=None
         if (getattr(self,"current_user",None) or {}).get("role")=="admin":  # 2.9.164 (owner): the lock of the period on the first line
             self.lock_button=tk.Button(top,text="Lock Period",command=self.open_period_lock,bg=NAVY,fg="white",border=1,padx=10,pady=5,cursor="hand2")

@@ -84,6 +84,69 @@ class SettingsMixin:
         window.bind("<Configure>", resize, add="+"); window.bind("<Escape>", lambda _e:window.destroy())
         return window
 
+    LAW_AREAS = ("NSSF", "Payroll", "Salary tax", "VAT", "Tax")  # Nanza Payroll shows its own areas only
+
+    def start_law_check(self):
+        """2.9.165: once a day the installed program reads the list of laws in the background, then tells what is new or missing."""
+        import app_runtime, law_updates, sys, threading
+        if not getattr(sys, "frozen", False) or os.environ.get("SABER_NO_UPDATE_CHECK"): return
+        thread = threading.Thread(target=lambda: law_updates.check_daily(app_runtime.data_dir()), name="law-check", daemon=True); thread.start()
+        button = self.law_button
+        def poll():
+            if not button.winfo_exists(): return  # another company or language was opened
+            if thread.is_alive(): self.after(1000, poll)
+            else: self.show_law_alert()
+        self.after(1500, poll)
+
+    def _law_alerts(self):
+        import app_runtime, law_updates
+        user = self.current_user or {}; periods = None
+        if user.get("role") == "admin" or (user.get("permissions") or {}).get("payroll"):
+            try: periods = self.client.payroll_settings_list() if self.client.employees() else None  # no employee: the payroll laws do not wait
+            except (RuntimeError, OSError): periods = None
+        company = (getattr(self, "current_company", None) or {}).get("id", "")
+        return company, law_updates.alerts(app_runtime.data_dir(), company, periods, self.LAW_AREAS)
+
+    def show_law_button(self, found=None):
+        """Green: nothing waits. Red with the number: laws in force that are not in the settings, new laws, or the transport of a month."""
+        found = found or self._law_alerts()[1]; count = len(found["missing"]) + len(found["new"]) + bool(found["transport"])
+        caption = "تحديث القوانين" if self.language.get() == "ar" else "Law Update"
+        button = self.__dict__.get("law_button")
+        if button is not None and button.winfo_exists(): button.config(text=f"{caption} ({count})" if count else caption, bg="#B42318" if count else "#287547")
+        return count
+
+    def show_law_alert(self):
+        """One message for each new law. The administrator can put the figures in the settings with Yes; saved payrolls never change."""
+        import app_runtime, law_updates
+        from database_common import display_date
+        company, found = self._law_alerts(); self.show_law_button(found)
+        if not found["tell"]: return law_updates.mark_seen(app_runtime.data_dir(), company, found)
+        law_updates.mark_seen(app_runtime.data_dir(), company, found)
+        arabic = self.language.get() == "ar"; text = lambda en, ar: ar if arabic else en
+        title = text("Law Update", "تحديث القوانين"); name = lambda item: "- " + (display_date(item["date"]) + "  " if item["date"] else "") + item["title_ar" if arabic else "title"]
+        parts = []
+        if found["missing"]: parts.append(text("In force, NOT in your payroll settings:", "نافذ وغير موجود في إعدادات الرواتب:") + "\n" + "\n".join(map(name, found["missing"])))
+        if found["new"]: parts.append(text("New:", "جديد:") + "\n" + "\n".join(map(name, found["new"])))
+        if found["transport"]: parts.append(text(f"Transport of {found['transport']}: enter the average price of gasoline (Law Update > Transport of the month).",
+                                                 f"بدل نقل {found['transport']}: أدخل متوسط سعر البنزين (تحديث القوانين > بدل نقل الشهر)."))
+        if found["missing"] and (self.current_user or {}).get("role") == "admin":
+            question = text("Put these figures in the payroll settings now? Payrolls already saved do not change.", "إضافة هذه الأرقام إلى إعدادات الرواتب الآن؟ الرواتب المحفوظة لا تتغيّر.")
+            if messagebox.askyesno(title, "\n\n".join([*parts, question])): self.apply_missing_laws(found["missing"])
+        elif messagebox.askyesno(title, "\n\n".join([*parts, text("Open Law Update?", "فتح تحديث القوانين؟")])): self.open_rule_updates()
+
+    def apply_missing_laws(self, items):
+        import law_updates
+        try:
+            for item in items:  # from the oldest, each one on the periods the law before it left
+                for period in law_updates.periods_with(item, self.client.payroll_settings_list()): self.client.save_payroll_settings(period)
+        except (ValueError, RuntimeError, OSError) as exc: messagebox.showerror("Law Update", str(exc))
+        self.law_applied()
+
+    def law_applied(self):
+        """The payroll page uses the new figures at once (the daily transport was kept until the program was closed)."""
+        self.__dict__.pop("_transport_rate_cache", None); self.show_law_button()
+        if "payroll_setting_vars" in self.__dict__: self.load_payroll_settings()
+
     LAW_STATES = {"announced": ("Announced - not in force", "مُعلن - غير نافذ"), "info": ("In force - nothing to set", "نافذ - لا شيء للضبط"),
                   "applied": ("In force - in your settings", "نافذ - موجود في إعداداتك"), "missing": ("In force - NOT in your settings", "نافذ - غير موجود في إعداداتك")}
 
@@ -113,7 +176,7 @@ class SettingsMixin:
             if payroll:
                 try: data["periods"] = self.client.payroll_settings_list()
                 except (RuntimeError, OSError): data["periods"] = []
-            data["items"] = sorted(items, key=lambda item: item["date"] or "9999", reverse=True); tree.delete(*tree.get_children())
+            data["items"] = sorted((item for item in items if item["area"] in self.LAW_AREAS), key=lambda item: item["date"] or "9999", reverse=True); tree.delete(*tree.get_children())
             for item in data["items"]:
                 state = law_updates.state(item, data["periods"]) if payroll or not item["values"] else "info"
                 name = (text("NEW - ", "جديد - ") if item["id"] in new else "") + item["title_ar" if arabic else "title"]
@@ -158,7 +221,7 @@ class SettingsMixin:
             try:
                 for period in law_updates.periods_with(item, data["periods"]): self.client.save_payroll_settings(period)
             except (ValueError, RuntimeError, OSError) as exc: messagebox.showerror(text("Law Update", "تحديث القوانين"), str(exc), parent=window); return
-            fill(data["items"], law_updates.current(app_runtime.data_dir())[1])
+            self.law_applied(); fill(data["items"], law_updates.current(app_runtime.data_dir())[1])
         def source():
             item = chosen()
             if item: webbrowser.open(item["url"])
