@@ -458,6 +458,9 @@ class ApiClient:
     def eos_provision(self,date): return self.request("GET",f"/api/payroll/eos-provision?{urlencode({'date':date})}")
     def post_eos_provision(self,date): return self.request("POST","/api/payroll/eos-provision",{"date":date})
     def leave_records(self,year=None): return self.request("GET","/api/payroll/leave"+(f"?{urlencode({'year':year})}" if year else ""))["items"]
+    def withholding(self): return self.request("GET","/api/vat-withholding")
+    def save_withholding(self,item): return self.request("POST","/api/vat-withholding",item)
+    def delete_withholding(self,record_id): return self.request("POST","/api/vat-withholding/delete",{"id":int(record_id)})
     def save_leave(self,item): return self.request("POST","/api/payroll/leave",item)
     def delete_leave(self,leave_id): return self.request("DELETE",f"/api/payroll/leave/{leave_id}")
     def leave_balances(self,date): return self.request("GET",f"/api/payroll/leave-balances?{urlencode({'date':date})}")

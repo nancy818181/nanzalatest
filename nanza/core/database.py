@@ -435,6 +435,8 @@ class Database(InvoicesStore, JournalStore, DocumentsStore, PaymentsStore, Rates
             bank_rec.migrate(db)
             import payroll_extras  # 2.9.82: end-of-service provision, leave
             payroll_extras.migrate(db)
+            import withholding  # 2.9.165: tax withheld from non-residents and dividends
+            withholding.migrate(db)
             import audit_chain  # 2.9.97: tamper-evident audit trail (fingerprint chain + triggers)
             audit_chain.migrate(db)
             import approvals  # 2.9.100: drafts waiting for approval (journal vouchers, payments, expenses)
@@ -1462,7 +1464,7 @@ def _schema_fingerprint():
                  "_auto_lebanese_payroll_rules", "_family_allowances_2027", "_upgrade_default_family_allowance_periods")]
     functions += [inventory.migrate, fixed_assets.migrate, bank_rec.migrate, payroll_extras.migrate, chart_extra.ensure_accounts,
                   audit_chain.migrate, approvals.migrate, payroll_payments.migrate, commercial_documents.migrate,
-                  __import__('owner_access').migrate] + list(getattr(inventory, "MIGRATIONS", ()))
+                  __import__('owner_access').migrate, __import__('withholding').migrate] + list(getattr(inventory, "MIGRATIONS", ()))
     # 2.9.101 / 2.9.103: the approval table and the end of the hidden account are part of the upgrade of older files
     for function in functions:
         if function is not None: collect(function.__code__)

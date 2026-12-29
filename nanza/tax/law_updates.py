@@ -134,10 +134,10 @@ LAWS = [
      "url": "https://phoenix-lawfirm.com/lebanon-2026-budget-law-tax-fee-fine-changes/", "values": {}},
     {"id": "non-resident", "date": "2024-04-01", "status": "in_force", "area": "Tax", "title": "Tax on amounts paid to non-residents: 8.5% services, 3.4% goods",
      "title_ar": "ضريبة غير المقيمين: 8.5% خدمات و3.4% بضائع",
-     "text": "Budget Law 2024. Withheld when the non-resident is paid, declared and paid each quarter within 15 days. A tax treaty can lower it. The "
-             "program does not calculate it: enter it with a journal voucher.",
-     "text_ar": "قانون موازنة 2024. تُقتطع عند الدفع لغير المقيم وتُسدّد كل فصل خلال 15 يوماً. قد تخفّضها اتفاقية ضريبية. البرنامج لا يحتسبها: سجّلها بقيد "
-                "يومية.",
+     "text": "Budget Law 2024. Withheld when the non-resident is paid, declared and paid each quarter within 15 days. A tax treaty can lower it. "
+             "In the program: Quarterly VAT > Withholding Tax.",
+     "text_ar": "قانون موازنة 2024. تُقتطع عند الدفع لغير المقيم وتُسدّد كل فصل خلال 15 يوماً. قد تخفّضها اتفاقية ضريبية. في البرنامج: صفحة TVA "
+                "الفصلية > ضريبة الاقتطاع.",
      "source": "PwC, reviewed 01-07-2026",
      "url": "https://taxsummaries.pwc.com/lebanon/corporate/withholding-taxes", "values": {}},
     {"id": "nssf-2026-05", "date": "2026-05-01", "status": "in_force", "area": "NSSF", "title": "Decree 2923 / Memo 831 - family allowances",

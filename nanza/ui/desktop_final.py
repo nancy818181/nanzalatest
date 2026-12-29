@@ -677,6 +677,7 @@ class FinalFeaturesMixin:
         tk.Button(actions2, text="Close VAT of the Quarter", command=self.close_vat_quarter, bg=GOLD, fg=NAVY, border=0, padx=14, pady=7, font=("Segoe UI", 9, "bold")).pack(side="left", padx=(12, 3))
         self.action_button(actions2, "Closing accounts...", self.closing_accounts_dialog).pack(side="left", padx=3)
         tk.Button(actions2, text="VAT Settlement Entry...", command=self.vat_settlement_dialog, bg=NAVY, fg="white", border=0, padx=12, pady=7).pack(side="left", padx=(12, 3))
+        tk.Button(actions2, text="Withholding Tax...", command=self.open_withholding, bg=GOLD, fg=NAVY, border=0, padx=12, pady=7, font=("Segoe UI", 9, "bold")).pack(side="left", padx=(12, 3))  # 2.9.165
         tk.Label(actions2, text="Calcul du taux récupérable (Art. 31): revenues taxable / exempt, recoverable and non-recoverable VAT, VAT payable.", bg=LIGHT, fg=MUTED).pack(side="left", padx=8)
         from desktop_common import flow_toolbars
         flow_toolbars(controls, law, actions, actions2)  # 2.9.95: rows wrap on a laptop screen

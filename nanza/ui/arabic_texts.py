@@ -3985,6 +3985,18 @@ AR.update({'Fill in': 'لغة التعبئة', 'Stock below zero': 'مخزون �
 AR.update({"New Invoice": "فاتورة جديدة", "Item Description": "وصف الصنف", "Item Code (F2)": "رمز الصنف (F2)"})
 
 AR.update({"Law Update": "تحديث القوانين"})
+AR.update({  # 2.9.165
+    "Withholding Tax...": "ضريبة الاقتطاع...", "Withholding Tax": "ضريبة الاقتطاع", "One payment": "دفعة واحدة", "Date of the payment": "تاريخ الدفع",
+    "Amount before tax": "المبلغ قبل الضريبة", "Taken from (supplier, dividends...)": "تُؤخذ من (مورّد، أنصبة أرباح...)", "Rate %": "النسبة %", "Tax to pay account": "حساب الضريبة المتوجبة",
+    "Tax in LBP": "الضريبة بالليرة", "To pay before": "تُدفع قبل", "Kind": "النوع", "Country": "البلد", "Edit": "تعديل",
+    "Services of a non-resident": "خدمات غير مقيم", "Materials and equipment of a non-resident": "مواد وتجهيزات غير مقيم", "Dividends": "أنصبة أرباح",
+    "Maternity leave": "إجازة أمومة", "Paternity leave": "إجازة أبوة",
+    "We pay the tax ourselves: the amount is what the other side receives": "نحن ندفع الضريبة: المبلغ هو ما يقبضه الطرف الآخر",
+    "Non-residents: 8.5% on services, 3.4% on materials and equipment, to pay within 15 days after the quarter. Dividends: 10%, within one month after the payment. "
+    "Write another rate when a tax treaty gives one. The ordinary import of goods is not in this tax. To confirm with your tax adviser.":
+        "غير المقيمين: 8.5% على الخدمات و3.4% على المواد والتجهيزات، تُدفع خلال 15 يوماً بعد الفصل. أنصبة الأرباح: 10% خلال شهر بعد الدفع. "
+        "اكتب نسبة أخرى عند وجود اتفاقية ضريبية. الاستيراد العادي للبضائع لا يدخل في هذه الضريبة. للتأكيد مع مستشارك الضريبي.",
+})
 
 AR.update({"Amount Paid (blank = full)": "المبلغ المدفوع (فارغ = كامل)", "Warehouse for all lines": "مستودع جميع السطور"})
 
@@ -4192,5 +4204,6 @@ PATTERNS += (
         "الفعلي: القيود المحفوظة حتى {1}   توقع السنة: الأشهر الفعلية + موازنة الأشهر الباقية."),
     (r"Actual: saved entries Jan - (.+?)   Full-year forecast: actual months \+ the average of the (\d+) actual month\(s\) for the months left\.",
         "الفعلي: القيود المحفوظة حتى {1}   توقع السنة: الأشهر الفعلية + معدل {2} شهر للأشهر الباقية."),
+    (r"Before tax (.+?)   \|   Tax (.+?)   \|   The other side receives (.+)", "قبل الضريبة {1}   |   الضريبة {2}   |   يقبض الطرف الآخر {3}"),
     (r"Nanza Accounting ([\d.]+)", "Nanza Accounting {1}"),
 )

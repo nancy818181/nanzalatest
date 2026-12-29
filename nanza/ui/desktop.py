@@ -21,6 +21,7 @@ from desktop_final import FinalFeaturesMixin
 from desktop_accounting_setup import AccountingSetupMixin  # 2.9.81
 from desktop_learning import LearningMixin  # 2.9.120
 from desktop_payroll_extras import PayrollExtrasMixin  # 2.9.82
+from desktop_withholding import WithholdingMixin  # 2.9.165
 from desktop_reports_extras import ReportsExtrasMixin  # 2.9.82
 from desktop_cfo import CfoReportsMixin  # 2.9.151
 from desktop_closing import ClosingMixin  # 2.9.151
@@ -46,7 +47,7 @@ from desktop_renumber import RenumberMixin  # 2.9.115
 from desktop_workbench import WorkbenchMixin
 from desktop_setup_wizard import SetupWizardMixin  # 2.9.116
 
-class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, CfoReportsMixin, ClosingMixin, HelpMixin, ReportsExtrasMixin, PayrollExtrasMixin, AccountingSetupMixin,
+class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, CfoReportsMixin, ClosingMixin, HelpMixin, ReportsExtrasMixin, PayrollExtrasMixin, WithholdingMixin, AccountingSetupMixin,
     LearningMixin, ProjectionMixin, PayrollSheetMixin, \
     InvoicesMixin, PartiesMixin, PayrollMixin,
         ReportsMixin, SettingsMixin, AssetsMixin, V22Mixin, InventoryMixin, ProductionMixin, AccountToolsMixin, Stage3Mixin, DimensionsMixin,

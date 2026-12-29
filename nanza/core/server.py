@@ -333,6 +333,10 @@ class ApiHandler(BaseHTTPRequestHandler):
             import licence
             with self.master_db.connect() as connection: info["licence"]=licence.status(connection)
             return self._json(200,info)
+        if path == "/api/vat-withholding":  # 2.9.165: under the VAT permission
+            import withholding
+            rows=withholding.records(self.db,self.headers.get("X-Fiscal-Year") or getattr(self.db,"selected_fiscal_year",None))
+            return self._json(200,ledger_reports.json_ready({"items":rows,"sections":withholding.sections(rows)}))
         if path in ("/api/payroll/eos-provision","/api/payroll/leave","/api/payroll/leave-balances","/api/payroll/payslips"):  # 2.9.82
             try:
                 if path.endswith("eos-provision"):
@@ -1376,6 +1380,11 @@ class ApiHandler(BaseHTTPRequestHandler):
                         body.get("credit_brought_forward"),user["username"],body.get("refund_requested"))
             except Exception as exc: return self._json(400,{"error":str(exc)})
             return self._json(200,vat_return.json_ready(result))
+        if path in ("/api/vat-withholding","/api/vat-withholding/delete"):  # 2.9.165
+            import withholding
+            try: return self._json(201,withholding.delete(self.db,body["id"],user) if path.endswith("delete") else withholding.save(self.db,body,user))
+            except PermissionError as exc: return self._json(403,{"error":str(exc)})
+            except (ValueError,KeyError,TypeError,sqlite3.Error) as exc: return self._json(400,{"error":str(exc)})
         if path == "/api/payroll/eos-provision":  # 2.9.82
             try: return self._json(201,ledger_reports.json_ready(payroll_extras.post_eos_provision(self.db,body.get("date"),user["id"])))
             except Exception as exc: return self._json(400,{"error":str(exc)})
