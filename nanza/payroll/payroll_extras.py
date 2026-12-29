@@ -19,7 +19,8 @@ from database import display_date, iso_date, utcnow
 
 ZERO = Decimal("0")
 PROVISION_ACCOUNT, EXPENSE_ACCOUNT, REVERSAL_ACCOUNT = "1552.1", "6355", "7552.2"
-LEAVE_TYPES = {"annual": "Annual leave", "sick": "Sick leave", "unpaid": "Unpaid leave", "other": "Other"}
+LEAVE_TYPES = {"annual": "Annual leave", "sick": "Sick leave", "unpaid": "Unpaid leave", "maternity": "Maternity leave",
+               "paternity": "Paternity leave", "other": "Other"}
 
 
 def migrate(db):
@@ -97,9 +98,10 @@ def save_leave(db, item, user_id):
     start = iso_date(item.get("date_from"), "Date From"); end = iso_date(item.get("date_to"), "Date To")
     if end < start: raise ValueError("Date To cannot be before Date From")
     kind = str(item.get("leave_type") or "annual").lower()
-    if kind not in LEAVE_TYPES: raise ValueError("Choose annual, sick, unpaid or other leave")
+    if kind not in LEAVE_TYPES: raise ValueError("Choose annual, sick, maternity, paternity, unpaid or other leave")
     days = _d(item.get("days")) or Decimal((date.fromisoformat(end) - date.fromisoformat(start)).days + 1)
     if days <= 0 or days > 366: raise ValueError("Enter the number of leave days")
+    if kind == "paternity" and days > 10: raise ValueError("Paternity leave is at most 10 days (Law 93/2026)")
     with db.connect() as connection:
         if not connection.execute("SELECT 1 FROM employees WHERE id=?", (employee_id,)).fetchone(): raise ValueError("Choose the employee")
         leave_id = connection.execute("INSERT INTO leave_records(employee_id,date_from,date_to,days,leave_type,note,created_by,created_at) VALUES(?,?,?,?,?,?,?,?)",

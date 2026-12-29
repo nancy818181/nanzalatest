@@ -116,6 +116,17 @@ class LawButtonAndTransport(unittest.TestCase):
         transport.set("10000000"); app.payroll_transport_days.set("20"); app.payroll_transport_from_days(); self.assertEqual(transport.get(), "10000000")
         transport.set("0"); app.payroll_transport_from_days(); self.assertEqual(transport.get(), "13788380")  # 20 x 689,419
 
+    def test_maternity_and_paternity_leave_are_not_annual_leave(self):
+        """Law 93/2026 (Official Gazette 55, 17-12-2026): 14 weeks = 98 days; paternity 10 days."""
+        import payroll_extras
+        from database import Database
+        folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True); self.addCleanup(folder.cleanup); db = Database(Path(folder.name) / "leave.db"); db.initialize("secret12345")
+        self.addCleanup(db.release); db.save_employee({"full_name": "A", "base_salary": "1000", "currency": "USD", "hire_date": "2020-01-01"}, 1); employee = db.list_employees()[0]["id"]
+        before = payroll_extras.leave_balances(db, "2027-12-31"); item = {"employee_id": employee, "date_from": "2027-01-01"}
+        payroll_extras.save_leave(db, {**item, "date_to": "2027-04-08", "leave_type": "maternity"}, 1); payroll_extras.save_leave(db, {**item, "date_to": "2027-01-10", "leave_type": "paternity"}, 1)
+        self.assertEqual(sorted(float(row["days"]) for row in payroll_extras.list_leave(db)), [10, 98]); self.assertEqual(payroll_extras.leave_balances(db, "2027-12-31"), before)
+        with self.assertRaises(ValueError): payroll_extras.save_leave(db, {**item, "date_to": "2027-01-11", "leave_type": "paternity"}, 1)
+
     def test_after_save_the_figures_stay_and_edit_follows_new_days(self):
         app = self.app; app.load_payroll(); app.payroll_period.set(f"31-12-{self.year}"); app.payroll_transport_days.set("20"); app.payroll_transport_from_days(); app.save_payroll()
         self.assertEqual(app.payroll_status.cget("text"), f"PAY-{self.year}12-000001 saved"); self.assertNotEqual(app.payroll_tiles["net"].cget("text"), "-")

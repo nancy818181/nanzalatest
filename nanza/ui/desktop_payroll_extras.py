@@ -11,7 +11,8 @@ from desktop_common import reports_changed, flow_toolbars
 
 NAVY, GOLD, LIGHT = "#0A1931", "#D4A017", "#F4F7FA"
 RED, MUTED = "#8B1E1E", "#5f6b76"
-LEAVE_TYPES = {"Annual leave": "annual", "Sick leave": "sick", "Unpaid leave": "unpaid", "Other": "other"}
+LEAVE_TYPES = {"Annual leave": "annual", "Sick leave": "sick", "Unpaid leave": "unpaid", "Maternity leave": "maternity",
+               "Paternity leave": "paternity", "Other": "other"}
 
 
 def _month_end(text):
@@ -47,7 +48,7 @@ class PayrollExtrasMixin:
         for label, key, width in (("From", "date_from", 11), ("To", "date_to", 11)):
             tk.Label(form, text=label, bg=LIGHT).pack(side="left"); self.date_entry(form, self.px_leave[key], width).pack(side="left", padx=(4, 8))
         tk.Label(form, text="Days (empty = calendar days)", bg=LIGHT).pack(side="left"); tk.Entry(form, textvariable=self.px_leave["days"], width=6).pack(side="left", padx=(4, 8))
-        ttk.Combobox(form, textvariable=self.px_leave_type, values=list(LEAVE_TYPES), state="readonly", width=13).pack(side="left", padx=4)
+        ttk.Combobox(form, textvariable=self.px_leave_type, values=list(LEAVE_TYPES), state="readonly", width=16).pack(side="left", padx=4)
         tk.Label(form, text="Note", bg=LIGHT).pack(side="left"); tk.Entry(form, textvariable=self.px_leave["note"], width=20).pack(side="left", padx=(4, 8))
         self.action_button(form, "Add Leave", self.add_leave).pack(side="left", padx=3)
         tk.Button(form, text="Delete Selected", command=self.delete_leave, bg=RED, fg="white", border=0, padx=10, pady=6).pack(side="left", padx=3)

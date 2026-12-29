@@ -50,7 +50,7 @@ PERIODS = [
     ("2026-05-01", {"family_ceiling": "28000000", "family_allowance_spouse": "2100000", "family_allowance_child": "1155000", "family_allowance_cap": "7875000"}),
     ("2026-07-16", {"schooling_public_child": "12000000", "schooling_public_cap": "36000000",
                     "schooling_private_child": "36000000", "schooling_private_cap": "108000000"}),
-    # Decree 4506 of December 2026 (amounts); from 01-01-2027, contribution ceilings unchanged (confirmed by the owner on 29-12-2026; the NSSF memo was not read)
+    # Decree 4506 of December 2026 (amounts); from 01-01-2027, contribution ceilings unchanged (NSSF Memo 866 of 28-12-2026 in the press; ceiling confirmed by the owner)
     ("2027-01-01", {"family_allowance_spouse": "3000000", "family_allowance_child": "1600000", "family_allowance_cap": "11000000"}),
 ]
 
