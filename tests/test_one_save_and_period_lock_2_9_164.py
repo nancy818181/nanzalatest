@@ -127,4 +127,27 @@ class OneSaveAndLock(unittest.TestCase):
         form["vars"]["amount"].set("250.75"); self.assertIn("Allocated: 0.00 of 250.75   Unallocated (on account): 250.75", form["alloc_info"].cget("text"))
 
 
+class Rules(unittest.TestCase):
+    def test_an_older_company_gets_the_family_allowances_of_2027(self):
+        """Married with two children: December 2026 2,100,000 + 2 x 1,155,000 = 4,410,000; January 2027 3,000,000 + 2 x 1,600,000 = 6,200,000.
+        The ceiling of the family branch stays 28,000,000. A company with its own amounts keeps them."""
+        import lebanese_payroll
+        from database import Database
+        for own in (False, True):
+            folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True); self.addCleanup(folder.cleanup); path = Path(folder.name) / "old.db"
+            with mock.patch.object(lebanese_payroll, "PERIODS", lebanese_payroll.PERIODS[:-1]): old = Database(path); old.initialize("secret12345")
+            if own: old.save_payroll_settings({**old.payroll_settings_for("2026-12-31"), "date_from": "01-10-2026", "date_to": None, "family_allowance_child": "2000000"}, 1)
+            with old.connect() as db: db.execute("DELETE FROM app_settings WHERE key IN ('startup_schema_version','family_allowances_2027')")
+            new = Database(path); new.initialize_if_needed("secret12345"); self.addCleanup(new.release)
+            person = new.save_employee({"full_name": "A", "base_salary": "100000000", "currency": "LBP", "hire_date": "01-01-2020", "marital_status": "married",
+                                        "children": 2, "nationality": "Lebanese"}, 1)
+            paid = [new.calculate_payroll({"employee_id": person["id"], "period_date": day})["family_allowance"] for day in ("31-12-2026", "31-01-2027")]
+            self.assertEqual(paid, [6100000.0, 6100000.0] if own else [4410000.0, 6200000.0]); self.assertEqual(float(new.payroll_settings_for("2027-01-31")["family_ceiling"]), 28000000)
+
+    def test_the_vulnerable_part_of_pillow_is_not_used_nor_packed(self):
+        root = Path(__file__).resolve().parents[1]; build = (root / ".github/workflows/build-windows-installer.yml").read_text(encoding="utf-8")
+        self.assertEqual(build.count("--exclude-module PIL.ImageMath --exclude-module PIL._imagingmath"), 2)
+        self.assertEqual([p.name for p in (root / "nanza").rglob("*.py") if "ImageMath" in p.read_text(encoding="utf-8")], [])
+
+
 if __name__ == "__main__": unittest.main()

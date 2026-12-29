@@ -56,11 +56,12 @@ jobs:
           . .venv/bin/activate
           xvfb-run -a -s "-screen 0 1920x1080x24" python -m unittest discover -v -s tests -t . -p "test_*.py"
 
-      # After the tests: a library without a corrected version yet stopped every Linux test (Pillow 13.0.0, CVE-2026-137940)
+      # After the tests, so that a library without a corrected version does not stop them. CVE-2026-137940 (Pillow 13.0.0, no corrected version on
+      # 29-12-2026) is in ImageMath, which no module uses and the Windows build leaves out: take the exception away when Pillow 13.1 is published.
       - name: Audit runtime dependencies
         run: |
           python -m pip install pip-audit==2.10.1
-          python -m pip_audit -r requirements.txt
+          python -m pip_audit -r requirements.txt --ignore-vuln CVE-2026-137940 --ignore-vuln GHSA-rr9w-vmjp-9cg9
 
   # 2.9.88: the same tests on Windows (the computer the program runs on): start-up with a busy -shm file,
   # several users, speed and every screen.

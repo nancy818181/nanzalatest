@@ -128,8 +128,9 @@ def unposted(db, include_payroll=True):
             AND NOT EXISTS (SELECT 1 FROM journal_entries e WHERE e.source_type='invoice' AND e.source_id=i.id) ORDER BY i.id""")]
         payroll = [dict(r) for r in connection.execute("""SELECT r.id,r.payroll_number,r.period_date,r.currency,r.net_salary,r.created_by
             FROM payroll_records r WHERE r.status='draft' AND r.journal_entry_id IS NULL ORDER BY r.id""")] if include_payroll else []
-    rows = []
+    rows = []; invoices_wait = "invoices" in types_on(db)  # 2.9.164: a copy or an import waits for nobody where no approval is asked
     for e in entries:
+        if e["invoice_status"] == "review" and not e["approval_status"] and not e["rejection_reason"] and not invoices_wait: e["invoice_status"] = ""
         state = e["approval_status"] or ("review" if e["invoice_status"] == "review" else "")
         rows.append({"entry_id": e["entry_id"], "source_type": e["source_type"], "source_id": e["source_id"], "number": e["number"],
                      "date": display_date(e["date"]), "description": e["description"] or "", "currency": e["currency"],
@@ -138,7 +139,7 @@ def unposted(db, include_payroll=True):
                      "reason": e["rejection_reason"] or "", "prepared_by": users.get(e["created_by"], "")})
     rows += [{"entry_id": None, "source_type": "invoice", "source_id": i["id"], "number": i["invoice_number"], "date": display_date(i["invoice_date"]),
               "description": f"{'Sale' if i['kind'] == 'sale' else 'Purchase'} - {i['party'] or ''}", "currency": i["currency"], "amount": float(i["total"] or 0),
-              "status": UNPOSTED_STATUS["review"] if i["status"] == "review" else "Not saved", "reason": "", "prepared_by": users.get(i["created_by"], "")} for i in invoices]
+              "status": UNPOSTED_STATUS["review"] if i["status"] == "review" and invoices_wait else "Not saved", "reason": "", "prepared_by": users.get(i["created_by"], "")} for i in invoices]
     rows += [{"entry_id": None, "source_type": "payroll", "source_id": p["id"], "number": p["payroll_number"], "date": display_date(p["period_date"]),
               "description": "Payroll", "currency": p["currency"], "amount": float(p["net_salary"] or 0), "status": "Not saved", "reason": "",
               "prepared_by": users.get(p["created_by"], "")} for p in payroll]

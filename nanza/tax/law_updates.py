@@ -11,7 +11,7 @@ from datetime import datetime
 from pathlib import Path
 
 log = logging.getLogger("saber.law")
-CHECKED = "2026-12-27"  # the day the list was last compared with its sources
+CHECKED = "2026-12-29"  # the day the list was last compared with its sources
 ONLINE_URL = "https://raw.githubusercontent.com/nancy818181/nanzalatest/main/docs/law_updates.json"
 AREAS = ("NSSF", "Payroll", "Salary tax", "VAT", "Tax")
 STATUSES = ("in_force", "announced")
@@ -22,10 +22,10 @@ VALUES = ("employee_nssf_rate", "medical_rate", "family_rate", "end_service_rate
 
 LAWS = [
     {"id": "nssf-2027-01", "date": "2027-01-01", "status": "in_force", "area": "NSSF", "title": "Decree 4506 - family allowances", "title_ar": "المرسوم 4506 - التعويضات العائلية",
-     "text": "Spouse 3,000,000, each child 1,600,000 (up to 5), at most 11,000,000 a month. The first month (January 2027) and the ceiling of the contributions are not in the "
-             "sources read: check the NSSF memo. The ceiling of the family branch stays 28,000,000 here until then.",
-     "text_ar": "الشريك 3,000,000، كل ولد 1,600,000 (حتى 5)، والحد الأقصى 11,000,000 شهرياً. تاريخ البدء (كانون الثاني 2027) وسقف الاشتراكات غير مذكورين في المصادر: راجع مذكرة الضمان. "
-                "يبقى سقف فرع التعويضات العائلية هنا 28,000,000 حتى ذلك الحين.",
+     "text": "From 01-01-2027: spouse 3,000,000, each child 1,600,000 (up to 5), at most 11,000,000 a month. The ceiling of the contributions does not change "
+             "(family branch 28,000,000). The first month and the ceiling were confirmed by the owner of the program on 29-12-2026; the NSSF memo was not read.",
+     "text_ar": "ابتداءً من 01-01-2027: الشريك 3,000,000، كل ولد 1,600,000 (حتى 5)، والحد الأقصى 11,000,000 شهرياً. سقف الاشتراكات لا يتغير "
+                "(فرع التعويضات العائلية 28,000,000). أكّد صاحب البرنامج شهر البدء والسقف في 29-12-2026؛ لم تُقرأ مذكرة الضمان.",
      "source": "General Labour Confederation, 20-12-2026", "url": "https://safiralchamal.com/2026/12/20/751690/",
      "values": {"family_allowance_spouse": "3000000", "family_allowance_child": "1600000", "family_allowance_cap": "11000000"}},
     {"id": "transport-4021", "date": "2026-10-22", "status": "in_force", "area": "Payroll", "title": "Decree 4021 - transport: 5 litres of gasoline a day",

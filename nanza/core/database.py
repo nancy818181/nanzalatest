@@ -805,13 +805,26 @@ class Database(InvoicesStore, JournalStore, DocumentsStore, PaymentsStore, Rates
             rows=db.execute("SELECT employee_ceiling,medical_ceiling,family_ceiling FROM payroll_settings").fetchall()
             done=db.execute("SELECT value FROM app_settings WHERE key='lebanese_payroll_rules_auto'").fetchone()
         unconfigured=not rows or all(Decimal(str(r["employee_ceiling"] or 0))==0 and Decimal(str(r["medical_ceiling"] or 0))==0 and Decimal(str(r["family_ceiling"] or 0))==0 for r in rows)
-        if done:
-            self._upgrade_default_family_allowance_periods()
-            return
-        if not unconfigured: return
+        if done: self._upgrade_default_family_allowance_periods()
+        if not unconfigured: self._family_allowances_2027()
+        if done or not unconfigured: return
         self.apply_lebanese_payroll_rules(None)
         with self.connect() as db:
             db.execute("INSERT OR REPLACE INTO app_settings(key,value) VALUES('lebanese_payroll_rules_auto',?)",(utcnow(),))
+
+    def _family_allowances_2027(self):
+        """2.9.164: Decree 4506 from 01-01-2027 in the companies made before it, once: they kept the amounts of 2026 for January 2027.
+        A company with its own family allowances keeps them; every other rate and ceiling stays as it is in its settings."""
+        import law_updates
+        with self.connect() as db:
+            if db.execute("SELECT 1 FROM app_settings WHERE key='family_allowances_2027'").fetchone(): return
+        law=next(item for item in law_updates.LAWS if item["id"]=="nssf-2027-01"); periods=self.list_payroll_settings()
+        before=max((p for p in periods if p["date_from"]<=law["date"]),key=lambda p:p["date_from"],default=None)
+        published=("2100000","1155000","7875000")  # Decree 2923, from 01-05-2026
+        same=before and [Decimal(str(before[key] or 0)) for key in ("family_allowance_spouse","family_allowance_child","family_allowance_cap")]==[Decimal(v) for v in published]
+        if same and law_updates.state(law,periods)=="missing":
+            for period in law_updates.periods_with(law,periods): self.save_payroll_settings(period,None)
+        with self.connect() as db: db.execute("INSERT OR REPLACE INTO app_settings(key,value) VALUES('family_allowances_2027',?)",(utcnow(),))
 
     def _upgrade_default_family_allowance_periods(self):
         """Fill old zero-valued CNSS benefits only in unmodified auto-loaded periods."""
@@ -1446,7 +1459,7 @@ def _schema_fingerprint():
             # existing file was not upgraded ("no such column: x.voided_at")
             elif isinstance(constant, (tuple, frozenset)): texts.append(repr(sorted(map(repr, constant))))
     functions = [getattr(Database, name, None) for name in ("_initialize", "_install_accounting_controls",
-                 "_auto_lebanese_payroll_rules", "_upgrade_default_family_allowance_periods")]
+                 "_auto_lebanese_payroll_rules", "_family_allowances_2027", "_upgrade_default_family_allowance_periods")]
     functions += [inventory.migrate, fixed_assets.migrate, bank_rec.migrate, payroll_extras.migrate, chart_extra.ensure_accounts,
                   audit_chain.migrate, approvals.migrate, payroll_payments.migrate, commercial_documents.migrate,
                   __import__('owner_access').migrate] + list(getattr(inventory, "MIGRATIONS", ()))
