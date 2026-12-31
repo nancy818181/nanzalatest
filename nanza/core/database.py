@@ -15,6 +15,7 @@ from database_common import (  # 2.9.102: the names this module uses (no more 'i
 )
 from database_common import password_needs_rehash, session_token_hash  # 2.9.134 (D7)
 from database_common import _soft_iso  # noqa: F401
+import nine_digits  # 2.9.168
 from db_invoices import InvoicesStore
 from db_journal import JournalStore
 from db_documents import DocumentsStore
@@ -134,6 +135,7 @@ class Database(InvoicesStore, JournalStore, DocumentsStore, PaymentsStore, Rates
                             BEGIN SELECT RAISE(ABORT,'Posting date must be in selected fiscal year {year}'); END""")
                 self._watch_journal_lines(connection)
                 yield connection
+                nine_digits.apply(connection)  # 2.9.168: before the check of the balance
                 self._refuse_unbalanced_entries(connection)
                 connection.commit()
             except BaseException:
@@ -175,8 +177,9 @@ class Database(InvoicesStore, JournalStore, DocumentsStore, PaymentsStore, Rates
             return  # brand-new file: the tables are created in this transaction, checked from the next one
         connection.executescript("""
             CREATE TEMP TABLE IF NOT EXISTS saber_touched_entries(entry_id INTEGER PRIMARY KEY);
+            CREATE TEMP TABLE IF NOT EXISTS nanza_new_lines(line_id INTEGER PRIMARY KEY);
             CREATE TEMP TRIGGER IF NOT EXISTS saber_touch_line_insert AFTER INSERT ON main.journal_lines
-              BEGIN INSERT OR IGNORE INTO saber_touched_entries VALUES(NEW.entry_id); END;
+              BEGIN INSERT OR IGNORE INTO saber_touched_entries VALUES(NEW.entry_id); INSERT OR IGNORE INTO nanza_new_lines VALUES(NEW.id); END;
             CREATE TEMP TRIGGER IF NOT EXISTS saber_touch_line_update AFTER UPDATE ON main.journal_lines
               BEGIN INSERT OR IGNORE INTO saber_touched_entries VALUES(OLD.entry_id); INSERT OR IGNORE INTO saber_touched_entries VALUES(NEW.entry_id); END;
             CREATE TEMP TRIGGER IF NOT EXISTS saber_touch_line_delete AFTER DELETE ON main.journal_lines
