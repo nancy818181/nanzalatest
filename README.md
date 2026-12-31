@@ -8,6 +8,7 @@ Python desktop accounting, company-scoped data service, and a Flutter mobile com
 - The type is suggested with its reason and account: asset (computers, furniture, vehicles, machines, installations), expense, or goods. A supplier already entered is filled like its last invoice.
 - Search an Example (Import): opens the browser with the words of the item only, after your Yes.
 - Import from PDF: the VAT of electricity, water, telephone, internet and gasoline is not recovered from 10-02-2026, as in Purchases and Expenses. It was recovered here.
+- Import from PDF: the invoice of an asset is also booked (asset and VAT / supplier), once, and linked to the asset register, after your Yes. It was in the register only.
 - Import from PDF: a document of another year than the one open is marked.
 - Narrow window: the four buttons of the payroll form stay side by side, a name stays beside its box, and the page becomes narrow with the window.
 

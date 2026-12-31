@@ -406,7 +406,7 @@ class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
                     f"PDF row {row.get('line','')}: choose a class 2 fixed-asset account before register review.")
             if not messagebox.askyesno("Review asset PDF",
                     "This Assets row will create one fixed-asset register item after review. "
-                    "It will NOT create a supplier invoice, journal entry, stock movement, or PDF attachment. "
+                    "The program then asks to book the supplier's invoice (asset and VAT / supplier) and links it to the asset. "
                     "Process this row now?"):
                 return
             reviewer=getattr(self,"start_import_asset_review",None)
@@ -623,8 +623,22 @@ class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
             self.populate_import_preview()
             if hasattr(self, "documents_entered"): self.documents_entered([row], self.import_rows)  # 2.9.167
             self.import_status.config(text=f"Asset registered; {len(self.import_sheet.ordered())} preview row(s) remain")
+            return self.book_import_asset(_asset, row)
         self.review_asset_pdf(row.get("_path") or row.get("source","PDF preview"),
                               row.get("notes",""),on_created=complete)
+
+    def book_import_asset(self, asset, row):
+        """2.9.167: the register item posts nothing - the invoice of an asset read in Import is booked and linked, as from the asset screen."""
+        if not isinstance(asset, dict) or asset.get("invoice_id") or asset.get("_already_registered"): return None
+        data = {key: row.get(key) for key in ("invoice_number", "invoice_date", "party_name", "currency", "subtotal", "vat")}
+        for key in ("supplier_account", "vat_account"): data[key] = str(row.get(key) or "").split(" - ", 1)[0].strip()
+        if not data["party_name"] or not data["subtotal"] or not data["invoice_number"] or not data["invoice_date"]:
+            messagebox.showwarning("Book the asset purchase", "The asset is in the register, but its invoice is NOT booked: the supplier, the number, the date or the "
+                                   "amount is missing.\nRecord it in Purchases (type Assets).")
+            return None
+        invoice_id = self.offer_asset_purchase(asset, data, row.get("_path"))
+        if not invoice_id: self.import_status.config(text="Asset registered. Its invoice is not booked: record it in Purchases (type Assets) if it is not there yet")
+        return invoice_id
 
     # ================================================================ Payment & Receipt
     def build_transactions(self):

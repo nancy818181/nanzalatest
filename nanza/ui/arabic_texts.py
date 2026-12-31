@@ -4170,6 +4170,8 @@ AR.update({  # 2.9.166
 AR.update({  # 2.9.167
     "Documents Folder": "مجلد المستندات", "Choose Main Folder": "اختيار المجلد الرئيسي", "Put in this Company": "ضعه في هذه الشركة", "Read New Documents": "قراءة المستندات الجديدة",
     "Not Needed": "غير مطلوب", "Search an Example": "ابحث عن مثال", "Search the internet": "البحث على الإنترنت", "Document": "المستند", "File date": "تاريخ الملف",
+    "The register item itself saves no entry: the program then asks to book its purchase invoice.":
+        "بند السجل نفسه لا يحفظ قيداً: يسألك البرنامج بعدها عن قيد فاتورة الشراء.",
     "(choose the company)": "(اختر الشركة)", "No main folder yet: press Choose Main Folder.": "لا يوجد مجلد رئيسي بعد: اضغط اختيار المجلد الرئيسي.",
     "Select the document(s) in the list.": "حدّد المستندات في اللائحة.", "Choose the company.": "اختر الشركة.", "Choose the main folder first.": "اختر المجلد الرئيسي أولاً.",
     "Put invoices (PDF or photo) in the folder of the company, or in the main folder and choose the company here. The program reads "

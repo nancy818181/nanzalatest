@@ -177,5 +177,41 @@ class FromTheFolderToTheBooks(unittest.TestCase):
         self.assertEqual([(e["reference"], float(e["with_vat_subtotal"]), float(e["vat"]), e["vat_use"]) for e in saved], [("E-77", 100.0, 11.0, "utilities")], self.messages)
         self.assertEqual(app.show_documents_button(), 0); self.assertTrue(paper.exists())  # entered once, and the file stays
 
+    def test_the_invoice_of_an_asset_is_in_the_register_and_in_the_books(self):
+        paper = self.base / "laptop.pdf"; paper.write_bytes(b"%PDF-1.4 laptop"); app = self.app
+        reading = {"file": "laptop.pdf", "page_range": "Page 1", "text": one("Laptop Dell   1   900.00   900.00"), "invoice_number": "L-5", "invoice_date": "05-11-2026",
+                   "party_name": "Test Computers", "currency": "USD", "subtotal": 900.0, "vat": 99.0, "total": 999.0, "asset_name": "Laptop Dell", "acquisition_cost": 900.0, "items": []}
+        with mock.patch("desktop_stage3.read_invoice_pdf_pages", return_value=[reading]):
+            app.read_import_pdfs([str(paper)])
+            for _ in range(60):
+                app.update(); time.sleep(0.05)
+                if app.import_sheet.rows: break
+        row = app.import_sheet.ordered()[0]; self.assertEqual((row["entry_type"], row["expense_account"]), ("Assets", "2262.2")); app.send_import(); app.update()
+        fields = app.asset_fields; fields["asset_code"].set("PC-1"); fields["depreciation_account"].set("6512.5"); fields["accumulated_account"].set("2826"); app.asset_rate.set("20")
+        window = [w for w in app.winfo_children() if isinstance(w, tk.Toplevel) and w.title() == "Review PDF fixed asset"][-1]
+
+        def inside(widget):
+            for child in widget.winfo_children(): yield child; yield from inside(child)
+        parts = list(inside(window)); next(w for w in parts if isinstance(w, tk.Checkbutton)).invoke()
+        next(w for w in parts if isinstance(w, tk.Button) and w.cget("text") == "Create register item").invoke()
+        asset, = self.api.fixed_assets(); bill, = [i for i in self.api.invoices() if i["invoice_number"] == "L-5"]
+        self.assertEqual((asset["asset_code"], float(asset["cost"]), asset["invoice_id"], bill["entry_type"]), ("PC-1", 900.0, bill["id"], "assets"), self.messages)
+        lines = {line["code"]: (round(line["debit"], 2), round(line["credit"], 2)) for line in self.balances()}
+        self.assertEqual(lines["2262.2"], (900.0, 0.0)); self.assertEqual(sorted(lines.values()), [(0.0, 999.0), (99.0, 0.0), (900.0, 0.0)])  # asset + VAT / supplier, once
+        self.assertEqual(app.import_sheet.ordered(), [])
+
+    def balances(self):
+        import sqlite3
+        found = []
+        for file in self.base.rglob("*.db"):
+            with sqlite3.connect(file) as db:
+                db.row_factory = sqlite3.Row
+                try: rows = db.execute("""SELECT a.code,SUM(CAST(l.debit AS REAL)) debit,SUM(CAST(l.credit AS REAL)) credit FROM journal_lines l
+                        JOIN journal_entries e ON e.id=l.entry_id JOIN accounts a ON a.id=l.account_id
+                        JOIN invoices i ON i.id=e.source_id AND e.source_type='invoice' WHERE i.invoice_number='L-5' GROUP BY a.code""").fetchall()
+                except sqlite3.Error: continue
+                found += [dict(row) for row in rows]
+        return found
+
 
 if __name__ == "__main__": unittest.main()

@@ -159,16 +159,20 @@ class AssetRegisterMixin:
         cost=data.get("subtotal") or data.get("acquisition_cost"); vat=data.get("vat") or 0; party=(data.get("party_name") or "").strip()
         if not cost or not party: return None
         account=str(asset.get("asset_account") or "").split(" - ",1)[0]; total=round(float(cost)+float(vat),2)
+        try: registered=round(float(str(asset.get("cost") or 0).replace(",","")),2)
+        except ValueError: registered=0
+        differs=f"NOTE: the register has a cost of {registered:,.2f}, the invoice {float(cost):,.2f} before VAT.\n\n" if registered and registered!=round(float(cost),2) else ""
         if not messagebox.askyesno("Book the asset purchase",
                 f"The register item does not save an entry. Book the supplier's invoice now?\n\n"
                 f"{data.get('invoice_number') or ''}  {data.get('invoice_date') or ''}  {party}\n"
-                f"Dr {account} (asset)  {float(cost):,.2f}\nDr deductible VAT  {float(vat):,.2f}\nCr {party}  {total:,.2f} {data.get('currency') or asset.get('currency')}\n\n"
+                f"Dr {account} (asset)  {float(cost):,.2f}\nDr deductible VAT  {float(vat):,.2f}\nCr {party}  {total:,.2f} {data.get('currency') or asset.get('currency')}\n\n{differs}"
                 "Choose No if this invoice is already entered in Purchases."): return None
         rate=round(float(vat)/float(cost)*100,4) if cost else 0
         try:
             invoice_id=self.client.create_manual_invoice({"invoice_number":data.get("invoice_number") or "","invoice_date":data.get("invoice_date") or asset.get("acquired_on"),
                 "party_name":party,"kind":"assets","currency":data.get("currency") or asset.get("currency") or "USD","status":"posted","source_file":Path(path).name,
-                "expense_account":account,"expense_no_vat_account":account},
+                "expense_account":account,"expense_no_vat_account":account,
+                **{key:data[key] for key in ("supplier_account","vat_account") if data.get(key)}},
                 [{"description":asset.get("name") or "Fixed asset","quantity":1,"unit_price":float(cost),"deductible_subtotal":float(cost),"vat_rate":rate,"vat":float(vat)}])["invoice_id"]
             try: self.client.upload_attachment(invoice_id,Path(path).name,"application/pdf",Path(path).read_bytes())
             except Exception: logging.getLogger("saber").debug("ignored error", exc_info=True)  # 2.9.105
@@ -217,7 +221,7 @@ class AssetRegisterMixin:
         tk.Checkbutton(window,text="I reviewed and verified the asset classification, all three accounts, and annual rate.",
                        variable=agreed,bg=LIGHT,fg=NAVY,wraplength=680,justify="left").pack(anchor="w",padx=12,pady=7)
         tk.Label(window,text="The source PDF will be saved as an attachment to this register item. "
-                 "Creating this register item does not save a journal entry or stock movement.",
+                 "The register item itself saves no entry: the program then asks to book its purchase invoice.",
                  bg=LIGHT,fg=MUTED,wraplength=690,justify="left").pack(fill="x",padx=12,pady=3)
         controls=tk.Frame(window,bg=LIGHT); controls.pack(fill="x",padx=12,pady=(4,10))
         def create():
@@ -240,14 +244,15 @@ class AssetRegisterMixin:
                         "Select this asset and use PDF Attachments → Attach / Retry PDF. That action retries the attachment only; "
                         "it will not create an asset, invoice, journal entry, or stock movement.")
                     return
+                booked=None
                 if on_created:
-                    try: on_created(created)
+                    try: booked=on_created(created)
                     except Exception as exc:
                         messagebox.showwarning("Asset saved",f"Asset and PDF attachment were saved, but preview refresh failed: {exc}")
                 action="already existed in the register" if was_duplicate else "was added to the fixed-asset register"
                 messagebox.showinfo("Asset PDF",
                     f"Asset {created['asset_code']} {action}; its schedule is visible and the source PDF is attached.\n"
-                    "No journal entry or stock movement was saved.")
+                    +("Its purchase invoice is booked and linked." if booked else "No journal entry or stock movement was saved."))
         self.action_button(controls,"Create register item",create).pack(side="right",padx=4)
         self.action_button(controls,"Cancel",window.destroy).pack(side="right",padx=4)
         window.grab_set()
