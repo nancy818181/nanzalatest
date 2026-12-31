@@ -659,6 +659,48 @@ def flow_toolbars(*frames):
         except Exception: logging.getLogger("saber.ignored").debug("Toolbar left as it was", exc_info=True)
 
 
+def flow_pairs(frame, pairs, per_row, row=0):
+    """2.9.166: (label, box) pairs in columns that become fewer when the window is narrow; the last column was cut off. The pairs are
+    already children of the frame; their grid options stay."""
+    options = [[{key: value for key, value in widget.grid_info().items() if key in ("padx", "pady", "sticky")} for widget in pair] for pair in pairs]
+    state = {"count": 0}
+
+    def sides(value):
+        parts = [int(float(str(part))) for part in (value if isinstance(value, (tuple, list)) else str(value or 0).split())]
+        return parts[0] + parts[-1]
+
+    def width(count):
+        columns = [0] * (count * 2)
+        for index, pair in enumerate(pairs):
+            for side, widget in enumerate(pair):
+                column = index % count * 2 + side; columns[column] = max(columns[column], widget.winfo_reqwidth() + sides(options[index][side].get("padx")))
+        return sum(columns)
+
+    def arrange(_event=None):
+        if not frame.winfo_exists(): return
+        room = frame.winfo_width()
+        count = next((n for n in range(per_row, 0, -1) if width(n) <= room), 1) if room > 1 else per_row
+        if count == state["count"]: return
+        state["count"] = count
+        for index, pair in enumerate(pairs):
+            for side, widget in enumerate(pair): widget.grid(row=row + index // count, column=index % count * 2 + side, columnspan=1, **options[index][side])
+    frame.bind("<Configure>", arrange, add="+"); arrange()
+
+
+def flow_cut_rows(root):
+    """2.9.166: a row of buttons and boxes that does not fit any more in a narrow window continues on a second line."""
+    changed = 0
+    for frame in root.winfo_children():
+        if frame.winfo_class() == "Toplevel" or not frame.winfo_ismapped(): continue
+        if isinstance(frame, (tk.Frame, tk.LabelFrame, ttk.Frame, ttk.LabelFrame)) and not getattr(frame, "_saber_flow", False) and frame.pack_propagate():
+            packed = frame.pack_slaves(); info = [widget.pack_info() for widget in packed]
+            if len(packed) > 1 and all(i["side"] in ("left", "right") and not int(i["expand"]) and i["fill"] == "none" for i in info) \
+                    and any(widget.winfo_width() < widget.winfo_reqwidth() - 2 or not widget.winfo_ismapped() for widget in packed):
+                flow_toolbars(frame); changed += 1; continue
+        changed += flow_cut_rows(frame)
+    return changed
+
+
 # ---------------------------------------------------------------- 2.9.66: select several rows, see their totals
 def enable_drag_select(tree):
     """Ctrl+click and Shift+click already select several rows; this adds: press the mouse on a row and drag over the

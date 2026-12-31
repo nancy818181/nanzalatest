@@ -66,6 +66,33 @@ class FinalReview(unittest.TestCase):
         opened = []; self.assertEqual(self.press("4011", lambda: opened.append("search")), []); self.assertEqual(opened, ["search"])
         self.assertEqual(self.press("5300", lambda: opened.append("search")), ["530000001"]); self.assertEqual(opened, ["search"])  # one match: taken at once
 
+    def test_a_name_not_in_the_list_is_created_from_the_box(self):
+        app = self.app; app.offer_new_party("ACME Trading", "client"); party, = [p for p in self.api.parties() if p["name"] == "ACME Trading"]
+        self.assertEqual((party["kind"], party["account_number"][:4], len(party["account_number"])), ("customer", "4111", 9))
+        self.assertEqual(app.offer_new_party("acme trading", "client")["id"], party["id"]); self.assertEqual(len([p for p in self.api.parties() if p["name"].lower() == "acme trading"]), 1)
+        self.assertIsNone(app.offer_new_party("12345", "client"))
+        with mock.patch("tkinter.messagebox.askyesno", return_value=False) as asked: self.assertIsNone(app.offer_new_party("Somebody Else", "supplier"))
+        self.assertIn("Somebody Else is not in the list", asked.call_args[0][1]); self.assertNotIn("Somebody Else", [p["name"] for p in self.api.parties()])
+
+    def test_the_customer_supplier_and_payment_boxes_create_on_enter(self):
+        app = self.app; pages = {name: page for name, page in zip(app._page_attributes, app.main_tab_pages)}
+        app.select_main_tab(pages["sales_tab"]); app.update(); app.sales_party.set("Box Customer"); app.search_sales_customers(); app.select_searched_sales_customer()
+        self.assertEqual(app.sales_party.get(), "Box Customer"); self.assertEqual(app.sales_supplier_account.get()[:4], "4111")
+        app.select_main_tab(pages["purchases_tab"]); app.update(); supplier = app.purchase_form["vars"]["supplier"]; supplier.set("Box Supplier"); app.purchase_supplier_entered()
+        self.assertRegex(supplier.get(), r"^Box Supplier \| 4011\d{5}$")
+        self.assertEqual(sorted(p["kind"] for p in self.api.parties() if p["name"].startswith("Box ")), ["customer", "supplier"])
+
+    def test_the_search_window_creates_the_name_typed_under_the_parent_found_by_name(self):
+        app = self.app; variable = tk.StringVar(value="My New Expense"); window = app.open_account_lookup(variable); app.update()
+
+        def walk(widget):
+            for child in widget.winfo_children(): yield child; yield from walk(child)
+        widgets = list(walk(window)); self.assertIn("My New Expense", [w.get() for w in widgets if w.winfo_class() == "Entry"][1:])
+        parent = next(w for w in widgets if w.winfo_class() == "TCombobox" and len(w.cget("values")) > 50); parent.focus_force(); choice = next(v for v in parent.cget("values") if v.startswith("6262"))
+        parent.set(choice); app.update(); parent.event_generate("<Return>"); app.update()
+        self.assertFalse(window.winfo_exists()); self.assertRegex(variable.get(), r"^6262\d{5}$")
+        self.assertEqual(next(a["name_en"] for a in self.api.accounts() if str(a["code"]) == variable.get()), "My New Expense")
+
     def test_the_window_says_which_month_of_transport_is_missing(self):
         def texts(widget):
             for child in widget.winfo_children():

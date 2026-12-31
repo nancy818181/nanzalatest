@@ -639,7 +639,7 @@ class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
         type_box.bind("<<ComboboxSelected>>", lambda _e: self.payment_type_changed(form))
         form["party_box"] = put(2, 0, "Customer" if kind == "customer_receipt" else "Supplier", ttk.Combobox(grid, textvariable=v["party"], width=26))
         form["party_box"].bind("<KeyRelease>", lambda e: self.filter_payment_parties(form, e)); form["party_box"].bind("<<ComboboxSelected>>", lambda _e: self.payment_party_chosen(form))
-        form["party_box"].bind("<FocusOut>", lambda _e: self.payment_party_chosen(form), add="+"); form["party_box"].bind("<Return>", lambda _e: self.payment_party_chosen(form), add="+")
+        form["party_box"].bind("<FocusOut>", lambda _e: self.payment_party_chosen(form), add="+"); form["party_box"].bind("<Return>", lambda _e: self.payment_party_entered(form), add="+")
         put(2, 1, "Currency", ttk.Combobox(grid, textvariable=v["currency"], values=self.currency_codes, state="readonly", width=8))
         put(2, 2, "Amount", tk.Entry(grid, textvariable=v["amount"], width=15, font=("Segoe UI", 10, "bold")), True)
         section=design.section_label(grid, "Payment", 3, columns=9); section.grid_configure(pady=(3,1))
@@ -793,6 +793,16 @@ class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
             except Exception: break
         return None
 
+    def payment_party_entered(self, form):
+        """2.9.166: Enter on a name that is not in the list offers to create it."""
+        try: party = self.resolve_payment_party(form)
+        except ValueError: return  # several match: the list shows them
+        if not party:
+            party = self.offer_new_party(form["vars"]["party"].get(), "client" if form["kind"] == "customer_receipt" else "supplier")
+            if not party: return
+            label = f'{party["name"]} | {party.get("account_number") or ""}'; form.setdefault("party_map", {})[label] = party; form["vars"]["party"].set(label)
+        self.payment_party_chosen(form)
+
     def payment_party_chosen(self, form):
         try: party = self.resolve_payment_party(form)
         except ValueError: party = None
@@ -873,7 +883,7 @@ class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
 
     def payment_payload(self, form):
         v = form["vars"]; party = self.resolve_payment_party(form)
-        if not party: raise ValueError(f"Customer / supplier '{v['party'].get().strip()}' was not found. Choose it from the list (type a part of the name, then pick it).")
+        if not party: raise ValueError(f"Customer / supplier '{v['party'].get().strip()}' was not found. Choose it from the list, or press Enter on the name to create it.")
         amount = _num(v["amount"].get(), None)
         if not amount or amount <= 0: raise ValueError("Enter an amount above zero")
         datetime.strptime(v["date"].get().strip(), "%d-%m-%Y")

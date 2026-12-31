@@ -87,6 +87,21 @@ class PartiesMixin:
                 1)); self.party_due_days.set("0")
         self.suggest_party_prefix()
 
+    def offer_new_party(self,name,kind):
+        """2.9.166 (owner): a name typed in a customer / supplier box that is not in the list can be created there. The party, or None."""
+        name=str(name or "").split(" | ",1)[0].strip(); word="customer" if kind=="client" else "supplier"
+        if not name or not any(ch.isalpha() for ch in name): return None
+        try: near=similar_parties(name,self.client.parties())
+        except (RuntimeError,OSError) as exc: messagebox.showerror("Customers / Suppliers",str(exc)); return None
+        same=next((match for match in near if match["exact"] and match["kind"] in ("customer" if kind=="client" else "supplier","both")),None)
+        if same: return next((row for row in self.client.parties() if row["id"]==same["id"]),None)
+        close="\n\nAlready in the list:\n"+"\n".join(f'- {match["name"]} ({match["kind"]})' for match in near[:5]) if near else ""
+        if not messagebox.askyesno("Customers / Suppliers",f"{name} is not in the list. Create it as a new {word}?{close}"): return None
+        try: saved=self.client.save_party({"name":name,"account_category":kind,"account_number":"4111" if kind=="client" else "4011","currency":main_currency(self,1),"due_days":0})
+        except (RuntimeError,OSError) as exc: messagebox.showerror("Customers / Suppliers",str(exc)); return None
+        if "parties_tree" in self.__dict__: self.load_parties_page()
+        return saved
+
     def save_party(self):
         item={"id":self.edit_party_id,"name":self.party_name.get(),"account_category":self.party_kind.get(),"account_number":self.party_account_number.get(),
               "tax_number":self.party_tax.get(),"mof_number":self.party_mof.get(),"address":self.party_address.get(),"contact_number":self.party_contact.get(),

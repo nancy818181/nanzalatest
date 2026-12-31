@@ -4158,6 +4158,15 @@ AR.update({
     "A bank line with these words is booked to its account by Reconcile Automatically. A rule is made when you book a line with \"Same account next time\" ticked.":
         "كل سطر مصرفي فيه هذه الكلمات يُقيَّد على حسابه بالمطابقة التلقائية. تُصنع القاعدة عندما تقيّد سطراً مع تحديد \"الحساب نفسه في المرة القادمة\".",
 })
+AR.update({  # 2.9.166
+    "Salary in two currencies (only when a part is paid in the other currency)": "راتب بعملتين (فقط عندما يُدفع جزء بالعملة الأخرى)",
+    "Second part / month": "الجزء الثاني / شهرياً", "Paid in": "يُدفع بـ",
+    "Example: Base Salary 1,000 USD, second part 50,000,000 LBP. The tax and the NSSF are on both parts.":
+        "مثال: الراتب الأساسي 1,000 USD والجزء الثاني 50,000,000 LBP. الضريبة والضمان على الجزأين.",
+    "A salary in two currencies is in USD and LBP: choose the other currency for the second part": "الراتب بعملتين يكون بالدولار والليرة: اختر العملة الأخرى للجزء الثاني",
+    "Arrows \u2191 \u2193 choose, Enter selects (or double-click). If the name does not exist: choose its parent below, then Enter creates it.":
+        "الأسهم \u2191 \u2193 للاختيار وEnter للتحديد (أو نقر مزدوج). إذا لم يكن الاسم موجوداً: اختر حسابه الرئيسي في الأسفل ثم Enter لإنشائه.",
+})
 _M = "Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec"
 AR.update({m: a for m, a in zip(_M.split("|"), ("كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران", "تموز", "آب", "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول")) if m not in AR})
 PATTERNS += (

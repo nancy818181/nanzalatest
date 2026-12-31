@@ -428,7 +428,7 @@ class ApiClient:
     def save_exchange_rate(self,item): return self.request("POST","/api/exchange-rates",item)
     def restore_euro_rates(self): return self.request("POST","/api/exchange-rates/restore-euro",{})
     def restore_all_rates(self): return self.request("POST","/api/exchange-rates/restore-all",{})
-    def employees(self): return self.request("GET","/api/employees")["items"]
+    def employees(self,day=None): return self.request("GET","/api/employees"+(f"?{urlencode({'date':day})}" if day else ""))["items"]
     def next_employee_number(self,prefix="1000"):
         return self.request("GET",f"/api/employees/next-number?{urlencode({'prefix':prefix})}")["employee_number"]
     def save_employee(self,item): return self.request("POST","/api/employees",item)["employee"]

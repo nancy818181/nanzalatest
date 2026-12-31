@@ -821,7 +821,7 @@ class ApiHandler(BaseHTTPRequestHandler):
             return self._json(200,{"items":self.db.exempt_income(self._query(parsed,"year") or None)})
         if path == "/api/expenses/non-deductible":  # 2.9.110
             return self._json(200,{"items":self.db.non_deductible_expenses(self._query(parsed,"year") or None)})
-        if path == "/api/employees": return self._json(200,{"items":self.db.list_employees()})
+        if path == "/api/employees": return self._json(200,{"items":self.db.list_employees(day=self._query(parsed,"date"))})
         if path == "/api/payroll":
             query=parse_qs(parsed.query)
             return self._json(200,{"items":self.db.list_payroll(query.get("from_date",[None])[0],query.get("to_date",[None])[0])})

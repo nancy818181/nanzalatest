@@ -372,6 +372,7 @@ class PurchasesMixin:
             for widget in f['header_widgets'].values():widget.bind('<FocusIn>',reveal_field,add='+')
         f["supplier_box"] = f["header_widgets"]["Supplier"]
         f["supplier_box"].bind("<KeyRelease>", lambda _e: self.filter_suppliers()); f["supplier_box"].bind("<<ComboboxSelected>>", lambda _e: self.purchase_supplier_chosen())
+        f["supplier_box"].bind("<Return>", lambda _e: self.purchase_supplier_entered())
         doc_box = f["header_widgets"]["Document"]
         doc_box.bind("<<ComboboxSelected>>",lambda _e:self.purchase_doc_changed())
         card_bg = "white"
@@ -712,6 +713,16 @@ class PurchasesMixin:
     def filter_suppliers(self):
         f = self.purchase_form; typed = f["vars"]["supplier"].get().strip().casefold(); names = list(f.get("supplier_map", {}))
         f["supplier_box"]["values"] = [n for n in names if typed in n.casefold()] if typed else names
+
+    def purchase_supplier_entered(self):
+        """2.9.166: Enter takes the only supplier that matches, or offers to create the name typed."""
+        f = self.purchase_form; typed = f["vars"]["supplier"].get().strip(); names = [n for n in f.get("supplier_map", {}) if typed.casefold() in n.casefold()]
+        if not typed: return
+        if len(names) == 1: f["vars"]["supplier"].set(names[0]); return self.purchase_supplier_chosen()
+        party = None if names else self.offer_new_party(typed, "supplier")
+        if party:
+            label = f'{party["name"]} | {party.get("account_number") or ""}'; f["supplier_map"][label] = party
+            f["supplier_box"]["values"] = list(f["supplier_map"]); f["vars"]["supplier"].set(label); self.purchase_supplier_chosen()
 
     def purchase_supplier_chosen(self):
         f = self.purchase_form; party = f.get("supplier_map", {}).get(f["vars"]["supplier"].get())

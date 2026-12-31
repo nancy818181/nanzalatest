@@ -2,7 +2,7 @@
 from __future__ import annotations
 import logging
 
-from desktop_common import status_word  # 2.9.164
+from desktop_common import flow_pairs, status_word  # 2.9.164
 from desktop_common import (  # 2.9.102: the names this module uses (no more 'import *')
     reports_changed,
     datetime, Decimal, filedialog, formatted_user_date, GOLD, json, LIGHT, messagebox, NAVY, os, parse_user_date,
@@ -85,10 +85,13 @@ class PayrollMixin:
         tk.Label(form,text="EARNINGS",bg=C,fg=design.GOLD,font=("Segoe UI",8,"bold")).grid(row=2,column=0,columnspan=6,sticky="w",pady=(0,2))
         labels=(("salary","Salary"),("transport","Transport"),("overtime","Overtime"),("commission","Commission"),("retro_salary","Retroactive Salary"),
                 ("schooling","Schooling"),("bonus","Bonus"),("thirteenth_month","13th Month"),("director_remuneration","Director Remuneration (not taxable)"))
+        earnings=tk.Frame(form,bg=C); earnings.grid(row=3,column=0,rowspan=3,columnspan=6,sticky="ew"); pairs=[]
         for index,(key,label) in enumerate(labels):
-            row=3+index//3; column=(index%3)*2
-            tk.Label(form,text=label,bg=C,fg=design.MUTED).grid(row=row,column=column,padx=(0,8),pady=5,sticky="w")
-            tk.Entry(form,textvariable=self.payroll_vars[key],width=18,justify="right").grid(row=row,column=column+1,padx=(0,26),pady=5,sticky="w")
+            row=index//3; column=(index%3)*2
+            caption=tk.Label(earnings,text=label,bg=C,fg=design.MUTED); caption.grid(row=row,column=column,padx=(0,8),pady=5,sticky="w")
+            box=tk.Entry(earnings,textvariable=self.payroll_vars[key],width=18,justify="right"); box.grid(row=row,column=column+1,padx=(0,26),pady=5,sticky="w")
+            pairs.append((caption,box))
+        flow_pairs(earnings,pairs,3)  # 2.9.166
         tk.Label(form,text="RETROACTIVE PAY, TRANSPORT DAYS AND FAMILY ALLOCATION",bg=C,fg=design.GOLD,font=("Segoe UI",8,"bold")).grid(row=6,column=0,columnspan=6,sticky="w",pady=(10,2))
         extra=tk.Frame(form,bg=C); extra.grid(row=7,column=0,columnspan=6,sticky="w")
         tk.Label(extra,text="Retro From",bg=C,fg=design.MUTED).pack(side="left",padx=(0,6)); self.date_entry(extra,self.payroll_retro_from,14).pack(side="left",padx=(0,22))
@@ -104,7 +107,7 @@ class PayrollMixin:
         # makes it a manual amount for this payroll (Calculate / Save use it).
         self._family_manual=False
         family_entry.bind("<KeyRelease>",lambda event:setattr(self,"_family_manual",True) if len(event.keysym)==1 or event.keysym in ("BackSpace","Delete") else None,add="+")
-        period_entry.bind("<FocusOut>",lambda _event:self.payroll_family_auto(),add="+")
+        period_entry.bind("<FocusOut>",lambda _event:(self.payroll_salary_auto(),self.payroll_family_auto()),add="+")
         design.divider(form).grid(row=8,column=0,columnspan=6,sticky="ew",pady=(12,8))
         tiles=tk.Frame(form,bg=C); tiles.grid(row=9,column=0,columnspan=6,sticky="ew")
         self.payroll_tiles={}
@@ -278,10 +281,17 @@ class PayrollMixin:
         sex=tk.StringVar(value=data.get("sex") or "")
         tk.Label(form,text="Sex (for official forms)",bg=LIGHT).grid(row=11,column=2,padx=10,pady=5,sticky="w"); ttk.Combobox(form,textvariable=sex,
                 values=["male","female"],state="readonly",width=25).grid(row=11,column=3)
+        # 2.9.166 (owner): a salary partly in USD and partly in LBP
+        second=tk.LabelFrame(form,text="Salary in two currencies (only when a part is paid in the other currency)",bg=LIGHT,padx=6,pady=4)
+        second.grid(row=12,column=0,columnspan=4,padx=10,pady=(8,0),sticky="ew")
+        second_salary=tk.StringVar(value=str(data.get("second_salary") or "")); second_currency=tk.StringVar(value=data.get("second_currency") or "")
+        tk.Label(second,text="Second part / month",bg=LIGHT).pack(side="left",padx=(6,4)); tk.Entry(second,textvariable=second_salary,width=18,justify="right").pack(side="left")
+        ttk.Combobox(second,textvariable=second_currency,values=["","USD","LBP"],state="readonly",width=7).pack(side="left",padx=6)
+        tk.Label(second,text="Example: Base Salary 1,000 USD, second part 50,000,000 LBP. The tax and the NSSF are on both parts.",bg=LIGHT,fg="#5f6b76").pack(side="left",padx=6)
         # 2.9.44 register (like the official declaration workbook): unit, recurring allowances, NSSF branches, address.
         # 2.9.96: family changes during the year - the spouse counts from the marriage month, a new child from the birth month
         family=tk.LabelFrame(form,text="Family changes",bg=LIGHT,padx=6,pady=4)
-        family.grid(row=12,column=0,columnspan=4,padx=10,pady=(8,0),sticky="ew")
+        family.grid(row=13,column=0,columnspan=4,padx=10,pady=(8,0),sticky="ew")
         # 2.9.99: tick boxes and dates instead of typing a list - marriage during the year, new children one by one
         family_vars={"marriage_date":tk.StringVar(value=safe_display_date(data.get("marriage_date"))),"children_birth_dates":tk.StringVar()}
         married_now=tk.BooleanVar(value=bool(data.get("marriage_date")))
@@ -333,7 +343,7 @@ class PayrollMixin:
         tk.Label(family,text="Payroll counts the spouse from the month of the marriage and each child from the month of birth (salary-tax deductions and NSSF family allowance). "
                  "Adding a child raises Children by one.",bg=LIGHT,fg="#5f6b76",wraplength=760,justify="left").grid(row=2,column=0,columnspan=6,padx=6,pady=(2,3),sticky="w")
         register=tk.LabelFrame(form,text="Employee register",bg=LIGHT,padx=6,pady=4)
-        register.grid(row=13,column=0,columnspan=4,padx=10,pady=8,sticky="ew")
+        register.grid(row=14,column=0,columnspan=4,padx=10,pady=8,sticky="ew")
         register_vars={key:tk.StringVar(value=str(data.get(key) or "")) for key in ("unit_code","unit_name","cost_of_living","extra_indemnity","representation_taxable","representation_exempt",
             "addr_governorate","addr_caza","addr_town","addr_district","addr_street","addr_building","addr_floor","phone2","leave_reason",
             "eos_paid_before","leave_days_year","leave_carried",
@@ -360,7 +370,7 @@ class PayrollMixin:
                 tk.Entry(register,textvariable=register_vars[key],width=26,justify="right" if key.endswith("_ar") else "left").grid(row=row,column=column+1,padx=6,pady=3,sticky="w")
         # 2.9.109: spouse, as on MOF R3 (معلومات خاصة بالزوج/الزوجة)
         spouse=tk.LabelFrame(form,text="Spouse",bg=LIGHT,padx=6,pady=4)
-        spouse.grid(row=14,column=0,columnspan=4,padx=10,pady=8,sticky="ew")
+        spouse.grid(row=15,column=0,columnspan=4,padx=10,pady=8,sticky="ew")
         spouse_rows=(("spouse_name","Spouse name | إسم الزوج/الزوجة","spouse_name_ar"),("spouse_maiden_name","Name before marriage | الشهرة قبل الزواج","spouse_maiden_name_ar"),
             ("spouse_father","Father's name | إسم الأب","spouse_father_ar"),("spouse_mother","Mother's name | إسم الأم وشهرتها","spouse_mother_ar"),
             ("spouse_nationality","Nationality | الجنسية","spouse_nationality_ar"),("spouse_birth_place","Place of birth | محل الولادة","spouse_birth_place_ar"))
@@ -379,7 +389,7 @@ class PayrollMixin:
                 row=index,column=1,padx=6,pady=2,sticky="w")
         # 2.9.112: every box of the NSSF / MOF forms (registry, sect, hours, wage at hire, work permit, other / previous employer)
         official=tk.LabelFrame(form,text="Official forms details",bg=LIGHT,padx=6,pady=4)
-        official.grid(row=15,column=0,columnspan=4,padx=10,pady=8,sticky="ew")
+        official.grid(row=16,column=0,columnspan=4,padx=10,pady=8,sticky="ew")
         from payroll_excel_forms import EMPLOYEE_FORM_FIELDS
         register_vars.update({key:tk.StringVar(value=str(data.get(key) or "")) for key in EMPLOYEE_FORM_FIELDS+("registry_place_ar",)})
         official_labels=(("registry_number","Registry no. | رقم السجل"),("registry_place","Registry place | مكان السجل"),
@@ -422,7 +432,7 @@ class PayrollMixin:
         def save():
             payload={key:var.get().strip() for key,var in fields.items()}; payload.update({"id":data.get("id"),"marital_status":marital.get(),
                     "spouse_works":spouse_works.get(),"children":children.get(),"employee_group":employee_group.get(),"currency":currency.get(),
-                    "active":active.get(),"sex":sex.get()})
+                    "active":active.get(),"sex":sex.get(),"second_salary":second_salary.get().strip(),"second_currency":second_currency.get() if second_salary.get().strip() else ""})
             payload.update({key:var.get().strip() for key,var in register_vars.items()}); payload.update({key:"1" if var.get() else "0" for key,var in flags.items()})
             payload.update({"marriage_date":family_vars["marriage_date"].get().strip() if married_now.get() else "",  # 2.9.96 / 2.9.99
                             "children_birth_dates":", ".join(family_vars["_births"].get(0,"end"))})
@@ -613,8 +623,19 @@ class PayrollMixin:
     def payroll_employee_chosen(self):
         self.payroll_extra_allowances={}; self.payroll_allowance_accounts={}
         employee=getattr(self,"payroll_employee_map",{}).get(self.payroll_employee.get())
-        if employee: self.payroll_vars["salary"].set(str(employee.get("base_salary") or "0"))
+        if employee: self._salary_filled=None; self.payroll_salary_auto()
         self._family_manual=False; self.payroll_family_auto()
+
+    def payroll_salary_auto(self):
+        """The salary of the employee; for a salary in two currencies the whole of it, at the rate of the payroll date (an amount typed stays)."""
+        employee=getattr(self,"payroll_employee_map",{}).get(self.payroll_employee.get())
+        if not employee or self.__dict__.get("_salary_filled") not in (None,self.payroll_vars["salary"].get()): return
+        amount=str(employee.get("base_salary") or "0")
+        if employee.get("second_currency") and float(employee.get("second_salary") or 0):
+            try: amount=next(e["month_salary"] for e in self.client.employees(formatted_user_date(self.payroll_period.get())) if e["id"]==employee["id"])
+            except (RuntimeError,OSError,ValueError,StopIteration): return  # a date being typed
+        self._salary_filled=amount
+        if self.payroll_vars["salary"].get()!=amount: self.payroll_vars["salary"].set(amount)
 
     def payroll_family_auto(self):
         """Show the automatic family allocation of the chosen employee and period (unless it was typed by hand)."""
@@ -701,6 +722,8 @@ class PayrollMixin:
         tax_detail=(f"Annualized recurring {result.get('annualized_recurring_lbp',0):,.2f} LBP"
                     f" - family deduction {result.get('family_deduction_lbp',0):,.2f} LBP"
                     f" = taxable {result.get('annualized_taxable_lbp',0):,.2f} LBP")
+        if result.get("second_currency"):
+            tax_detail+=f"  |  PAID: {result['net_main']:,.2f} {result['currency']} + {result['second_amount']:,.2f} {result['second_currency']}"
         self.payroll_breakdown.config(text=self.payroll_breakdown.cget("text")+"  |  "+tax_detail)
         self.payroll_notes.config(text=("Check: "+"  |  ".join(result.get("compliance_notes") or [])) if result.get("compliance_notes") else "Compliant with the rules of this period")
         self.payroll_notes.config(fg="#8B1E1E" if result.get("compliance_notes") else NAVY)
@@ -809,16 +832,26 @@ class PayrollMixin:
         ttk.Combobox(form,textvariable=method,values=["Cash","Bank Transfer","Cheque","Card"],state="readonly",width=26).grid(row=4,column=1,padx=12)
         tk.Label(form,text="Paid from",bg=LIGHT).grid(row=5,column=0,padx=12,sticky="w")
         self.account_search_box(form,cash,28).grid(row=5,column=1,padx=12)
+        pay_currency=tk.StringVar(value=record["currency"]); part=Decimal(str(record.get("second_amount") or 0))
+        if record.get("second_currency") and part:  # 2.9.166: one payment for each currency
+            other=record["second_currency"]; active=[r for r in history if r["status"]=="active" and r.get("entry_number")]
+            left=part-sum((Decimal(r["paid_amount"]) for r in active if r.get("paid_currency")==other),Decimal("0"))
+            main=max(Decimal("0"),Decimal(str(record["net_main"]))-sum((Decimal(r["amount"]) for r in active if r.get("paid_currency")!=other),Decimal("0")))
+            tk.Label(form,text="Paid in",bg=LIGHT).grid(row=6,column=0,padx=12,sticky="w")
+            ttk.Combobox(form,textvariable=pay_currency,values=[record["currency"],other],state="readonly",width=26).grid(row=6,column=1,padx=12,pady=4)
+            pay_currency.trace_add("write",lambda *_a:amount.set(str(left if pay_currency.get()==other else main)))
+            pay_currency.set(record["currency"] if main else other)
         def pay():
-            try: result=self.client.record_salary_payment({"payroll_id":record["id"],"payment_date":day.get(),"amount":amount.get(),
+            try: result=self.client.record_salary_payment({"pay_currency":pay_currency.get(),"payroll_id":record["id"],"payment_date":day.get(),"amount":amount.get(),
                     "method":method.get(),"cash_account":cash.get().split(" - ",1)[0].strip(),"reference":reference.get()})
             except (RuntimeError,ValueError,OSError) as exc: return messagebox.showerror("Payroll",str(exc),parent=window)
             window.destroy(); self.load_payroll(); self.load_journal()
             note=result.get("approval") or f"Salary month {result['salary_month']}: {result['voucher']}"
             messagebox.showinfo("Payroll",note)
-        tk.Button(form,text="Record salary payment",command=pay,bg=GOLD,fg=NAVY).grid(row=6,column=0,columnspan=2,pady=10)
-        for index,row in enumerate(history,7):
-            text=f"{row['payment_date']} | {row['amount']} {row['currency']} | {row['method']} | {row['status']} | {row.get('posting_status') or ''}"
+        tk.Button(form,text="Record salary payment",command=pay,bg=GOLD,fg=NAVY).grid(row=7,column=0,columnspan=2,pady=10)
+        for index,row in enumerate(history,8):
+            text=f"{row['payment_date']} | {row.get('paid_amount') or row['amount']} {row.get('paid_currency') or row['currency']} | "
+            text+=f"{row['method']} | {row['status']} | {row.get('posting_status') or ''}"
             tk.Label(form,text=text,bg=LIGHT).grid(row=index,column=0,sticky="w",padx=12)
             if row["status"]=="active":
                 def reverse(payment_id=row["id"]):

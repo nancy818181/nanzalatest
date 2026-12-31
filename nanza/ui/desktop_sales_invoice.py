@@ -415,6 +415,9 @@ class SalesInvoiceMixin:
         choices=list(self.sales_party_box["values"])
         if len(choices)==1:
             self.sales_party.set(choices[0]); self.sales_customer_chosen()
+        elif not choices and self.sales_party.get().strip() not in getattr(self,"sales_customers",{}):  # 2.9.166
+            party=self.offer_new_party(self.sales_party.get(),"client")
+            if party: self.load_sales_customer_list(); self.sales_party.set(party["name"]); self.sales_customer_chosen()
 
     def search_open_sales(self,_event=None):
         """Type only the number: 12 finds SAL-2026-000012 (and CN / DN numbers)."""

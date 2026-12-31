@@ -746,7 +746,10 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, CfoReportsMixin,
                 nav_buttons.append(button)
         self.after_idle(size_navigation)
         notebook.bind("<<NotebookTabChanged>>",lambda _event=None, owner=notebook: self.highlight_main_tab() if owner is self.__dict__.get("main_notebook") else None)
-        self.highlight_main_tab()
+        self.highlight_main_tab(); self.fit_rows_later()
+        if not self.__dict__.get("_rows_followed"):  # 2.9.166: nothing is cut on the right when the window or the screen shown changes
+            self._rows_followed=True; self.bind_all("<<NotebookTabChanged>>",lambda _event:self.fit_rows_later(),add="+")
+            self.bind("<Configure>",lambda event:self.fit_rows_later() if event.widget is self else None,add="+")
         # 2.9.95: page title (SECTION > Screen) on the left, the currency filter on the right
         self.page_title=page_title_bar(filter_bar); self.page_title.pack(side="left",fill="x",expand=True)
         # 2.9.116: "?" beside the title opens the picture help of the screen that is open
@@ -1023,6 +1026,16 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, CfoReportsMixin,
                 form=self.purchase_form
                 choice=next((label for label,value in form.get('find_map',{}).items() if str(value)==str(document_id)),None)
                 if choice:form['find'].set(choice);self.purchase_found()
+
+    def fit_rows_later(self):
+        from desktop_common import flow_cut_rows
+        pending=self.__dict__.get("_rows_timer")
+        if pending: self.after_cancel(pending)
+        def fit():
+            self._rows_timer=None
+            try: flow_cut_rows(self.main_notebook)
+            except (tk.TclError,AttributeError): pass  # the company was closed meanwhile
+        self._rows_timer=self.after(350,fit)
 
     def select_main_tab(self,page):
         page=self.main_tab_container(page)
@@ -1440,7 +1453,22 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, CfoReportsMixin,
             variable.set(previous)
             box.tk_focusNext().focus_set()
 
-        select, close = bind_account_suggestions(box, lambda: accounts, apply_account)
+        def open_search():
+            """2.9.166: Enter on a name or number that is not one account opens the search with it (choose, or create it there)."""
+            typed=variable.get().strip(); window=self.open_account_lookup(variable,include_groups=True)
+            def closed(event):
+                nonlocal previous
+                if event.widget is not window: return
+                code=variable.get().split(" - ",1)[0].strip()
+                if variable.get().strip()==typed and not any(str(row["code"])==code for row in accounts): variable.set(previous); return
+                if not any(str(row["code"])==code for row in accounts):  # created there
+                    try: accounts.extend(row for row in self.client.accounts() if str(row["code"])==code)
+                    except (RuntimeError,OSError): pass
+                previous=label(code); variable.set(previous)
+            if isinstance(window,tk.Toplevel): window.bind("<Destroy>",closed,add="+")
+            return "break"
+
+        select, close = bind_account_suggestions(box, lambda: accounts, apply_account, undecided=None if account_prefixes else open_search)
 
         def choose(event=None):
             nonlocal previous
@@ -1461,6 +1489,7 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, CfoReportsMixin,
                 candidates = exact or found
                 if len(candidates) == 1 and not value.isdigit():
                     previous = label(str(candidates[0]["code"]))
+                elif event.keysym == "Return" and not account_prefixes: return open_search()
             variable.set(previous)
             if event.keysym == "Return":
                 box.tk_focusNext().focus_set()
@@ -1548,6 +1577,7 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, CfoReportsMixin,
         for column,label,width in (("code","Account Number",140),("name","Account Name",300),("arabic","Arabic Name",200),("type","Type",100)):
             tree.heading(column,text=label); tree.column(column,width=width)
         scroll=ttk.Scrollbar(frame,orient="vertical",command=tree.yview); tree.configure(yscrollcommand=scroll.set); tree.pack(side="left",fill="both",expand=True); scroll.pack(side="right",fill="y")
+        parent_box=None
         def populate(*_args):
             tree.delete(*tree.get_children()); typed=search_var.get().strip()
             for row in accounts:
@@ -1569,13 +1599,14 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, CfoReportsMixin,
             if not selected: return
             values=tree.item(selected[0],"values"); variable.set(str(values[0])); close_lookup()
         search_var.trace_add("write",populate); tree.bind("<Double-1>",select); tree.bind("<Return>",select); entry.bind("<Return>",
-                lambda _event:(None if tree.selection() else tree.selection_set(tree.get_children()[0]),select()) if tree.get_children() else None)
+                lambda _event:(None if tree.selection() else tree.selection_set(tree.get_children()[0]),select()) if tree.get_children() else parent_box and parent_box.focus_set())
         entry.bind("<Down>",lambda _event:move(1)); entry.bind("<Up>",lambda _event:move(-1))
         entry.bind("<Next>",lambda _event:move(10)); entry.bind("<Prior>",lambda _event:move(-10))
         if read_only:
             populate()
             return window
-        tk.Label(window,text="Arrows \u2191 \u2193 choose, Enter selects (or double-click). If it does not exist, create it below.",bg=LIGHT,fg="#5f6b76").pack(pady=(0,5))
+        tk.Label(window,text="Arrows \u2191 \u2193 choose, Enter selects (or double-click). If the name does not exist: choose its parent below, then Enter creates it.",
+                 bg=LIGHT,fg="#5f6b76").pack(pady=(0,5))
         create=tk.LabelFrame(window,text="Create account here (number assigned automatically)",bg=LIGHT,padx=10,pady=8)
         create.pack(fill="x",padx=10,pady=(0,10))
         parent_var=tk.StringVar(); name_var=tk.StringVar(); type_var=tk.StringVar()
@@ -1596,6 +1627,22 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, CfoReportsMixin,
                 except Exception as exc: number_hint.set(str(exc))
             else: number_hint.set("Choose a listed 4-digit parent")
         parent_box.bind("<<ComboboxSelected>>",preview_parent); parent_box.bind("<FocusOut>",preview_parent)
+        parent_choices=list(parent_box["values"])  # 2.9.166 (owner): only the name is typed: it goes to New account name, the parent is found by number or name
+        def filter_parents(event):
+            if event.keysym in ("Up","Down","Return","Escape","Tab"): return
+            typed=parent_var.get().strip().casefold(); parent_box["values"]=[choice for choice in parent_choices if typed in choice.casefold()] if typed else parent_choices
+        parent_box.bind("<KeyRelease>",filter_parents)
+        def parent_entered(_event):
+            found=list(parent_box["values"])
+            if parent_var.get().split(" - ",1)[0].strip() not in parents:
+                if not parent_var.get().strip() or len(found)!=1: return
+                parent_var.set(found[0])
+            preview_parent(); create_and_select(); return "break"
+        parent_box.bind("<Return>",parent_entered); typed_name={"value":""}
+        def name_from_search(*_args):
+            typed=search_var.get().strip(); typed=typed if any(ch.isalpha() for ch in typed) else ""
+            if name_var.get() in ("",typed_name["value"]): name_var.set(typed); typed_name["value"]=typed
+        search_var.trace_add("write",name_from_search); name_from_search()
         def create_and_select():
             prefix=parent_var.get().split(" - ",1)[0].strip()
             if not prefix:

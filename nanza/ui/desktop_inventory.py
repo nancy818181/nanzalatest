@@ -610,7 +610,7 @@ class InventoryMixin:
         for key, label in (("brand", "Brand"), ("warehouse", "Warehouse"), ("project", "Project"), ("branch", "Branch")):
             tk.Checkbutton(show_box, text=label, variable=self.inv_show[key], bg=LIGHT).pack(side="left", padx=8)
         tk.Label(show_box, text="Tick only what you use; the others disappear from items, stock documents and report filters. Save Settings to keep the choice.",
-                bg=LIGHT, fg=MUTED).pack(side="left", padx=8)
+                bg=LIGHT, fg=MUTED, wraplength=560, justify="left").pack(side="left", padx=8)
         self.inv_ask = {key: tk.BooleanVar(value=False) for key in ("category", "subcategory", "brand")}  # 2.9.101
         ask_box = tk.LabelFrame(page, text="New item on a purchase: ask for", bg=LIGHT, padx=8, pady=4); ask_box.pack(fill="x", padx=8, pady=(0, 6))
         for key, label in (("category", "Category"), ("subcategory", "Subcategory"), ("brand", "Brand")):
@@ -788,7 +788,7 @@ class InventoryMixin:
         tk.Button(bottom, text="Delete Line", command=lambda: self.sio_sheet.delete_selected(), bg=RED, fg="white", border=0, padx=10, pady=6).pack(side="left", padx=3)
         tk.Button(bottom, text="Save", command=self.save_stock_in_out, bg=GOLD, fg=NAVY, border=0, padx=18, pady=6, font=("Segoe UI", 9, "bold")).pack(side="left", padx=(12, 3))
         tk.Label(bottom, text="Stock In: cost = average cost unless you type another. Stock Out: leaves at the average cost. Quantities and costs update at once.",
-                bg=LIGHT, fg=MUTED).pack(side="left", padx=8)
+                bg=LIGHT, fg=MUTED, wraplength=560, justify="left").pack(side="left", padx=8)
         self.sio_sheet = EditableSheet(self, page, [("line", "#", 40, "center"), ("sku", "Item Code", 110, "w"), ("name", "Item", 260, "w"), ("unit", "Unit", 60, "center"),
             ("on_hand", "On Hand", 100, "e"), ("quantity", "Quantity", 100, "e"), ("unit_cost", "Unit Cost (average)", 130, "e"), ("value", "Value", 120, "e")],
             ["sku", "quantity", "unit_cost"], self.sio_changed, height=10)

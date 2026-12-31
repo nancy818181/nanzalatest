@@ -445,7 +445,7 @@ class Database(InvoicesStore, JournalStore, DocumentsStore, PaymentsStore, Rates
             for column in ("nationality","father_name","mother_name","birth_date","birth_place","sex")+self.EMPLOYEE_REGISTER_FIELDS:
                 if column not in employee_cols: db.execute(f"ALTER TABLE employees ADD COLUMN {column} TEXT")
             payroll_cols={row["name"] for row in db.execute("PRAGMA table_info(payroll_records)")}
-            for column in ("allowances", "posted_payable_account", "allowance_accounts"):
+            for column in ("allowances", "posted_payable_account", "allowance_accounts", "second_amount", "second_currency", "net_main", "second_fix_lbp"):  # 2.9.166
                 if column not in payroll_cols: db.execute(f"ALTER TABLE payroll_records ADD COLUMN {column} TEXT")
             import payroll_payments
             payroll_payments.migrate(db)

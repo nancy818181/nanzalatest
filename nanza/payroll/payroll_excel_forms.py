@@ -663,6 +663,9 @@ def form_data(company=None, employee=None, extra=None, language="ar"):
         if employee.get("base_salary"):
             currency = {"LBP": "ل.ل.", "USD": "د.أ."}.get(str(employee.get("currency") or "LBP").upper(), employee.get("currency") or "")
             data["salary_text"] = f"{float(employee['base_salary']):,.0f} {currency}"
+            if float(employee.get("second_salary") or 0):  # 2.9.166: a salary in two currencies
+                other = employee.get("second_currency") or ""
+                data["salary_text"] += f" + {float(employee['second_salary']):,.0f} {({'LBP': 'ل.ل.', 'USD': 'د.أ.'}).get(other, other)}"
     data.update(extra or {})
     return data
 

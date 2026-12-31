@@ -11,6 +11,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 import tkinter as tk
 
+from desktop_common import flow_pairs
 from cnss_forms import FORMS, FORM_BY_KEY, FORM_BY_LABEL, LEGACY_FORM_KEYS, build_workbook, form_data, summary_rows
 from payroll_excel_forms import EDITABLE_FIELDS
 
@@ -68,6 +69,9 @@ class CNSSFormsMixin:
         language = ttk.Combobox(controls, textvariable=self.cnss_language_var, values=LANGUAGES, state="readonly", width=16)
         language.grid(row=1, column=7, padx=4, pady=4, sticky="w")
         language.bind("<<ComboboxSelected>>", lambda _event: self.refresh_cnss_form_preview())
+
+        cells = controls.grid_slaves(); captions = [w for row in (0, 1) for w in sorted((c for c in cells if int(c.grid_info()["row"]) == row), key=lambda c: int(c.grid_info()["column"]))]
+        flow_pairs(controls, list(zip(captions[::2], captions[1::2])), 3)  # 2.9.166: the last boxes were cut in a narrow window
 
         payment = ttk.LabelFrame(parent, text="Payment details (optional - written on the form)")
         payment.pack(fill="x", padx=10, pady=(0, 5))

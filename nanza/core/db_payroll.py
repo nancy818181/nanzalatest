@@ -16,7 +16,7 @@ class PayrollStore:
     # 2.9.44 employee register (like the official declaration workbooks): unit, recurring allowances,
     # NSSF branches the employee is not subject to, structured address, how the employee left.
     EMPLOYEE_MONEY_FIELDS = ("cost_of_living","extra_indemnity","representation_taxable","representation_exempt",
-                             "eos_paid_before","leave_carried","leave_days_year")  # 2.9.82: end of service, leave
+                             "eos_paid_before","leave_carried","leave_days_year","second_salary")  # 2.9.82: end of service, leave
     EMPLOYEE_FLAG_FIELDS = ("nssf_no_end_service","nssf_no_family","nssf_no_medical")
     EMPLOYEE_REGISTER_FIELDS = ("unit_code","unit_name")+EMPLOYEE_MONEY_FIELDS+EMPLOYEE_FLAG_FIELDS+(
         "addr_governorate","addr_caza","addr_town","addr_district","addr_street","addr_building","addr_floor","phone2","pay_type","leave_reason",
@@ -26,7 +26,18 @@ class PayrollStore:
         "spouse_id","spouse_mof","spouse_employer","spouse_employer_mof","spouse_public_admin","family_dependents",  # 2.9.109: spouse, as on MOF R3
         "spouse_name_ar","spouse_maiden_name_ar","spouse_father_ar","spouse_mother_ar","spouse_nationality_ar","spouse_birth_place_ar",
         "registry_number","registry_place","registry_place_ar","birth_caza","sect","work_hours","work_time","hire_salary","work_permit",
-        "other_employer","other_employer_nssf","previous_employer","previous_employer_nssf")  # 2.9.112: every box of the official forms
+        "other_employer","other_employer_nssf","previous_employer","previous_employer_nssf",
+        "second_currency")  # 2.9.166: a part of the salary in the other currency (second_salary)  # 2.9.112: every box of the official forms
+
+    def second_salary(self,employee):
+        """2.9.166 (owner): (amount, currency) of the part of the salary paid in the other currency; (0, "") when there is none."""
+        amount=Decimal(str(employee["second_salary"] or 0)); currency=str(employee["second_currency"] or "")
+        return (amount,currency) if amount>0 and currency and currency!=employee["currency"] else (Decimal("0"),"")
+
+    def month_salary(self,employee,day):
+        """The whole monthly salary in the currency of the payslip, at the rate of that day."""
+        amount,currency=self.second_salary(employee); base=Decimal(str(employee["base_salary"] or 0))
+        return base+self._converted_amount(amount,currency,employee["currency"],day).quantize(Decimal("0.01")) if currency else base
 
     @staticmethod
     def parse_birth_dates(text):
@@ -57,12 +68,15 @@ class PayrollStore:
         if new: notes.append(f"New child born {', '.join(display_date(b) for b in new)}: counted from this month")
         return married,total-len(later),notes
 
-    def list_employees(self, include_inactive=True):
+    def list_employees(self, include_inactive=True, day=None):
+        """day: month_salary is the whole salary at the rate of that day (it differs from base_salary for a salary in two currencies)."""
         with self.connect() as db:
             where="" if include_inactive else "WHERE e.active=1"
-            return [dict(row) for row in db.execute(f"""SELECT e.*,b.name branch_name
+            rows=[dict(row) for row in db.execute(f"""SELECT e.*,b.name branch_name
                 FROM employees e LEFT JOIN branches b ON b.id=e.branch_id {where}
                 ORDER BY e.employee_number""")]
+        for row in rows: row["month_salary"]=str(self.month_salary(row,iso_date(day))) if day else row["base_salary"]
+        return rows
 
     def nssf_filed_wages(self,year):
         year=int(year)
@@ -151,6 +165,10 @@ class PayrollStore:
                     register[key]=str(amount)
             for key in self.EMPLOYEE_FLAG_FIELDS:
                 if key in register: register[key]="1" if register[key].lower() in ("1","true","yes","on") else "0"
+            if "second_salary" in register or "second_currency" in register:
+                wanted=register.get("second_currency") or ""
+                if Decimal(register.get("second_salary") or 0) and (wanted==currency or {wanted,currency}!={"USD","LBP"}):
+                    raise ValueError("A salary in two currencies is in USD and LBP: choose the other currency for the second part")
             if register.get("marriage_date"): register["marriage_date"]=iso_date(register["marriage_date"],"Marriage date")  # 2.9.96
             if register.get("children_birth_dates"):
                 births=self.parse_birth_dates(register["children_birth_dates"]); register["children_birth_dates"]=",".join(births)
@@ -316,7 +334,8 @@ class PayrollStore:
         """What a saved payroll adds to the income taxed this year, in LBP (retroactive salary apart)."""
         gross=sum((Decimal(str(record[key] or 0)) for key in ("salary","transport","overtime","commission","schooling","bonus","thirteenth_month")),Decimal("0"))
         exempt=Decimal(str(record["exempt_transport"] or 0))+Decimal(str(record["exempt_schooling"] or 0))
-        return self._converted_amount(max(Decimal("0"),gross+self._record_taxable_allowances(record)-exempt),record["currency"],"LBP",record["period_date"])
+        fix=Decimal(str((record["second_fix_lbp"] if "second_fix_lbp" in record.keys() else 0) or 0))
+        return self._converted_amount(max(Decimal("0"),gross+self._record_taxable_allowances(record)-exempt),record["currency"],"LBP",record["period_date"])+fix
 
     def yearly_tax_check(self,year,records):
         """2.9.157: the salary tax of the year computed again from the year's income, against the tax withheld month by month.
@@ -365,7 +384,7 @@ class PayrollStore:
         # Director remuneration is paid with the payroll but is NOT subject to salary tax (and not to NSSF);
         # it is part of gross and net pay and is posted to its own account.
         for name in ("salary","transport","overtime","commission","retro_salary","schooling","bonus","thirteenth_month","director_remuneration"):
-            raw=item.get(name) if item.get(name) not in (None,"") else (employee["base_salary"] if name=="salary" else 0)
+            raw=item.get(name) if item.get(name) not in (None,"") else (self.month_salary(employee,period) if name=="salary" else 0)
             try: money[name]=D(str(raw).replace(",",""))
             except (ArithmeticError, ValueError, TypeError, KeyError) as exc: raise ValueError(f"{name.replace('_',' ').title()} must be a number") from exc
             if not money[name].is_finite() or money[name]<0: raise ValueError(f"{name.replace('_',' ').title()} cannot be negative")
@@ -395,7 +414,7 @@ class PayrollStore:
         work_fraction=D(worked_days)/D(month_days)
         tax_days=max(0,(30 if active_end==rules_date else min(int(active_end[-2:]),30))-min(int(active_start[-2:]),30)+1)
         tax_fraction=D(tax_days)/D(30)
-        base_salary=D(str(employee["base_salary"] or 0))
+        base_salary=self.month_salary(employee,period); whole_salary=money["salary"]==base_salary
         if worked_days<month_days and money["salary"]==base_salary:
             money["salary"]=(base_salary*work_fraction).quantize(D("0.01"))
         currency=employee["currency"]; brackets=settings.get("tax_brackets",[]); notes=[]
@@ -403,6 +422,11 @@ class PayrollStore:
             notes.append(f"Partial payroll: {worked_days}/{month_days} calendar days; base salary and tax bands/deductions prorated")
         to_lbp=lambda value,day=period: self._converted_amount(value,currency,"LBP",day)
         from_lbp=lambda value,day=period: self._converted_amount(value,"LBP",currency,day)
+        # 2.9.166: LBP 50,000,000 inside a USD payslip is 558.66 USD = 50,000,070 LBP: the tax and the NSSF stay on the 50,000,000
+        second_fix_lbp=D("0"); again="second_currency" in item  # again: a saved month calculated again keeps its own second part
+        if again: second_fix_lbp=D(str(item.get("second_fix_lbp") or 0))
+        elif whole_salary and self.second_salary(employee)[1]=="LBP":
+            second_fix_lbp=(to_lbp(D(str(employee["base_salary"] or 0)))+self.second_salary(employee)[0])*work_fraction-to_lbp(money["salary"])
         try: days=int(D(str(item.get("transport_days") if item.get("transport_days") not in (None,"") else setting("default_transport_days","26"))))
         except (ArithmeticError, ValueError, TypeError, KeyError) as exc: raise ValueError("Transport days must be a whole number") from exc
         raw_days = D(str(item.get("transport_days") if item.get("transport_days") not in (None, "") else setting("default_transport_days", "26")))
@@ -446,7 +470,7 @@ class PayrollStore:
             notes.append("Child tax deduction split equally because both spouses work")
         allowance+=dependent_spouse_deduction+child_deduction
         if children>int(setting("max_children_deduction","5")): notes.append(f"Family deduction limited to {int(setting('max_children_deduction','5'))} children")
-        regular_lbp=to_lbp(money["salary"]+money["overtime"]+money["commission"]+allowance_parts["taxable_recurring"])+taxable_transport_lbp+taxable_schooling_lbp
+        regular_lbp=to_lbp(money["salary"]+money["overtime"]+money["commission"]+allowance_parts["taxable_recurring"])+second_fix_lbp+taxable_transport_lbp+taxable_schooling_lbp
         _days,month_deduction=self._month_deduction(employee,rules_date,settings)  # 2.9.157: by days when the family changed during the month
         tax=lambda annual: self._progressive_tax(max(D("0"),annual-month_deduction*12/tax_fraction),brackets)
         annual_regular=regular_lbp*12/tax_fraction
@@ -537,7 +561,7 @@ class PayrollStore:
         # deduction of a small month is used against an earlier large one.
         taxable_lbp=max(D("0"),prior_base+regular_lbp+one_off_lbp-prior_deduction-month_deduction)-max(D("0"),prior_base-prior_deduction)+to_lbp(money["retro_salary"])
         # NSSF: salary, overtime, commission, bonus and 13th this month; retroactive salary in its own months.
-        base_lbp=to_lbp(money["salary"]+money["overtime"]+money["commission"]+money["bonus"]+money["thirteenth_month"]+allowance_parts["nssf"])
+        base_lbp=to_lbp(money["salary"]+money["overtime"]+money["commission"]+money["bonus"]+money["thirteenth_month"]+allowance_parts["nssf"])+second_fix_lbp
         def contribution(ceiling_name,rate_name,base,month_settings):
             limit=D(str(month_settings.get(ceiling_name) or 0)); capped=min(base,limit) if limit>0 else base
             return capped*D(str(month_settings.get(rate_name) or 0))
@@ -594,7 +618,15 @@ class PayrollStore:
         gross=sum(money.values(),D("0"))+allowance_parts["total"]
         net=(gross-income_tax-nssf["employee"][1]+family_allowance).quantize(D("0.01"))
         salary_base=money["salary"]+money["overtime"]+money["commission"]+money["retro_salary"]+money["bonus"]+money["thirteenth_month"]+allowance_parts["nssf"]
-        return {**{k:float(v) for k,v in money.items()},"gross_salary":float(gross),"taxable_salary":float(from_lbp(taxable_lbp).quantize(D("0.01"))),
+        if again: second,second_currency=D(str(item.get("second_amount") or 0)),str(item.get("second_currency") or "")  # a saved month calculated again
+        else:
+            second,second_currency=self.second_salary(employee); second=(second*work_fraction).quantize(D("0.01"))
+        net_main=net  # 2.9.166: what is paid in each currency; the tax and the NSSF are taken from the main part first
+        if second_currency:
+            net_main=net-self._converted_amount(second,second_currency,currency,period).quantize(D("0.01"))
+            if net_main<0: second=self._converted_amount(net,currency,second_currency,period).quantize(D("0.01")); net_main=D("0")
+        return {"second_amount":float(second),"second_currency":second_currency,"net_main":float(net_main),"second_fix_lbp":float(second_fix_lbp),
+            **{k:float(v) for k,v in money.items()},"gross_salary":float(gross),"taxable_salary":float(from_lbp(taxable_lbp).quantize(D("0.01"))),
             "income_tax":float(income_tax),"income_tax_lbp":float(income_tax_lbp),"nssf_base":float(salary_base),"employee_nssf":float(nssf["employee"][1]),
             "employee_nssf_lbp":float(nssf["employee"][0]),"employer_medical":float(nssf["medical"][1]),"employer_end_service":float(nssf["end_service"][1]),
             "employer_family":float(nssf["family"][1]),"net_salary":float(net),"currency":currency,"retro_tax":float(retro_tax_value),"retro_tax_lbp":float(retro_tax_lbp),
@@ -672,7 +704,8 @@ class PayrollStore:
             fields=("salary","transport","overtime","commission","retro_salary","schooling","bonus","thirteenth_month","director_remuneration","gross_salary",
                     "taxable_salary","income_tax","income_tax_lbp",
                 "nssf_base","employee_nssf","employer_medical","employer_end_service","employer_family","net_salary","retro_tax",
-                "transport_days","exempt_transport","exempt_schooling","family_allowance","regular_tax","one_off_tax","compliance_notes","allowances","allowance_accounts")
+                "transport_days","exempt_transport","exempt_schooling","family_allowance","regular_tax","one_off_tax","compliance_notes","allowances","allowance_accounts",
+                "second_amount","second_currency","net_main","second_fix_lbp")
             values=[json.dumps(calc[field]) if field in ("compliance_notes","allowances","allowance_accounts") else str(calc[field]) for field in fields]
             if existing:
                 db.execute(f"UPDATE payroll_records SET payroll_number=?,currency=?,{','.join(field+'=?' for field in fields)},retro_from=?,retro_to=?,reference=?,notes=? WHERE id=?",

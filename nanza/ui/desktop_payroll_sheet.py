@@ -57,7 +57,7 @@ def sheet_rows(employees, records, start, end):
             try: row["allowance_accounts"] = json.loads(record.get("allowance_accounts") or "{}")
             except (TypeError, ValueError): row["allowance_accounts"] = {}
         else:
-            row["salary"] = _fmt(e.get("base_salary"))
+            row["salary"] = _fmt(e.get("month_salary") or e.get("base_salary"))
             for key in ("overtime", "commission", "bonus", "thirteenth_month", "transport", "transport_days"): row[key] = ""
             for code in PL.ALLOWANCE_CODES: row[code] = _fmt(e.get(code)) if code in PL.EMPLOYEE_DEFAULTS else ""
             for key, _ in RESULT_COLUMNS: row[key] = "" if key != "status" else "new"
@@ -120,7 +120,9 @@ class PayrollSheetMixin:
         def load():
             try:
                 start, end = month_bounds(month.get())
-                rows = sheet_rows(self.client.employees(), self.client.payroll(start, end), start, end)
+                people = self.client.employees()  # 2.9.166: a part in the other currency is read at the rate of the month's last day
+                if any(float(e.get("second_salary") or 0) for e in people): people = self.client.employees(end)
+                rows = sheet_rows(people, self.client.payroll(start, end), start, end)
             except Exception as exc: return messagebox.showerror("Payroll sheet", str(exc), parent=window)
             state["start"], state["end"] = start, end
             sheet.clear()

@@ -1,7 +1,7 @@
 """Assets & Depreciation: 1. asset accounts with depreciation %, 2. data entry (existing form + category), 3. monthly depreciation table."""
 from __future__ import annotations
 from desktop_common import reports_changed, add_search_bar, flow_toolbars  # 2.9.78; 2.9.134 responsive asset actions
-from desktop_common import account_label  # 2.9.79
+from desktop_common import account_label, flow_pairs  # 2.9.79; 2.9.166
 
 import tkinter as tk
 from datetime import datetime
@@ -20,17 +20,20 @@ class AssetsMixin:
     def build_asset_accounts_page(self, page):
         self.ac_vars = {k: tk.StringVar() for k in ("account_code", "name", "annual_rate", "depreciation_account", "accumulated_account")}
         form = tk.LabelFrame(page, text="Asset account (category) and its yearly depreciation %", bg=LIGHT, padx=8, pady=6); form.pack(fill="x", padx=8, pady=8)
+        fields = tk.Frame(form, bg=LIGHT); fields.grid(row=0, column=0, rowspan=2, columnspan=6, sticky="ew"); form.grid_columnconfigure(5, weight=1); pairs = []
         for index, (key, label, width) in enumerate((("account_code", "Asset account No.", 14), ("name", "Name (category)", 26), ("annual_rate", "Depreciation % / year", 8),
                                                      ("depreciation_account", "Depreciation expense account", 14), ("accumulated_account", "Accumulated depreciation account", 14))):
-            tk.Label(form, text=label, bg=LIGHT).grid(row=index // 3, column=(index % 3) * 2, sticky="w", padx=4, pady=3)
-            self.account_search_box(form, self.ac_vars[key], width).grid(row=index // 3, column=(index % 3) * 2 + 1, sticky="w", padx=4, pady=3) if "account" in key \
-                else tk.Entry(form, textvariable=self.ac_vars[key], width=width).grid(row=index // 3, column=(index % 3) * 2 + 1, sticky="w", padx=4, pady=3)
+            caption = tk.Label(fields, text=label, bg=LIGHT)
+            box = self.account_search_box(fields, self.ac_vars[key], width) if "account" in key else tk.Entry(fields, textvariable=self.ac_vars[key], width=width)
+            for side, widget in enumerate((caption, box)): widget.grid(row=index // 3, column=(index % 3) * 2 + side, sticky="w", padx=4, pady=3)
+            pairs.append((caption, box))
+        flow_pairs(fields, pairs, 3)  # 2.9.166
         bar = tk.Frame(form, bg=LIGHT); bar.grid(row=2, column=0, columnspan=6, sticky="w", pady=(6, 0))
         tk.Button(bar, text="Save Account", command=self.save_asset_account, bg=GOLD, fg=NAVY, border=0, padx=14, pady=5, font=("Segoe UI", 9, "bold")).pack(side="left", padx=2)
         tk.Button(bar, text="New", command=lambda: [v.set("") for v in self.ac_vars.values()], bg=NAVY, fg="white", border=0, padx=12, pady=5).pack(side="left", padx=2)
         tk.Button(bar, text="Delete", command=self.delete_asset_account, bg=RED, fg="white", border=0, padx=12, pady=5).pack(side="left", padx=2)
         tk.Label(bar, text="Example: 2251 Passenger Vehicles 20% - expense 6512.5 - accumulated 2825 (681 is the book value of assets SOLD, not depreciation). Double-click a line to change it.",
-                bg=LIGHT, fg="#5f6b76").pack(side="left", padx=10)
+                bg=LIGHT, fg="#5f6b76", wraplength=600, justify="left").pack(side="left", padx=10)
         flow_toolbars(bar)
         self.ac_tree = self.table(page, [("code", "Asset Account", 110), ("name", "Name", 230), ("rate", "Depreciation %", 110), ("years", "Useful Life", 90),
                                          ("dep", "Expense Account", 220), ("acc", "Accumulated Account", 240)])
