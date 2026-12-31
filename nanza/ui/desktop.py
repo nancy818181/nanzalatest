@@ -31,6 +31,7 @@ from cnss_forms_ui import CNSSFormsMixin
 from desktop_brains import BrainsScreensMixin
 from desktop_dimensions import DimensionsMixin
 from desktop_stage3 import Stage3Mixin
+from desktop_document_folder import DocumentFolderMixin  # 2.9.167
 from desktop_inventory import InventoryMixin
 from desktop_production import ProductionMixin
 from desktop_account_tools import AccountToolsMixin
@@ -50,7 +51,7 @@ from desktop_setup_wizard import SetupWizardMixin  # 2.9.116
 class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, CfoReportsMixin, ClosingMixin, HelpMixin, ReportsExtrasMixin, PayrollExtrasMixin, WithholdingMixin, AccountingSetupMixin,
     LearningMixin, ProjectionMixin, PayrollSheetMixin, \
     InvoicesMixin, PartiesMixin, PayrollMixin,
-        ReportsMixin, SettingsMixin, AssetsMixin, V22Mixin, InventoryMixin, ProductionMixin, AccountToolsMixin, Stage3Mixin, DimensionsMixin,
+        ReportsMixin, SettingsMixin, AssetsMixin, V22Mixin, InventoryMixin, ProductionMixin, AccountToolsMixin, Stage3Mixin, DocumentFolderMixin, DimensionsMixin,
         BrainsScreensMixin, FinalFeaturesMixin, CNSSFormsMixin, tk.Tk):
     def __init__(self):
         _enable_windows_dpi_awareness()
@@ -610,6 +611,9 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, CfoReportsMixin,
         self.law_button=tk.Button(top,text="Law Update",command=self.open_rule_updates,bg="#287547",fg="white",border=1,padx=10,pady=5,cursor="hand2")
         self.law_button.pack(side="right",padx=5)  # 2.9.165 (owner): the laws on the first line; red with the number when something waits
         self.start_law_check()
+        self.documents_button=tk.Button(top,text="Documents Folder",command=self.open_document_folder,bg=NAVY,fg="white",border=1,padx=10,pady=5,cursor="hand2")
+        self.documents_button.pack(side="right",padx=5)  # 2.9.167 (owner): the number of documents that wait
+        self.start_document_watch()
         self.lock_button=None
         if (getattr(self,"current_user",None) or {}).get("role")=="admin":  # 2.9.164 (owner): the lock of the period on the first line
             self.lock_button=tk.Button(top,text="Lock Period",command=self.open_period_lock,bg=NAVY,fg="white",border=1,padx=10,pady=5,cursor="hand2")
@@ -720,7 +724,7 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, CfoReportsMixin,
                 view.configure(scrollregion=view.bbox("all"))
                 if arabic_ui.active() and page.winfo_reqwidth()>view.winfo_width()+1: arabic_ui.show_right_end(view)  # 2.9.118
             frame.bind("<Configure>",resize_page)
-            canvas.bind("<Configure>",resize_page)
+            canvas.bind("<Configure>",resize_page); canvas._fit_page=resize_page  # 2.9.167
             if attribute == "purchases_tab":
                 frame._resize_purchase_view = resize_page
             setattr(self,attribute,frame); notebook.add(container,text=name); self.main_tab_pages.append(container)
@@ -1027,14 +1031,19 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, CfoReportsMixin,
                 choice=next((label for label,value in form.get('find_map',{}).items() if str(value)==str(document_id)),None)
                 if choice:form['find'].set(choice);self.purchase_found()
 
-    def fit_rows_later(self):
+    def fit_rows_later(self,passes=4):
         from desktop_common import flow_cut_rows
         pending=self.__dict__.get("_rows_timer")
         if pending: self.after_cancel(pending)
         def fit():
             self._rows_timer=None
-            try: flow_cut_rows(self.main_notebook)
-            except (tk.TclError,AttributeError): pass  # the company was closed meanwhile
+            try:
+                page=self.nametowidget(self.main_notebook.select())
+                changed=flow_cut_rows(self.main_notebook); wide=False
+                for view in page.winfo_children():  # 2.9.167: the page follows its rows after they continued on a second line
+                    if hasattr(view,"_fit_page"): view._fit_page(); wide=view.bbox("all")[2]>view.winfo_width()+1
+                if (changed or wide) and passes>1: self.fit_rows_later(passes-1)
+            except (tk.TclError,AttributeError,KeyError): pass  # the company was closed meanwhile
         self._rows_timer=self.after(350,fit)
 
     def select_main_tab(self,page):

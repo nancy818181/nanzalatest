@@ -571,10 +571,13 @@ def flow_toolbar(frame, gap=4):
         def place_line():  # 2.9.151: labels, boxes and buttons of a line share one middle (they hung from its top edge)
             for widget, place_x, h, top, bottom in line: widget.place(x=place_x, y=top0 + y + top + (row - top - h - bottom) // 2)
             line.clear()
-        for widget, _side, (left, right), (top, bottom) in frame._flow_order:
-            if not widget.winfo_exists() or getattr(widget, "_flow_hidden", False): continue
-            w, h = widget.winfo_reqwidth(), widget.winfo_reqheight()
-            if x > 0 and x + left + w + right > width: place_line(); x = 0; y += row + gap; row = 0
+        shown = [one for one in frame._flow_order if one[0].winfo_exists() and not getattr(one[0], "_flow_hidden", False)]
+        for index, (widget, _side, (left, right), (top, bottom)) in enumerate(shown):
+            w, h = widget.winfo_reqwidth(), widget.winfo_reqheight(); room = left + w + right
+            if index + 1 < len(shown) and widget.winfo_class() in ("Label", "TLabel") and shown[index + 1][0].winfo_class() in ("Entry", "TEntry", "TCombobox"):
+                both = room + sum(shown[index + 1][2]) + shown[index + 1][0].winfo_reqwidth()  # 2.9.167: a name stays beside its box
+                if both <= width: room = both
+            if x > 0 and x + room > width: place_line(); x = 0; y += row + gap; row = 0
             line.append((widget, left0 + width - x - left - w if mirrored else left0 + x + left, h, top, bottom))  # 2.9.118: Arabic, from the right
             x += left + w + right; row = max(row, top + h + bottom)
         place_line()
@@ -664,6 +667,15 @@ def flow_pairs(frame, pairs, per_row, row=0):
     already children of the frame; their grid options stay."""
     options = [[{key: value for key, value in widget.grid_info().items() if key in ("padx", "pady", "sticky")} for widget in pair] for pair in pairs]
     state = {"count": 0}
+    if row == 0:  # 2.9.167: the frame follows its page; its three columns kept the page wide and the page never became narrow
+        frame.grid_propagate(False)
+        frame.configure(width=max(sum(widget.winfo_reqwidth() for widget in pair) for pair in pairs) + 40)
+
+    def height(count):
+        lines = [0] * -(-len(pairs) // count)
+        for index, pair in enumerate(pairs):
+            for side, widget in enumerate(pair): lines[index // count] = max(lines[index // count], widget.winfo_reqheight() + sides(options[index][side].get("pady")))
+        return sum(lines)
 
     def sides(value):
         parts = [int(float(str(part))) for part in (value if isinstance(value, (tuple, list)) else str(value or 0).split())]
@@ -680,6 +692,7 @@ def flow_pairs(frame, pairs, per_row, row=0):
         if not frame.winfo_exists(): return
         room = frame.winfo_width()
         count = next((n for n in range(per_row, 0, -1) if width(n) <= room), 1) if room > 1 else per_row
+        if row == 0 and int(frame.cget("height") or 0) != height(count) + 8: frame.configure(height=height(count) + 8)
         if count == state["count"]: return
         state["count"] = count
         for index, pair in enumerate(pairs):
@@ -687,17 +700,21 @@ def flow_pairs(frame, pairs, per_row, row=0):
     frame.bind("<Configure>", arrange, add="+"); arrange()
 
 
-def flow_cut_rows(root):
-    """2.9.166: a row of buttons and boxes that does not fit any more in a narrow window continues on a second line."""
+def flow_cut_rows(root, edge=None):
+    """2.9.166: a row of buttons and boxes that does not fit any more in a narrow window continues on a second line.
+    2.9.167: also when the page became wider than the window (it is then moved with the bar below): `edge` is the last pixel that is seen."""
     changed = 0
+    if root.winfo_class() == "Canvas" and getattr(root, "_saber_scroll_page", False): edge = root.winfo_rootx() + root.winfo_width()
     for frame in root.winfo_children():
         if frame.winfo_class() == "Toplevel" or not frame.winfo_ismapped(): continue
-        if isinstance(frame, (tk.Frame, tk.LabelFrame, ttk.Frame, ttk.LabelFrame)) and not getattr(frame, "_saber_flow", False) and frame.pack_propagate():
+        if isinstance(frame, (tk.Frame, tk.LabelFrame, ttk.Frame, ttk.LabelFrame)) and not getattr(frame, "_saber_flow", False) and frame.pack_propagate() \
+                and not getattr(root, "_saber_flow", False):  # 2.9.167: buttons inside a row that already continues keep their own width
             packed = frame.pack_slaves(); info = [widget.pack_info() for widget in packed]
             if len(packed) > 1 and all(i["side"] in ("left", "right") and not int(i["expand"]) and i["fill"] == "none" for i in info) \
-                    and any(widget.winfo_width() < widget.winfo_reqwidth() - 2 or not widget.winfo_ismapped() for widget in packed):
+                    and any(widget.winfo_width() < widget.winfo_reqwidth() - 2 or not widget.winfo_ismapped()
+                            or edge is not None and widget.winfo_rootx() + widget.winfo_width() > edge + 2 for widget in packed):
                 flow_toolbars(frame); changed += 1; continue
-        changed += flow_cut_rows(frame)
+        changed += flow_cut_rows(frame, edge)
     return changed
 
 

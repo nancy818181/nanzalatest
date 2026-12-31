@@ -4167,6 +4167,16 @@ AR.update({  # 2.9.166
     "Arrows \u2191 \u2193 choose, Enter selects (or double-click). If the name does not exist: choose its parent below, then Enter creates it.":
         "الأسهم \u2191 \u2193 للاختيار وEnter للتحديد (أو نقر مزدوج). إذا لم يكن الاسم موجوداً: اختر حسابه الرئيسي في الأسفل ثم Enter لإنشائه.",
 })
+AR.update({  # 2.9.167
+    "Documents Folder": "مجلد المستندات", "Choose Main Folder": "اختيار المجلد الرئيسي", "Put in this Company": "ضعه في هذه الشركة", "Read New Documents": "قراءة المستندات الجديدة",
+    "Not Needed": "غير مطلوب", "Search an Example": "ابحث عن مثال", "Search the internet": "البحث على الإنترنت", "Document": "المستند", "File date": "تاريخ الملف",
+    "(choose the company)": "(اختر الشركة)", "No main folder yet: press Choose Main Folder.": "لا يوجد مجلد رئيسي بعد: اضغط اختيار المجلد الرئيسي.",
+    "Select the document(s) in the list.": "حدّد المستندات في اللائحة.", "Choose the company.": "اختر الشركة.", "Choose the main folder first.": "اختر المجلد الرئيسي أولاً.",
+    "Put invoices (PDF or photo) in the folder of the company, or in the main folder and choose the company here. The program reads "
+    "them and prepares the entries in Import: type, account and reason. You review and save. Files are never deleted and stay on this computer.":
+        "ضع الفواتير (PDF أو صورة) في مجلد الشركة، أو في المجلد الرئيسي واختر الشركة هنا. يقرأها البرنامج ويحضّر القيود في الاستيراد: النوع والحساب والسبب. "
+        "أنت تراجع وتحفظ. لا تُحذف الملفات وتبقى على هذا الكمبيوتر.",
+})
 _M = "Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec"
 AR.update({m: a for m, a in zip(_M.split("|"), ("كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران", "تموز", "آب", "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول")) if m not in AR})
 PATTERNS += (

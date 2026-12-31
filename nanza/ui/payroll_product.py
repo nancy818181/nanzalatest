@@ -102,6 +102,8 @@ class PayrollApp(SaberApp):
 
     LAW_AREAS = ("NSSF", "Payroll", "Salary tax")
 
+    def start_document_watch(self): pass  # 2.9.167: the invoices of the documents folder belong to the accounting
+
     # ------------------------------------------------------------ sign in and company
     def login_screen(self): super().login_screen(); reword(self); self.title(f"{NAME} {app_runtime.APP_VERSION}")
 
@@ -132,7 +134,7 @@ class PayrollApp(SaberApp):
         self.show_department = self.__dict__.get("show_department") or tk.BooleanVar(value=False); self.show_project = self.__dict__.get("show_project") or tk.BooleanVar(value=False)
         super().main_screen()
         for name in ("<Control-b>", "<Control-B>"): self.unbind(name)
-        for button in ("board_nav_button", "alerts_button"):
+        for button in ("board_nav_button", "alerts_button", "documents_button"):
             if button in self.__dict__: self.__dict__[button].pack_forget()
         for widget in walk(self):
             text = _text(widget)

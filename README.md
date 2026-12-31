@@ -2,6 +2,15 @@
 
 Python desktop accounting, company-scoped data service, and a Flutter mobile companion.
 
+## Version 2.9.167
+
+- Documents Folder (new button at the top): choose one main folder; each company gets its own folder in it. Drop invoices there (PDF or photo) or choose the company in the window. The program reads them and prepares one line each in Import. You review and save; the files stay in the folder.
+- The type is suggested with its reason and account: asset (computers, furniture, vehicles, machines, installations), expense, or goods. A supplier already entered is filled like its last invoice.
+- Search an Example (Import): opens the browser with the words of the item only, after your Yes.
+- Import from PDF: the VAT of electricity, water, telephone, internet and gasoline is not recovered from 10-02-2026, as in Purchases and Expenses. It was recovered here.
+- Import from PDF: a document of another year than the one open is marked.
+- Narrow window: the four buttons of the payroll form stay side by side, a name stays beside its box, and the page becomes narrow with the window.
+
 ## Version 2.9.166
 
 - Journal Voucher: when several accounts start with the number typed, Enter opens the account search with that number. It did nothing.

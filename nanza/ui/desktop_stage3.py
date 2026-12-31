@@ -18,6 +18,14 @@ from desktop_purchases import PurchasesMixin
 from desktop_asset_register import AssetRegisterMixin
 from desktop_expenses import ExpensesMixin
 
+def _mime(path): return {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg"}.get(Path(path).suffix.lower(), "application/pdf")
+
+
+class _Use:
+    """Stands for the VAT-use box of a form: the import preview has none."""
+    def set(self, value): self.value = value
+
+
 class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
     def run_ai_task(self, work, success):
         """Run free local document/account assistance off the UI thread."""
@@ -45,6 +53,8 @@ class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
         ttk.Combobox(bar, textvariable=self.currency, values=self.currency_codes, state="readonly", width=6).pack(side="left", padx=(4, 10))
         tk.Button(bar, text="Choose Excel File", command=self.choose_import, bg=NAVY, fg="white", border=0, padx=14, pady=7).pack(side="left", padx=3)
         tk.Button(bar, text="Choose PDF Invoice(s)", command=self.choose_import_pdfs, bg=NAVY, fg="white", border=0, padx=14, pady=7).pack(side="left", padx=3)
+        if hasattr(self, "open_document_folder"):  # 2.9.167
+            tk.Button(bar, text="Documents Folder", command=self.open_document_folder, bg=NAVY, fg="white", border=0, padx=14, pady=7).pack(side="left", padx=3)
         tk.Label(bar, text="Show", bg=LIGHT).pack(side="left", padx=(12, 2))
         ttk.Combobox(bar, textvariable=self.import_view_currency, values=["All Currencies"]+self.currency_codes, state="readonly", width=13).pack(side="left")
         tk.Button(bar, text="Apply", command=self.populate_import_preview, bg=GOLD, fg=NAVY, border=0, padx=10, pady=5).pack(side="left", padx=4)
@@ -82,6 +92,8 @@ class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
         self.import_check_label.pack(fill="x", padx=12, pady=(0, 4), before=bottom)
         self.import_tree.bind("<<TreeviewSelect>>", lambda _e: self.show_import_check(), add="+")
         tk.Button(bar,text="Review original document",command=self.review_import_document,bg=NAVY,fg="white").pack(side="left",padx=3)
+        if hasattr(self, "search_web_for_import_row"):  # 2.9.167
+            tk.Button(bar, text="Search an Example", command=self.search_web_for_import_row, bg=NAVY, fg="white", border=0, padx=10, pady=7).pack(side="left", padx=3)
         flow_toolbars(bar, bottom)  # 2.9.59: Save button stays visible on 1366-px screens
 
     def review_import_document(self):
@@ -201,7 +213,9 @@ class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
 
     def choose_import_pdfs(self):
         paths = filedialog.askopenfilenames(filetypes=[("PDF invoices or photos", "*.pdf *.png *.jpg *.jpeg"), ("PDF invoices", "*.pdf")])
-        if not paths: return
+        if paths: Stage3Mixin.read_import_pdfs(self, paths)
+
+    def read_import_pdfs(self, paths):
         prepare_pdf_reading(self)  # 2.9.85: the company (buyer) and the known suppliers
         def work(progress, cancel):  # 2.9.85: off the screen, page by page, with a Stop button
             read, errors = [], []
@@ -215,12 +229,15 @@ class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
 
     def _show_import_pdfs(self, paths, read, errors):
         for error in errors: messagebox.showerror("Import PDF", error)
-        rows = []
+        rows = []; accounts = None
+        from document_type import chart_account, document_type  # 2.9.167
         for path, documents in read:
             for data in documents:
                 from invoice_intake import enrich
                 data=enrich(data)
-                suggested = "Sales" if self.import_type.get()=="Sales" else data.get("suggested_type") or ""
+                kind = document_type(data.get("text") or "", data.get("items") or [])
+                stated = data.get("suggested_type") or ""
+                suggested = "Sales" if self.import_type.get()=="Sales" else kind["type"] or ("" if kind["why"].startswith("An asset") else stated)
                 asset_details=asset_pdf_details(data)
                 type_note = (f"Suggested Type: {suggested}; review before import" if suggested else
                              "Type not clear from PDF; choose Purchases, Expenses or Assets")
@@ -233,9 +250,23 @@ class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
                            "_review_warnings": list(data.get("review_warnings") or []),
                            "_asset_name":asset_details["name"],"_asset_date":asset_details["acquired_on"],
                            "_asset_currency":asset_details["currency"],"_asset_cost":asset_details["cost"]})
+                if suggested in ("Assets", "Expenses") and suggested == kind["type"]:  # 2.9.167: the account of the chart, or empty for the user
+                    if accounts is None:
+                        try: accounts = self.client.accounts()
+                        except (RuntimeError, OSError, AttributeError): accounts = []
+                    rows[-1]["expense_account"] = chart_account(kind, accounts)
+                    if suggested == "Expenses": rows[-1]["expense_no_vat_account"] = rows[-1]["expense_account"]
+                if suggested == kind["type"] or not suggested: rows[-1]["notes"] = f'{kind["why"]}; {rows[-1]["notes"]}'
+                if suggested != "Sales" and data.get("vat"):  # 2.9.167: the same rule as in Purchases and Expenses (it was missing here)
+                    from desktop_stage3_common import utilities_use
+                    utilities_note = utilities_use({"use": _Use()}, data)
+                    if utilities_note: rows[-1]["_vat_use"] = "utilities"; rows[-1]["notes"] = f"{utilities_note}; {rows[-1]['notes']}"
                 if suggested != "Sales" and hasattr(self, "import_row_rule"):  # 2.9.121: posted like this supplier's last invoice
                     note = self.import_row_rule(rows[-1], data)
                     if note: rows[-1]["notes"] = f"{note}; {rows[-1]['notes']}".strip("; ")
+                year, open_year = str(rows[-1]["invoice_date"])[-4:], str(getattr(self, "current_fiscal_year", "") or "")
+                if open_year and year.isdigit() and year != open_year:  # 2.9.167
+                    rows[-1]["notes"] = f"Check: dated {year}, the year open is {open_year} (Switch Company / Year); {rows[-1]['notes']}"
         self.import_mode = "pdf"; self.import_rows = rows
         self.file_label.config(text=f"{len(paths)} PDF file(s). Confirm each Type and amount; VAT 0 if none. Expenses are paid transactions.", fg=NAVY); self.populate_import_preview()
 
@@ -357,7 +388,7 @@ class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
         invoice = {"invoice_number": r["invoice_number"], "invoice_date": r["invoice_date"], "party_name": r["party_name"], "kind": "purchases",
                    "currency": r["currency"], "status": "posted", "source_file": r.get("source") or "PDF import", "remember_posting": True,
                    "expense_account": str(r.get("expense_account") or "601100000").split(" - ", 1)[0].strip(),
-                   "vat_account": str(r.get("vat_account") or "442660000").split(" - ", 1)[0].strip(), "vat_use": "mixed"}
+                   "vat_account": str(r.get("vat_account") or "442660000").split(" - ", 1)[0].strip(), "vat_use": r.get("_vat_use") or "mixed"}
         account = str(r.get("supplier_account") or "").split(" - ", 1)[0].strip()
         if account.startswith("40") and account != "401": invoice["supplier_account"] = account
         return self.client.create_manual_invoice({**invoice, "duplicate_ok": True}, lines)["invoice_id"]  # checked with the upload
@@ -516,7 +547,7 @@ class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
                             errors.append(f"{r['line']}: {exc}"); with_items.append(r); continue
                         if invoice_id is None: continue
                         with_items.append(r); done += 1; completed.append(r)
-                        try: self.client.upload_attachment(invoice_id, Path(r["_path"]).name, "application/pdf", Path(r["_path"]).read_bytes())
+                        try: self.client.upload_attachment(invoice_id, Path(r["_path"]).name, _mime(r["_path"]), Path(r["_path"]).read_bytes())
                         except Exception as exc: errors.append(f"{r['line']}: invoice SAVED (ID {invoice_id}), PDF attachment failed: {exc}. Attach it manually; do not re-import")
                     invoice_rows = [r for r in invoice_rows if not any(r is w for w in with_items)]
                     notify_new_items(self, "Import PDF")  # 2.9.86: the items that did not exist
@@ -528,7 +559,7 @@ class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
                                   "total": r["total"], "source_file": r["source"], "remember_posting": self.import_mode == "pdf",
                                   "supplier_account": r.get("supplier_account") or "", "vat_account": r.get("vat_account") or "",
                                   "expense_account": r.get("expense_account") or "", "expense_no_vat_account": r.get("expense_no_vat_account") or "",
-                                  "allow_duplicate": bool(r.get("allow_duplicate"))})
+                                  "allow_duplicate": bool(r.get("allow_duplicate")), **({"vat_use": r["_vat_use"]} if r.get("_vat_use") else {})})
                 if items:
                     result=self.client.import_invoices(items, replace_existing=self.import_replace.get())
                     done+=result["imported"]
@@ -540,7 +571,7 @@ class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
                         errors.append("The service did not return every saved invoice ID. Check saved invoices and attach missing PDFs manually; do not re-import those rows")
                     for r, invoice_id in zip(successful_rows,result["ids"]):
                         try:
-                            self.client.upload_attachment(invoice_id, Path(r["_path"]).name, "application/pdf", Path(r["_path"]).read_bytes())
+                            self.client.upload_attachment(invoice_id, Path(r["_path"]).name, _mime(r["_path"]), Path(r["_path"]).read_bytes())
                         except Exception as exc: errors.append(f"{r['line']}: invoice SAVED (ID {invoice_id}), PDF attachment failed: {exc}. Attach it manually; do not re-import")
             for r in expense_rows:
                 try:
@@ -553,12 +584,13 @@ class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
                                 expense_account=r.get("expense_account") or item.get("expense_account"),
                                 expense_without_vat_account=r.get("expense_no_vat_account") or item.get("expense_without_vat_account"),
                                 vat_account=r.get("vat_account") or item.get("vat_account"))
+                    if r.get("_vat_use"): item["vat_use"] = r["_vat_use"]
                     expense_id = self.client.add_expense(item)["expense_id"]; done += 1; completed.append(r)
                 except Exception as exc:
                     errors.append(f"{r['line']}: expense not imported: {exc}")
                     continue
                 if r.get("_path"):
-                    try: self.client.upload_expense_attachment(expense_id, Path(r["_path"]).name, "application/pdf", Path(r["_path"]).read_bytes())
+                    try: self.client.upload_expense_attachment(expense_id, Path(r["_path"]).name, _mime(r["_path"]), Path(r["_path"]).read_bytes())
                     except Exception as exc: errors.append(f"{r['line']}: expense SAVED (ID {expense_id}), PDF attachment failed: {exc}. Attach it manually; do not re-import")
         except Exception as exc:
             return messagebox.showerror("Import",f"{exc}\n\nThe import result may be uncertain. Check saved invoices before retrying, to avoid duplicates.")
@@ -566,6 +598,7 @@ class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
         message = f"{done} {'PDF document(s)' if self.import_mode=='pdf' else self.import_type.get().lower()} imported." + (f"\n\n{len(errors)} issue(s):\n" + "\n".join(errors[:12]) if errors else "")
         if remaining and done: message += f"\n\n{len(remaining)} unfinished row(s) kept in the preview for correction."
         (messagebox.showwarning if errors else messagebox.showinfo)("Import", message)
+        if done and self.import_mode == "pdf" and hasattr(self, "documents_entered"): self.documents_entered(completed, remaining)  # 2.9.167
         if done:
             self.import_sheet.clear()
             for row in remaining: self.import_sheet.insert(row)
@@ -588,6 +621,7 @@ class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
         def complete(_asset):
             self.import_rows=[item for item in self.import_rows if item is not row]
             self.populate_import_preview()
+            if hasattr(self, "documents_entered"): self.documents_entered([row], self.import_rows)  # 2.9.167
             self.import_status.config(text=f"Asset registered; {len(self.import_sheet.ordered())} preview row(s) remain")
         self.review_asset_pdf(row.get("_path") or row.get("source","PDF preview"),
                               row.get("notes",""),on_created=complete)
