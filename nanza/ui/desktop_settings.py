@@ -163,6 +163,7 @@ class SettingsMixin:
                                   ("state", text("Status", "الحالة"), 230)):
             tree.heading(key, text=label, anchor="w"); tree.column(key, width=width, anchor="w", stretch=key == "title")
         tree.tag_configure("announced", foreground="#8a6300"); tree.tag_configure("missing", foreground="#a32020"); tree.tag_configure("applied", foreground="#287547")
+        due = tk.Label(box, bg="white", fg="#B42318", anchor="w", font=("Segoe UI", 10, "bold"), wraplength=850, justify="left")  # 2.9.166: why the button is red
         tree.pack(fill="x")
         detail = tk.Label(box, bg="white", fg=NAVY, justify="left", anchor="w", wraplength=850, font=("Segoe UI", 10)); detail.pack(fill="x", pady=(8, 0))
         data = {"items": [], "periods": [], "new": []}
@@ -184,6 +185,11 @@ class SettingsMixin:
                             text(item["area"], {"NSSF": "الضمان", "Salary tax": "ضريبة الرواتب", "VAT": "TVA", "Tax": "ضرائب", "Payroll": "الرواتب"}[item["area"]]), name,
                                 self.LAW_STATES[state][1 if arabic else 0]))
             shown.config(text=text("List checked on ", "تاريخ مراجعة اللائحة: ") + display_date(checked))
+            month = law_updates.transport_due(data["items"], data["periods"], datetime.now().strftime("%Y-%m-%d")) if payroll else ""
+            due.config(text=text(f"The daily transport of {month} is not entered: press Transport of the month and type the average price of gasoline.",
+                                 f"بدل النقل اليومي لشهر {month} غير مُدخل: اضغط بدل نقل الشهر واكتب متوسط سعر البنزين.") if month else "")
+            if month: due.pack(fill="x", pady=(0, 4), before=tree)
+            else: due.pack_forget()
             if data["items"]: tree.selection_set(data["items"][0]["id"]); explain()
         def online():
             check.config(state="disabled"); shown.config(text=text("Checking...", "جارٍ البحث...")); answer = {}

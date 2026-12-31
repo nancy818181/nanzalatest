@@ -358,7 +358,7 @@ class EditableSheet:
                 if self.cell_navigation: stay()  # the account just chosen keeps the selection; Tab or the arrows move on
                 else: commit(True)
 
-            select, close = bind_account_suggestions(editor, accounts, apply_account)
+            select, close = bind_account_suggestions(editor, accounts, apply_account, undecided=lambda: lookup())  # 2.9.166: Enter opens the search
             editor.bind("<Return>", lambda event: select(event) or confirm(event))
             def next_account(_event):
                 close()

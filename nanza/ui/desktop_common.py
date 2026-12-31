@@ -71,7 +71,8 @@ def account_suggestions(accounts, query):
     return sorted(matches)
 
 
-def bind_account_suggestions(editor, accounts, apply_account, caption=None):
+def bind_account_suggestions(editor, accounts, apply_account, caption=None, undecided=None):
+    """undecided: called by Enter when several accounts match and none is chosen (2.9.166); without it the box only beeps."""
     # The popup never takes keyboard focus, so additional input still goes to the entry.
     popup = None
     listing = None
@@ -90,6 +91,9 @@ def bind_account_suggestions(editor, accounts, apply_account, caption=None):
         if not selected and len(matches) == 1:
             selected = (0,)
         if not selected:
+            if undecided:
+                close()
+                return undecided()
             editor.bell()
             return "break"
         code = matches[selected[0]][0]

@@ -2,6 +2,11 @@
 
 Python desktop accounting, company-scoped data service, and a Flutter mobile companion.
 
+## Version 2.9.166
+
+- Journal Voucher: when several accounts start with the number typed, Enter opens the account search with that number. It did nothing.
+- Law Update: the window says which month of transport is not entered; the button was red without a reason in the window.
+
 ## Version 2.9.165
 
 - Law Update, on the first line of both programs. Green: nothing waits. Red with a number: a law in force is not in the payroll settings, a law is new, or the transport of a finished month is not entered.
