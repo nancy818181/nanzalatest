@@ -183,8 +183,11 @@ class AssetRegisterMixin:
             try: self.client.save_asset(fields,asset["id"])
             except (RuntimeError, OSError, ValueError) as exc:  # 2.9.119: the invoice is booked; the missing link is said
                 return messagebox.showwarning("Book the asset purchase",f"Purchase booked, but not linked to asset {asset.get('asset_code')}: {exc}")
-        except Exception as exc:
-            return messagebox.showerror("Book the asset purchase",f"The register item is saved, but the invoice was not booked: {exc}\nRecord it in Purchases (type Assets).")
+        except (RuntimeError, OSError, ValueError, TypeError, KeyError) as exc:
+            logging.getLogger("saber.assets").warning("Asset purchase not booked", exc_info=True)  # 2.9.168: the reason stays in the log
+            if messagebox.askretrycancel("Book the asset purchase",f"The register item is saved, but the invoice was not booked: {exc}\n\n"
+                    "Retry, or Cancel and record it in Purchases (type Assets)."): return self.offer_asset_purchase(asset,data,path)
+            return None
         messagebox.showinfo("Book the asset purchase",f"Purchase booked and linked to asset {asset.get('asset_code')}."); self.load_assets()
         return invoice_id
 
@@ -228,7 +231,7 @@ class AssetRegisterMixin:
             if not agreed.get():
                 return messagebox.showwarning("Review required","Confirm that you reviewed the accounts and annual rate.",parent=window)
             created=self.save_asset_entry(review_confirmed=True)
-            if created:
+            if isinstance(created,dict):  # 2.9.168: a message box answers "ok": the code after an error went on as if it was saved
                 asset_id=created["id"]
                 was_duplicate=bool(created.pop("_already_registered",False))
                 window.destroy()
@@ -252,7 +255,7 @@ class AssetRegisterMixin:
                 action="already existed in the register" if was_duplicate else "was added to the fixed-asset register"
                 messagebox.showinfo("Asset PDF",
                     f"Asset {created['asset_code']} {action}; its schedule is visible and the source PDF is attached.\n"
-                    +("Its purchase invoice is booked and linked." if booked else "No journal entry or stock movement was saved."))
+                    +("Its purchase invoice is booked and linked." if isinstance(booked,int) and booked else "No journal entry or stock movement was saved."))
         self.action_button(controls,"Create register item",create).pack(side="right",padx=4)
         self.action_button(controls,"Cancel",window.destroy).pack(side="right",padx=4)
         window.grab_set()

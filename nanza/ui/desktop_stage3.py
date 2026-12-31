@@ -237,7 +237,9 @@ class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
                 data=enrich(data)
                 kind = document_type(data.get("text") or "", data.get("items") or [])
                 stated = data.get("suggested_type") or ""
-                suggested = "Sales" if self.import_type.get()=="Sales" else kind["type"] or ("" if kind["why"].startswith("An asset") else stated)
+                suggested = "Sales" if "Sales" in (self.import_type.get(), stated) else kind["type"] or ("" if kind["why"].startswith("An asset") else stated)
+                if suggested == "Sales" and stated == "Sales": kind = {**kind, "type": "Sales", "why": "Sale: your company issued this invoice (2.9.168)"}
+                elif data.get("total") in (None, "") and not data.get("invoice_number"): suggested = ""; kind = {**kind, "type": "", "why": "Too little was read: type it from the image"}
                 asset_details=asset_pdf_details(data)
                 type_note = (f"Suggested Type: {suggested}; review before import" if suggested else
                              "Type not clear from PDF; choose Purchases, Expenses or Assets")

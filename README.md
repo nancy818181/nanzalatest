@@ -2,6 +2,14 @@
 
 Python desktop accounting, company-scoped data service, and a Flutter mobile companion.
 
+## Version 2.9.168
+
+- Photos and scans are read better: a grey photo that fills the picture, a coloured form, and the invoice number that most readings agree on.
+- The total is compared with the amount written in English words. One wrong figure (38,409 / 35,409) is corrected and said; other differences are left to you.
+- The pages "Page 1 of 3 ... Page 3 of 3" are one invoice. Small figures (9 + 1 = 10) are no longer taken as amounts, and "Total after VAT" is not the VAT.
+- An invoice your own company issued is suggested as Sales, with the customer. When almost nothing was read, no type is suggested.
+- Asset from an invoice: after an error the window stays and nothing goes on as if it was saved; when the purchase is not booked, the reason is shown with Retry.
+
 ## Version 2.9.167
 
 - Documents Folder (new button at the top): choose one main folder; each company gets its own folder in it. Drop invoices there (PDF or photo) or choose the company in the window. The program reads them and prepares one line each in Import. You review and save; the files stay in the folder.

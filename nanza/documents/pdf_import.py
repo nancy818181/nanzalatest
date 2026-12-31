@@ -95,7 +95,7 @@ def _looks_own(text):
     return mentions_own_company(text) or any(re.search(rf"(?<![a-z]){re.escape(w[:-1])}\w{{0,2}}(?!\w)", low) for w in _own_words() if len(w) >= 7)
 
 
-_BUYER = re.compile(r"(?i)\b(?:sold|deliver(?:ed)?|ship(?:ped)?|bill(?:ed)?|invoice)\s*to\b|\b(?:client|customer)\s*(?:name\b|:)|\bdelivery\s+address\b|السادة")
+_BUYER = re.compile(r"(?i)\b(?:sold|deliver(?:ed)?|ship(?:ped)?|bill(?:ed)?|invoice)\s*to\b|\b(?:client|customer)\s*(?:name\b|:)|\bdelivery\s+address\b|\bdue\s+from\b|السادة")
 
 
 def _normalize_amount_line(line):
@@ -173,6 +173,7 @@ def _ocr_pdf_pages(path, page_numbers=None, progress=None, cancel=None):
     def read_image(image):
         if _is_photo(image):  # 2.9.97: a phone photo of a bill (dark background, often sideways)
             return _read_photo(pytesseract, image, language)
+        whole = image
         image = _remove_table_lines(image)  # 2.9.97: the table borders hid most item rows from the OCR (1 row of 21 read)
         # 2.9.157: a one-page scan leaves the other engines idle: the second look and the header lines start with the first reading
         ahead = extra.submit(_tesseract_text, pytesseract, image, lang="eng", config=english_config) if extra else None
@@ -199,6 +200,11 @@ def _ocr_pdf_pages(path, page_numbers=None, progress=None, cancel=None):
         if "ara" in languages: text = _arabic_heading(pytesseract, image, text)
         if "eng" in languages and not _labelled_invoice_date(text):
             text = text + "\n" + (header.result() if header else _ocr_header_lines(pytesseract, image, english_config))
+        # 2.9.168: a photo whose edges are light too (the paper fills it) was read as a scan: grey paper and amounts that do not add up
+        import invoice_amounts
+        if "eng" in languages and _grey_paper(whole) and not invoice_amounts.adds_up(_parse_invoice_text(path, text)):
+            again = _read_photo(pytesseract, whole, language)
+            if _photo_reading_score(again) > _photo_reading_score(text): text = again
         return text
 
     # 2.9.89: the pages are drawn one by one (PDFium is not thread-safe) but read by several OCR engines at once
@@ -234,6 +240,13 @@ def _ocr_pdf_pages(path, page_numbers=None, progress=None, cancel=None):
         for image in left_open: image.close()
         with PDFIUM: document.close()
     return texts
+
+
+def _grey_paper(image):
+    """True for paper photographed in a room (grey), not scanned (white)."""
+    from PIL import ImageStat
+    try: return ImageStat.Stat(image.convert("L").resize((120, 160))).median[0] < 215
+    except (AttributeError, TypeError, ValueError, OSError): return False
 
 
 def _labelled_invoice_date(text):
@@ -331,8 +344,16 @@ def _read_photo(pytesseract, image, language):
     finally:
         for candidate in prepared: candidate.close()
     # Do not concatenate alternative OCR readings: their digits can form a false balanced total.
+    try:  # 2.9.168: a soft photo on paper with a coloured form: only the shadows removed, at its own size and enlarged
+        for picture, layout in _plain_pictures(image): candidates.append(_tesseract_text(pytesseract, picture, lang="eng", config=f"--psm {layout}")); picture.close()
+    except (ImportError,OSError,ValueError,RuntimeError): logging.getLogger("saber.pdf").debug("Plain photo not read",exc_info=True)
     candidates=[_fix_ocr_text(text) for text in candidates if text.strip()]
     best=max(candidates,key=_photo_reading_score) if candidates else ""
+    import invoice_amounts, invoice_checks
+    if len(candidates)>2: best=invoice_checks.agreed_number(best,[_parse_invoice_text(Path("photo.pdf"),text).get("invoice_number") or "" for text in candidates])
+    if candidates and not invoice_amounts.adds_up(_parse_invoice_text(Path("photo.pdf"),best)):
+        trio=invoice_checks.exact_trio(candidates)  # printed amounts of this photo that make 11% to the cent, never a calculated one
+        if trio: best+="\nSubtotal : {:,.2f}\nVAT : {:,.2f}\nTotal : {:,.2f}\n".format(*trio)
     if "ara" in language and len(re.findall(r"[\u0621-\u064a]{3,}",arabic))>=6:  # 2.9.157: an Arabic paper: its letterhead, straightened
         try:
             import numpy as np
@@ -341,6 +362,21 @@ def _read_photo(pytesseract, image, language):
             best=_arabic_heading(pytesseract,Image.fromarray(straighten(np.asarray(image.convert("RGB")))),best if len(re.findall(r"[\u0621-\u064a]{3,}",best))>=6 else best+"\n"+arabic)
         except (ImportError,OSError,ValueError,RuntimeError): logging.getLogger("saber.pdf").debug("Letterhead not read",exc_info=True)
     return best
+
+
+def _plain_pictures(image):
+    """[(picture, Tesseract layout)] of a photo with its shadows divided out and nothing else changed."""
+    import cv2
+    import numpy as np
+    from PIL import Image
+    gray=cv2.cvtColor(np.asarray(image.convert("RGB")),cv2.COLOR_RGB2GRAY); found=[]
+    for scale,layouts in ((1,(11,4)),(2,(6,)),(3,(6,))):
+        if scale*max(gray.shape)>5200: continue
+        large=gray if scale==1 else cv2.resize(gray,None,fx=scale,fy=scale,interpolation=cv2.INTER_CUBIC)
+        paper=cv2.GaussianBlur(cv2.morphologyEx(large,cv2.MORPH_CLOSE,np.ones((15*scale,15*scale),np.uint8)),(0,0),9*scale)
+        flat=cv2.divide(large,np.maximum(paper,1),scale=255)
+        found+=[(Image.fromarray(flat),layout) for layout in layouts]
+    return found
 
 
 def _arabic_heading(pytesseract, image, text):
@@ -540,7 +576,7 @@ def _vat_amount_after(text, invoice_currency=""):
         if re.search(r"(?:\bn\s*[°o]\.?|\bno\.?|\bnum[ée]ro|\bnumber)\s*(?:de\s+)?(?:vat|tva|tax)\b", line, re.I):
             continue  # 2.9.118: "N° TVA : 241559" is the VAT registration number (EDL), not an amount
         if re.search(
-            r"\bpaid\s+on\s+behalf\b|\bbefore\s+vat\b|\btotal\s+(?:ht|excl|without)\s+vat\b",
+            r"\bpaid\s+on\s+behalf\b|\b(?:before|after)\s+vat(?![a-z])|\btotal\s+(?:ht|excl|without)\s+vat(?![a-z])",
             line, re.I,
         ):
             continue
@@ -1261,8 +1297,10 @@ def _parse_invoice_text(path, text):
     if result["acquisition_cost"] is None and result["vat"] == 0:
         result["acquisition_cost"] = result["total"]
     inferred = []
+    import invoice_amounts  # 2.9.155
     if result["total"] is None or result["vat"] is None or result["subtotal"] is None:
         triple = _vat_triple(text)
+        if triple and triple[2] < 1000 and round(triple[2], 2) not in invoice_amounts.printed(text): triple = None  # 2.9.168: 9 + 1 = 10 are not amounts
         # A VAT read from the "VAT 11% LBP ..." line of a foreign-currency invoice is the LBP equivalent, not the VAT.
         if triple and result.get("vat") and result.get("total") is None and 1000 <= result["vat"] / triple[1] <= 200000:
             result["vat"] = None
@@ -1270,7 +1308,6 @@ def _parse_invoice_text(path, text):
         if triple and all(abs(result[key] - value) <= 0.02 for key, value in known):
             for key, value in zip(("subtotal", "vat", "total"), triple):
                 if result.get(key) is None: result[key] = value; inferred.append(key)
-    import invoice_amounts  # 2.9.155
     inferred.extend(invoice_text.arabic_sum(result, _amount_after))
     inferred.extend(invoice_amounts.settle(result, text))
     foreign = _foreign_currency_from_lbp_vat(text, result["vat"])
@@ -1314,8 +1351,18 @@ def _parse_invoice_text(path, text):
             if more: result["taxable_subtotal"], result["exempt_subtotal"] = base, more
     if result.get("vat") and result.get("subtotal") and result.get("total") and result["subtotal"] == result["total"] and result["vat"] > result["total"] * 0.12:
         result["vat"] = None  # 2.9.156: "Hotel tax 100.00" is a line of an invoice without VAT (amount before VAT = total)
+    import invoice_checks  # 2.9.168: the total written in words tells when a figure was misread
+    written = invoice_checks.amount_in_words(text); wrong_total = invoice_checks.one_figure_apart(written, result.get("total"))
+    if wrong_total and not invoice_amounts.adds_up(result):
+        inferred.append(f"total {written:,.2f} from the amount in words (the figure was read {result['total']:,.2f})")
+        result.update(total=written, subtotal=None, vat=None, acquisition_cost=None)
     result["inferred"] = inferred
     result["review_warnings"] = []
+    if wrong_total and result["total"] != written:
+        result["review_warnings"].append(f"The amount in words is {written:,.2f}, the total read is {result['total']:,.2f}: check")
+    if re.search(r"([^\W\d_])\1{3}", result["party_name"] or ""): result["party_name"] = ""  # 2.9.168: "ggggg" is a logo, not a name
+    if _own_words() and invoice_checks.issued_by_us(text, _looks_own):
+        result["suggested_type"] = "Sales"; result["party_name"] = _bill_to_name(text) or result["party_name"]
     if invoice_amounts.adds_up(result) and result["vat"] and result["vat"] < result["subtotal"] * 0.1095 and result.get("taxable_subtotal") is None:
         result["review_warnings"].append(f"The VAT is 11% of about {result['vat'] / 0.11:,.2f} only: enter the lines without VAT in Exempt")
     if inferred: result["review_warnings"].append("Some amounts were calculated/inferred, not read directly: check against the original")
@@ -1450,6 +1497,7 @@ def _bill_to_name(text):
         match = re.search(r"(?i)\b(?:bill(?:ed)?\s*to|sold\s*to|invoice\s*to|client|customer|m/s|messrs)\b\s*(?:name)?\s*[:.]?\s*(.*)$", line)
         if not match: continue
         value = re.split(r"\s{3,}", match.group(1).strip())[0].strip(" :-")
+        if len(value) < 3 and index + 1 < len(lines) and re.match(r"(?i)\s*name\s*:", lines[index + 1]): value = lines[index + 1].split(":", 1)[1].strip()  # 2.9.168
         if len(value) < 3 and index + 1 < len(lines): value = re.split(r"\s{3,}", lines[index + 1].strip())[0].strip(" :-")
         if len(value) >= 3 and sum(ch.isalpha() for ch in value) >= 3 and not mentions_own_company(value): return value[:60]
     return ""
@@ -1559,13 +1607,14 @@ def read_invoice_pdf_pages(path, progress=None, cancel=None):
                     ocr_pages.add(index + 1)
         except Exception as exc:
             ocr_error = str(exc)
+    import invoice_checks  # 2.9.168
     groups = []; own = bool(_own_words()) and any(mentions_own_company(text) for text in page_texts)
     for number, text in enumerate(page_texts, 1):
         parsed = _parse_invoice_text(path, text)
         invoice_number = parsed.get("invoice_number")
         if groups and own and (not mentions_own_company(text) or (not invoice_number and parsed.get("total") is None)):
             groups[-1]["pages"].append(number); groups[-1]["support"].append(number)  # supporting document of that invoice
-        elif groups and invoice_number and invoice_number == groups[-1]["invoice_number"]:
+        elif groups and (invoice_number and invoice_number == groups[-1]["invoice_number"] or not invoice_number and invoice_checks.continues(text, groups[-1]["text"])):
             groups[-1]["text"] += "\n" + text
             groups[-1]["pages"].append(number)
         elif groups and not invoice_number and text.strip() and not parsed.get("total"):
