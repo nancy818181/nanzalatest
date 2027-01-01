@@ -217,8 +217,8 @@ class FinalFeaturesMixin:
         inner = tk.Frame(canvas, bg=LIGHT); window = canvas.create_window((0, 0), window=inner, anchor="nw")
         hidden = {}
         def hide(bar):
-            """2.9.170: without the bar the page is wider and a row may not wrap any more; with it the row wraps and the page is too tall again.
-            The bar came and went for ever and the program stopped answering (Purchase Invoice in Arabic). After three times it stays."""
+            """2.9.170: the bar makes the page narrower, and that can change the height it is needed for: it came and went for ever and the
+            program stopped answering (Purchase Invoice in Arabic). After three times in three seconds it stays until the width changes."""
             now = time.monotonic(); width = outer.winfo_width(); last = hidden.setdefault(bar, {"width": width, "times": []})
             if last["width"] != width: last.update(width=width, times=[])
             last["times"] = [moment for moment in last["times"] if now - moment < 3]

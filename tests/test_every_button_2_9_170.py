@@ -107,15 +107,15 @@ class OnTheScreen(unittest.TestCase):
 
 @unittest.skipUnless(documents.HAVE_DISPLAY, "needs a display for the program window")
 class ThePageStopsResizing(unittest.TestCase):
-    """Without the bar on its right the content is 60 high and fits; with the bar it is narrower, wraps to 300 and needs the bar: it never ended."""
+    """Full width: the content is 300 high and needs the bar. Beside the bar it is 60 high and does not need it: the bar came and went for ever."""
 
-    def test_a_row_that_wraps_only_beside_the_bar(self):
+    def test_the_bar_that_changes_the_height_it_is_needed_for(self):
         import _tkinter
         import tkinter as tk
         from desktop_final import FinalFeaturesMixin
         root = tk.Tk(); self.addCleanup(root.destroy); root.geometry("400x200")
         outer, inner = FinalFeaturesMixin.scrollable_page(None, root, fit_width=True); outer.pack(fill="both", expand=True)
-        content = tk.Frame(inner, height=60); content.pack(fill="x"); content.bind("<Configure>", lambda e: content.configure(height=60 if e.width >= 398 else 300))
+        content = tk.Frame(inner, height=60); content.pack(fill="x"); content.bind("<Configure>", lambda e: content.configure(height=300 if e.width >= 398 else 60))
         for count in range(20000):
             if not root.tk.dooneevent(_tkinter.DONT_WAIT): break
         self.assertLess(count, 19999)
