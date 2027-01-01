@@ -12,7 +12,7 @@ the balance x the daily salary (monthly salary / 30).
 from __future__ import annotations
 
 import json
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from database import display_date, iso_date, utcnow
@@ -49,7 +49,14 @@ def _employees(db, as_of):
 
 
 def _years(start, end):
-    return Decimal((date.fromisoformat(end) - date.fromisoformat(start)).days) / Decimal("365.25")
+    """2.9.170: complete years and the days after them, the last day included: 01-01-2025 to 31-12-2026 is exactly 2 years (it was 1.996)."""
+    first, last = date.fromisoformat(start), date.fromisoformat(end) + timedelta(days=1)
+    def after(years):
+        try: return first.replace(year=first.year + years)
+        except ValueError: return first.replace(year=first.year + years, month=3, day=1)  # 29 February
+    full = max(0, last.year - first.year)
+    if full and after(full) > last: full -= 1
+    return max(ZERO, Decimal(full) + Decimal((last - after(full)).days) / 365)
 
 
 # ---------------------------------------------------------------- end of service

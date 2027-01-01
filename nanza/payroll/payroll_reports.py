@@ -59,6 +59,18 @@ def _ceiling_text(value):
     return "No ceiling" if amount <= 0 else amount.quantize(Decimal("1"))
 
 
+def _exact_contributions(db, row, lbp, rate):
+    """2.9.170: contributions are due in LBP. The cents of a USD payslip gave back 3,599,690 for 3,600,000: R5 / R6 / R10 differed by a few
+    hundred pounds from the NSSF table. The exact figure is used only when the saved one is that figure rounded to the cent."""
+    settings = db.payroll_settings_for(_month_end(row["period_date"]))
+    def setting(name): return Decimal(str(settings.get(name) or 0))
+    for field, ceiling, percent in (("employee_nssf", "employee_ceiling", "employee_nssf_rate"), ("employer_medical", "medical_ceiling", "medical_rate"),
+                                    ("employer_family", "family_ceiling", "family_rate"), ("employer_end_service", "end_service_ceiling", "end_service_rate")):
+        base = min(lbp["nssf_base"], setting(ceiling)) if setting(ceiling) > 0 else lbp["nssf_base"]
+        exact = _lbp(base * setting(percent))
+        if lbp[field] and abs(exact - lbp[field]) <= rate * Decimal("0.005") + 1: lbp[field] = exact
+
+
 def _load_records(db, start, end, include_drafts):
     status = "" if include_drafts else " AND p.status='posted'"
     with db.connect() as connection:
@@ -76,6 +88,7 @@ def _load_records(db, start, end, include_drafts):
         if row["currency"] != "LBP":  # 2.9.157: the NSSF amount is a round LBP amount: the cents of the payslip currency are not carried back into it
             round_lbp = (lbp["family_allowance"] / 1000).quantize(Decimal("1"), rounding=ROUND_HALF_UP) * 1000
             if abs(round_lbp - lbp["family_allowance"]) <= rate * Decimal("0.005"): lbp["family_allowance"] = round_lbp
+            _exact_contributions(db, row, lbp, rate)
         stored_tax_lbp = Decimal(str(row.get("income_tax_lbp") or 0))
         lbp["income_tax"] = _lbp(stored_tax_lbp if stored_tax_lbp or row["currency"] == "LBP" else Decimal(str(row.get("income_tax") or 0)) * rate)
         lbp["family_deductions"] = max(ZERO, lbp["gross_salary"] - lbp["taxable_salary"])

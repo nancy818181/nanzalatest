@@ -8,6 +8,11 @@
 - Cash Flow, Cash Flow Outlook, Quarterly Cash Flow, Cash Budget and 5-Year Cash Forecast: a transfer between cash and bank is no longer counted as money in and money out (the net was right).
 - DOE in USD: an account that holds dollars and another currency (a cash box with USD and LBP) is no longer left out; its other currency is revalued.
 - Comparative Trial Balance: the opening balances of the year are in the Opening column, not in Movement.
+- 13-Week Cash Forecast: receipts, payments and credit notes are taken off what is open (a paid invoice was still counted); the VAT to pay is net of the VAT of the purchases.
+- Management Pack: the ageing uses the rate of each document, so it agrees with the balance sheet.
+- Bank statement import: two equal lines of one day are both kept; the same statement imported twice is still not doubled.
+- R5 / R6 / R10 of salaries in USD: the NSSF is the exact LBP amount, as in the NSSF table. End of service: complete years, the last day included.
+- Financial Reports in one currency: a note says that only the entries made in that currency are listed.
 - Less text on the screens: the long search hint of every table and two help lines of Import are now tips under the mouse.
 
 # 2.9.169

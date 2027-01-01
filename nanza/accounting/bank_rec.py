@@ -37,14 +37,18 @@ def add_statement_lines(database, account, currency, rows, user_id):
     """rows: [{date, description, reference, amount}] amount + = money in (deposit), - = money out."""
     account = str(account or "").split(" - ", 1)[0].strip(); currency = str(currency or "USD").upper()
     if not account.startswith(("511", "512", "519", "53")): raise ValueError("Choose a bank or cash account (511, 512, 519 or 53)")
-    added = 0
+    added = 0; before = {}; met = {}
     with database.connect() as db:
         for row in rows:
             amount = _d(row.get("amount"))
             if not amount: continue
             day = iso_date(row.get("date"), "Date"); text = str(row.get("description") or "").strip()
-            if db.execute("SELECT 1 FROM bank_statement_lines WHERE account_code=? AND currency=? AND line_date=? AND CAST(amount AS REAL)=? AND COALESCE(description,'')=?",
-                          (account, currency, day, float(amount), text)).fetchone():
+            # 2.9.170: two equal lines of one statement (two withdrawals of 100 on one day) are two lines; only those already imported are left out
+            key = (day, float(amount), text); met[key] = met.get(key, 0) + 1
+            if key not in before: before[key] = db.execute("SELECT COUNT(*) FROM bank_statement_lines WHERE account_code=? AND currency=? "
+                          "AND line_date=? AND CAST(amount AS REAL)=? AND COALESCE(description,'')=?",
+                          (account, currency, day, float(amount), text)).fetchone()[0]
+            if met[key] <= before[key]:
                 continue  # 2.9.87: the same statement imported twice is not doubled
             db.execute("INSERT INTO bank_statement_lines(account_code,currency,line_date,description,reference,amount,created_at) VALUES(?,?,?,?,?,?,?)",
                 (account, currency, iso_date(row.get("date"), "Date"), str(row.get("description") or "").strip(), str(row.get("reference") or "").strip(), str(amount), utcnow())); added += 1

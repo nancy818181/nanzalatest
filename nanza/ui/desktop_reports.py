@@ -895,7 +895,11 @@ class ReportsMixin:
                 from i18n import tr
                 language=self.language.get()
                 period=tr(language,"analytic_report_period").format(start=safe_display_date(dates[0]),end=safe_display_date(dates[1]))
-                self.financial_scope_label.configure(text=period+" | "+tr(language,"analytic_report_currency").format(currency=requested["currency"]))
+                note=""
+                if requested["currency"]!="All Currencies":  # 2.9.170: these reports list the entries made in that currency; they do not convert the others
+                    note=(f" | فقط القيود المسجلة بعملة {requested['currency']}. لكل العملات محولة: القوائم المالية" if language=="ar" else
+                          f" | Only the entries made in {requested['currency']}. For every currency converted: Financial Statements")
+                self.financial_scope_label.configure(text=period+" | "+tr(language,"analytic_report_currency").format(currency=requested["currency"])+note)
             self.ledger_rows=[row for row in ledger["items"] if in_account_range(row["account_code"]) and self.financial_filter_ok(row,filters)]; self.balance_rows=[row \
                 for row in balance if in_account_range(row["code"])]; self.vat_rows=vat["items"]; self.cash_rows=cash; self.comparative_rows=comparative["items"]
             self.ctb_rows=[row for row in ctb.get("items",[]) if in_account_range(row["code"])]; self.ctb_info=ctb

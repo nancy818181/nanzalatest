@@ -101,7 +101,9 @@ def build(db, month_end, currency="USD", prior_db=None):
     buckets = ("Current", "1-30", "31-60", "61-90", "Over 90")
     ageing = {"sale": {b: 0.0 for b in buckets}, "purchase": {b: 0.0 for b in buckets}}
     for row in db.aging_report(end):
-        try: rate = float(db._converted_amount(Decimal("1"), row["currency"], currency, end)) if row["currency"] != currency else 1.0
+        # 2.9.170: at the rate of the document, as the customers and suppliers of the balance sheet above (it was the rate of the month end)
+        day = str(row.get("invoice_date") or end)
+        try: rate = float(db._converted_amount(Decimal("1"), row["currency"], currency, day)) if row["currency"] != currency else 1.0
         except Exception: rate = 0.0
         ageing[row["kind"]][row["bucket"]] += float(row["outstanding"]) * rate
     ageing_rows = [[label] + [round(ageing[kind][b], 2) for b in buckets] + [round(sum(ageing[kind].values()), 2),

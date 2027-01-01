@@ -81,14 +81,17 @@ def build(database, today=None):
     currencies = set()
 
     with database.connect() as db:
-        invoices = db.execute("""SELECT id,invoice_number,kind,currency,total,amount_paid,invoice_date,due_date
-            FROM invoices WHERE status='posted' AND cancelled_at IS NULL
-            AND COALESCE(payment_status,'unpaid')<>'paid'""").fetchall()
+        later = [dict(row) for row in db.execute("""SELECT id,invoice_number,kind,currency,total,amount_paid,invoice_date,due_date
+            FROM invoices WHERE status='posted' AND cancelled_at IS NULL AND COALESCE(doc_subtype,'')<>'credit_note'
+            AND COALESCE(payment_status,'unpaid')<>'paid'""") if iso_date(row["invoice_date"] or row["due_date"]) > today.isoformat()]
         payroll = db.execute("""SELECT id,payroll_number,period_date,currency,net_salary
             FROM payroll_records WHERE status='posted'""").fetchall()
 
-    for row in invoices:
-        outstanding = _amount(row["total"]) - _amount(row["amount_paid"])
+    # 2.9.170: what is really open today, as in the ageing: receipts, payments and credit notes are taken off, allocated to an invoice or not
+    # (an invoice paid by a receipt was still counted in full, and a credit note was counted as money to receive)
+    for row in later: row["outstanding"] = _amount(row["total"]) - _amount(row["amount_paid"])
+    for row in [*database.aging_report(today.isoformat()), *later]:
+        outstanding = _amount(row["outstanding"])
         if outstanding <= ZERO:
             continue
         raw_day = row["due_date"] or row["invoice_date"]
@@ -125,9 +128,11 @@ def build(database, today=None):
         movements[(currency, scheduled)]["events"].append({"type": "payroll", "reference": row["payroll_number"],
             "amount": str(outstanding), "due_date": due.isoformat(), "estimated_due_date": True})
 
-    tax_accounts = _tax_accounts(database)
-    tax_balances = _ledger_balance(database, tax_accounts, today)
-    for currency, balance in tax_balances.items():
+    # 2.9.170: the VAT to pay is the VAT of the sales less the VAT of the purchases (442), never mixed with the NSSF and the other taxes
+    with database.connect() as db: vat_accounts = [row["code"] for row in db.execute("SELECT code FROM accounts WHERE code LIKE '442%'")]
+    others = [code for code in _tax_accounts(database) if code not in set(vat_accounts)]
+    tax_balances = [item for accounts in (vat_accounts, others) for item in _ledger_balance(database, accounts, today).items()]
+    for currency, balance in tax_balances:
         if balance >= ZERO:
             continue
         balance = -balance
