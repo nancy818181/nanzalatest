@@ -23,6 +23,22 @@ JOURNAL_SHOWN = 5000
 
 
 
+def _currency_scope(app):
+    """"" (each report as it is), "all" (converted) or "only" (the entries of that currency) - only while one currency is shown."""
+    scope=getattr(app,"currency_scope",None)
+    return scope.get() if scope is not None and app.view_currency.get()!="All Currencies" else ""
+
+
+def _convert_to(app, currency):
+    """The cash pages: everything converted, as before, unless "only the entries in ..." was chosen."""
+    return bool(currency) and _currency_scope(app)!="only"
+
+
+def _currency_caption(app):
+    code=app.view_currency.get(); scope=_currency_scope(app)
+    return code if not scope else f"{code} - all currencies converted" if scope=="all" else f"{code} - only the entries in {code}"
+
+
 def _financial_filter_sets(app):
     return [(FIN_FILTERS[key][1], {value.casefold() for value in chosen_values(app.fin_filters[key].get())}) for key in app.shown_financial_filters()]
 
@@ -332,19 +348,8 @@ class ReportsMixin:
         return values
 
     # ------------------------------------------------------------ 2.9.170 (owner): one currency = only its entries, or every currency in it
-    def currency_in_one(self, default):
-        """True: every currency converted into the one shown. `default` is how this report worked before the user chose."""
-        if self.view_currency.get()=="All Currencies": return False
-        scope=self.currency_scope.get(); return default if not scope else scope=="all"
-
-    def convert_to(self, currency):
-        """The cash pages: everything converted, as before, unless "only the entries in ..." was chosen."""
-        return bool(currency) and (self.view_currency.get()=="All Currencies" or self.currency_scope.get()!="only")
-
     def currency_caption(self):
-        code=self.view_currency.get(); scope=self.currency_scope.get()
-        if code=="All Currencies" or not scope: return code
-        return f"{code} - all currencies converted" if scope=="all" else f"{code} - only the entries in {code}"
+        return _currency_caption(self)
 
     def ask_currency_scope(self):
         """Asked when a currency is chosen on the financial reports or on Profit & Loss."""
@@ -368,7 +373,7 @@ class ReportsMixin:
         dates=self.profit_loss_range()
         if dates is None: return
         currency=None if self.view_currency.get()=="All Currencies" else self.view_currency.get()
-        try: rows=self.client.profit_loss(dates[0],dates[1],currency,**({"convert":True} if self.currency_in_one(False) else {}))
+        try: rows=self.client.profit_loss(dates[0],dates[1],currency,**({"convert":True} if _currency_scope(self)=="all" else {}))
         except Exception as exc: return messagebox.showerror("Profit & Loss",str(exc))
         self.pnl_rows=rows; self.pnl_tree.delete(*self.pnl_tree.get_children())
         exact=lambda value: Decimal(str(value or 0))  # 2.9.137: a very large amount arrives as exact text (JSON), not a float
@@ -887,7 +892,8 @@ class ReportsMixin:
         dates=self.financial_report_range()
         if dates is None: return
         currency=None if self.view_currency.get()=="All Currencies" else self.view_currency.get()
-        client=self.client; one={"convert":True} if self.currency_in_one(False) else {}; self.show_currency_scope()
+        client=self.client; one={"convert":True} if _currency_scope(self)=="all" else {}
+        if "currency_scope_row" in self.__dict__: self.show_currency_scope()
         # 2.9.63: a user without the VAT right still gets the ledger, balance sheet and cash flow (the whole page failed)
         vat_hidden=None if self.can_use("vat") else {"items":[],"summary":[],"_hidden":True}
         self._financial_generation=getattr(self,"_financial_generation",0)+1; generation=self._financial_generation
@@ -897,7 +903,7 @@ class ReportsMixin:
                     page_generation==self.__dict__.get("_page_generation"))
         self._financial_loading=True
         # 2.9.126: what these figures are for - exports print THIS, never the filters typed after the request
-        requested={"dates":list(dates),"currency":self.currency_caption()}
+        requested={"dates":list(dates),"currency":_currency_caption(self)}
 
         def fetch():
             ledger=client.general_ledger(None,dates[0],dates[1],currency,**one)
@@ -1046,7 +1052,7 @@ class ReportsMixin:
         try:
             for month in range(1,last+1):
                 start,end=month_range(year,month)
-                rows=self.client.cash_flow(start,end,currency,convert=self.convert_to(currency))
+                rows=self.client.cash_flow(start,end,currency,convert=_convert_to(self,currency))
                 for row in rows:
                     key=row["currency"]; currencies.add(key)
                     values=history.setdefault((key,month),{"inflow":0.0,"outflow":0.0})
@@ -1084,15 +1090,15 @@ class ReportsMixin:
             currency=None if self.view_currency.get()=="All Currencies" else self.view_currency.get()
             end=datetime.now().strftime("%Y-%m-%d"); start=f"{start_year}-01-01"
             first_year=False
-            try: monthly=self.client.cash_flow_monthly(start,end,currency,convert=self.convert_to(currency))
+            try: monthly=self.client.cash_flow_monthly(start,end,currency,convert=_convert_to(self,currency))
             except RuntimeError:  # no books for a year of the range (first year of a company, an older year open): the open year alone
                 first_year=True; start_year=int(self.current_fiscal_year); start=f"{start_year}-01-01"; self.cash_quarter_start_year.set(str(start_year))
                 end=min(end,f"{start_year}-12-31")
-                monthly=self.client.cash_flow_monthly(start,end,currency,convert=self.convert_to(currency))
+                monthly=self.client.cash_flow_monthly(start,end,currency,convert=_convert_to(self,currency))
             try:
-                if first_year: opening_rows=self.client.balance_sheet(end,currency,convert=self.convert_to(currency))
-                else: opening_rows=self.client.fiscal_year_balance_sheet(start_year-1,f"{start_year-1}-12-31",currency,convert=self.convert_to(currency))
-            except Exception: opening_rows=self.client.balance_sheet(f"{start_year-1}-12-31",currency,convert=self.convert_to(currency))
+                if first_year: opening_rows=self.client.balance_sheet(end,currency,convert=_convert_to(self,currency))
+                else: opening_rows=self.client.fiscal_year_balance_sheet(start_year-1,f"{start_year-1}-12-31",currency,convert=_convert_to(self,currency))
+            except Exception: opening_rows=self.client.balance_sheet(f"{start_year-1}-12-31",currency,convert=_convert_to(self,currency))
             opening={}
             for row in opening_rows:
                 code=str(row.get("code") or "")
@@ -1120,9 +1126,9 @@ class ReportsMixin:
             history_year,history_month=divmod(start_index,12); history_month+=1
             start=month_range(history_year,history_month)[0]
             currency=None if self.view_currency.get()=="All Currencies" else self.view_currency.get()
-            history=self.client.cash_flow_monthly(start,end,currency,convert=self.convert_to(currency))
-            try: opening_rows=self.client.fiscal_year_balance_sheet(actual_year,end,currency,convert=self.convert_to(currency))
-            except Exception: opening_rows=self.client.balance_sheet(end,currency,convert=self.convert_to(currency))
+            history=self.client.cash_flow_monthly(start,end,currency,convert=_convert_to(self,currency))
+            try: opening_rows=self.client.fiscal_year_balance_sheet(actual_year,end,currency,convert=_convert_to(self,currency))
+            except Exception: opening_rows=self.client.balance_sheet(end,currency,convert=_convert_to(self,currency))
             opening={}
             for row in opening_rows:
                 code=str(row.get("code") or "")
@@ -1474,13 +1480,13 @@ class ReportsMixin:
         try:
             for month in range(1,13):
                 start,end=month_range(base,month)
-                try: rows=self.client.fiscal_year_cash_flow(base,start,end,currency,convert=self.convert_to(currency))
-                except Exception: rows=self.client.cash_flow(start,end,currency,convert=self.convert_to(currency))
+                try: rows=self.client.fiscal_year_cash_flow(base,start,end,currency,convert=_convert_to(self,currency))
+                except Exception: rows=self.client.cash_flow(start,end,currency,convert=_convert_to(self,currency))
                 for row in rows:
                     values=flows.setdefault(row["currency"],{}).setdefault(month,{"inflow":0.0,"outflow":0.0})
                     values["inflow"]+=float(row["inflow"] or 0); values["outflow"]+=float(row["outflow"] or 0)
-            try: balance=self.client.fiscal_year_balance_sheet(base,f"{base}-12-31",currency,convert=self.convert_to(currency))
-            except Exception: balance=self.client.balance_sheet(f"{base}-12-31",currency,convert=self.convert_to(currency))
+            try: balance=self.client.fiscal_year_balance_sheet(base,f"{base}-12-31",currency,convert=_convert_to(self,currency))
+            except Exception: balance=self.client.balance_sheet(f"{base}-12-31",currency,convert=_convert_to(self,currency))
             for row in balance:
                 if str(row.get("code") or "").startswith("5"):
                     code=row.get("currency") or currency or "USD"; opening[code]=opening.get(code,0.0)+float(row.get("balance") or 0)
@@ -1534,7 +1540,7 @@ class ReportsMixin:
         try: growth_by_year=self._parse_growth_by_year(self.cash_long_growth_by_year.get())
         except ValueError as exc: return messagebox.showwarning("5-Year Projection",str(exc))
         currency=None if self.view_currency.get()=="All Currencies" else self.view_currency.get()
-        try: actual_rows=self.client.cash_flow(f"01-01-{base_year}",f"31-12-{base_year}",currency,convert=self.convert_to(currency))
+        try: actual_rows=self.client.cash_flow(f"01-01-{base_year}",f"31-12-{base_year}",currency,convert=_convert_to(self,currency))
         except Exception as exc: return messagebox.showerror("5-Year Projection",str(exc))
         base_by_currency={}
         for row in actual_rows:
@@ -1587,7 +1593,7 @@ class ReportsMixin:
             meta=[self.client.settings().get("company_name") or ""]
             if report=="comparative" and getattr(self,"comparative_info",{}).get("warning"):
                 meta.append(self.comparative_info["warning"])
-            currency_label=self.currency_caption()
+            currency_label=_currency_caption(self)
             account_from=self.report_account_from.get() if loaded else ""; account_to=self.report_account_to.get() if loaded else ""
             if report=="aging":meta.append(f"As of: {self.ageing_as_of.get()}")
             else:
