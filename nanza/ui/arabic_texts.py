@@ -4184,6 +4184,12 @@ AR.update({  # 2.9.169
     "Photo Readers": "قارئات الصور", "Connect Azure": "ربط Azure", "1. Open an Azure account": "1. فتح حساب Azure", "3. Test the connection": "3. اختبار الاتصال",
     "2. Create the reader (Document Intelligence)": "2. إنشاء القارئ (Document Intelligence)",
 })
+AR.update({  # 2.9.170
+    "Rate Used": "السعر المستعمل", "Online (system)": "سعر النظام (أونلاين)", "Typed by Hand": "مدخل يدوياً",
+    "Remove Typed Rate": "حذف السعر اليدوي",
+    **{f"All currencies converted to {code}": f"كل العملات محولة إلى {code}" for code in ("USD", "LBP", "EUR")},
+    **{f"Only the entries in {code}": f"فقط القيود المسجلة بعملة {code}" for code in ("USD", "LBP", "EUR")},
+})
 _M = "Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec"
 AR.update({m: a for m, a in zip(_M.split("|"), ("كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران", "تموز", "آب", "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول")) if m not in AR})
 PATTERNS += (

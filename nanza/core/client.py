@@ -376,14 +376,14 @@ class ApiClient:
                         f"{old.get('expense_date')}, {old.get('description') or ''}).\n\nSave it again anyway?")
                 if not self.confirm_duplicate(text): raise RuntimeError(f"Not saved: an expense with reference {reference} is already saved.")
         return self.request("POST","/api/expenses",item)
-    def general_ledger(self, account=None, from_date=None, to_date=None, currency=None):
-        query=urlencode({k:v for k,v in {"account":account,"from_date":from_date,"to_date":to_date,"currency":currency}.items() if v})
+    def general_ledger(self, account=None, from_date=None, to_date=None, currency=None, convert=False):
+        query=urlencode({k:v for k,v in {"account":account,"from_date":from_date,"to_date":to_date,"currency":currency,"convert":"1" if convert else None}.items() if v})
         return self.request("GET","/api/general-ledger"+(f"?{query}" if query else ""))
     def balance_sheet(self, to_date=None, currency=None, convert=False):
         query=urlencode({k:v for k,v in {"to_date":to_date,"currency":currency,"convert":"1" if convert else None}.items() if v})
         return self.request("GET","/api/balance-sheet"+(f"?{query}" if query else ""))["items"]
-    def vat_report(self, from_date=None, to_date=None, currency=None):
-        query=urlencode({k:v for k,v in {"from_date":from_date,"to_date":to_date,"currency":currency}.items() if v})
+    def vat_report(self, from_date=None, to_date=None, currency=None, convert=False):
+        query=urlencode({k:v for k,v in {"from_date":from_date,"to_date":to_date,"currency":currency,"convert":"1" if convert else None}.items() if v})
         return self.request("GET","/api/vat-report"+(f"?{query}" if query else ""))
     def cash_flow(self,from_date=None,to_date=None,currency=None,convert=False):
         query=urlencode({k:v for k,v in {"from_date":from_date,"to_date":to_date,"currency":currency,
@@ -394,11 +394,12 @@ class ApiClient:
         return self.request("GET","/api/cash-flow/monthly"+(f"?{query}" if query else ""))["items"]
     def aging(self,as_of_date=None,kind=None,currency=None):
         query=urlencode({k:v for k,v in {"as_of_date":as_of_date,"kind":kind,"currency":currency}.items() if v}); return self.request("GET","/api/aging"+(f"?{query}" if query else ""))["items"]
-    def comparative_reports(self,from_date,to_date,currency=None):
-        query=urlencode({k:v for k,v in {"from_date":from_date,"to_date":to_date,"currency":currency}.items() if v}); return self.request("GET",f"/api/comparative-reports?{query}")
-    def comparative_trial_balance(self,from_date,to_date,currency=None):  # 2.9.126
+    def comparative_reports(self,from_date,to_date,currency=None,convert=False):
+        query=urlencode({k:v for k,v in {"from_date":from_date,"to_date":to_date,"currency":currency,"convert":"1" if convert else None}.items() if v})
+        return self.request("GET",f"/api/comparative-reports?{query}")
+    def comparative_trial_balance(self,from_date,to_date,currency=None,convert=False):  # 2.9.126
         from decimal import Decimal
-        query=urlencode({k:v for k,v in {"from_date":from_date,"to_date":to_date,"currency":currency}.items() if v})
+        query=urlencode({k:v for k,v in {"from_date":from_date,"to_date":to_date,"currency":currency,"convert":"1" if convert else None}.items() if v})
         result=self.request("GET",f"/api/comparative-trial-balance?{query}")
         # This report sends exact decimal strings; restore numeric values for both Tk and exports.
         fields={f"{period}_{field}" for period in ("current","prior") for field in ("opening","movement","closing")}|{"variance"}
@@ -426,6 +427,8 @@ class ApiClient:
     def currencies(self): return self.request("GET","/api/currencies")["items"]
     def save_currency(self,code,name): return self.request("POST","/api/currencies",{"code":code,"name":name})["currency"]
     def save_exchange_rate(self,item): return self.request("POST","/api/exchange-rates",item)
+    def delete_manual_rate(self,rate_date,source,target):  # 2.9.170
+        return self.request("POST","/api/exchange-rates/delete-manual",{"rate_date":rate_date,"from_currency":source,"to_currency":target})
     def restore_euro_rates(self): return self.request("POST","/api/exchange-rates/restore-euro",{})
     def restore_all_rates(self): return self.request("POST","/api/exchange-rates/restore-all",{})
     def employees(self,day=None): return self.request("GET","/api/employees"+(f"?{urlencode({'date':day})}" if day else ""))["items"]

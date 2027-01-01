@@ -146,6 +146,10 @@ CREATE TABLE IF NOT EXISTS exchange_rates (
  rate TEXT NOT NULL, created_by INTEGER REFERENCES users(id), created_at TEXT NOT NULL,
  UNIQUE(rate_date,from_currency,to_currency)
 );
+CREATE TABLE IF NOT EXISTS exchange_rates_online (
+ rate_date TEXT NOT NULL, from_currency TEXT NOT NULL, to_currency TEXT NOT NULL, rate TEXT NOT NULL, created_at TEXT NOT NULL,
+ PRIMARY KEY(rate_date,from_currency,to_currency)
+);
 CREATE TABLE IF NOT EXISTS exchange_rate_samples (
  id INTEGER PRIMARY KEY, rate_date TEXT NOT NULL, from_currency TEXT NOT NULL, to_currency TEXT NOT NULL,
  rate TEXT NOT NULL, created_by INTEGER REFERENCES users(id), created_at TEXT NOT NULL

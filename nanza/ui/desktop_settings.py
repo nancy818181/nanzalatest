@@ -470,6 +470,7 @@ class SettingsMixin:
         tk.Entry(rate_controls,textvariable=self.rate_value,width=14).pack(side="left",padx=4)
         self.action_button(rate_controls,"Add Daily Rate",self.save_exchange_rate).pack(side="left",padx=5)
         self.action_button(rate_controls,tr(self.language.get(),'refresh'),lambda:self._load_settings_rates(force=True)).pack(side='left',padx=5)
+        self.action_button(rate_controls,"Remove Typed Rate",self.delete_manual_rates).pack(side="left",padx=5)  # 2.9.170: the online rate is used again
         self.action_button(rate_controls,"Restore EUR Rates 2024-Today",self.restore_euro_rates).pack(side="left",padx=5)
         self.action_button(rate_controls,"Restore ALL Currencies 2024-Today",self.restore_all_rates).pack(side="left",padx=5)
         flow_toolbars(rate_controls)
@@ -483,7 +484,8 @@ class SettingsMixin:
         self.action_button(currency_controls,"Add Currency",self.create_currency).pack(side="left",padx=4)
         tk.Label(currency_controls,text="Set a rate before using it in another currency's report.",bg=LIGHT,fg="#5f6b76").pack(side="left",padx=8)
         flow_toolbars(currency_controls)
-        self.rates_tree=self.table(rates,[("date","Date",110),("from","From",80),("to","To",80),("rate","Daily Average",150),("samples","Entries",75),("created","Saved",180)])
+        self.rates_tree=self.table(rates,[("date","Date",110),("from","From",80),("to","To",80),("rate","Rate Used",120),
+            ("online","Online (system)",120),("manual","Typed by Hand",120),("created","Saved",170)])
         self.rates_tree.bind("<Double-1>",lambda _event:self.edit_selected_exchange_rate())
         nested.bind('<<NotebookTabChanged>>',lambda _e:self._load_settings_rates(),add='+')
         branch_controls=tk.Frame(branches,bg=LIGHT); branch_controls.pack(fill="x",padx=10,pady=10)
@@ -592,7 +594,8 @@ class SettingsMixin:
         except Exception as exc: return messagebox.showerror('Exchange Rates',str(exc))
         self.rates_tree.delete(*self.rates_tree.get_children())
         for row in rates:
-            self.rates_tree.insert('','end',values=(row['rate_date'],row['from_currency'],row['to_currency'],row['rate'],row.get('samples',0),row['created_at'][:19]))
+            self.rates_tree.insert('','end',values=(row['rate_date'],row['from_currency'],row['to_currency'],row['rate'],
+                *('' if row.get(key) is None else row[key] for key in ('online','manual')),row['created_at'][:19]))
         self._settings_rates_key=key
 
     def save_branch(self):
@@ -730,7 +733,16 @@ class SettingsMixin:
         try: self.client.save_exchange_rate({"date_from":self.rate_date.get(),"date_to":self.rate_date_to.get(),"from_currency":self.rate_from.get(),
                 "to_currency":self.rate_to.get(),"rate":self.rate_value.get()})
         except Exception as exc: return messagebox.showerror("Exchange Rates",str(exc))
-        self.load_settings_pages(); messagebox.showinfo("Exchange Rates","Rate added. The daily rate is the average of all entered rates for this date and currency pair.")
+        self.load_settings_pages(); messagebox.showinfo("Exchange Rates","Rate saved. The rate you typed is used for these days; the online rate stays beside it.")
+
+    def delete_manual_rates(self):
+        rows=[self.rates_tree.item(item,"values") for item in self.rates_tree.selection()]; rows=[row for row in rows if str(row[5])]
+        if not rows: return messagebox.showwarning("Exchange Rates","Select one or more days that have a rate typed by hand")
+        if not messagebox.askyesno("Exchange Rates",f"Remove the typed rate of {len(rows)} day(s)? The online rate of these days is used again."): return
+        try:
+            for row in rows: self.client.delete_manual_rate(row[0],row[1],row[2])
+        except (RuntimeError,OSError) as exc: messagebox.showerror("Exchange Rates",str(exc))
+        self._load_settings_rates(force=True)
 
     def create_currency(self):
         try: item=self.client.save_currency(self.new_currency_code.get(),self.new_currency_name.get())

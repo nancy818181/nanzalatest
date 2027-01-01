@@ -59,6 +59,27 @@ class Figures(unittest.TestCase):
         self.assertEqual((service["years"], service["indemnity_lbp"]), (Decimal("2.00"), 360000000))
 
 
+class OneCurrency(Figures):
+    """USD 10,000 + 1,100 sale; EUR 1,000 + 110 sale at 1.10; LBP 9,000,000 rent at 90,000 = 100.00. In USD: customers 12,321.00, revenue 11,100.00, rent 100.00."""
+
+    def test_every_report_with_every_currency_in_usd_or_only_the_usd(self):
+        self.invoice("sale", "Client A", "15-01-2026", "USD", 10000); self.invoice("sale", "Client C", "10-03-2026", "EUR", 1000)
+        self.db.save_journal_voucher({"entry_number": "R-1", "entry_date": "2026-10-10", "currency": "LBP"},
+                                     [{"account_code": "601100000", "debit": "9000000"}, {"account_code": "531", "credit": "9000000"}], 1)
+        db = self.db; days = ("2026-01-01", DAY)
+
+        def total(rows, start, field, code="account_code"): return round(sum(float(r[field]) for r in rows if str(r[code]).startswith(start)), 2)
+        for convert, customers, revenue, rent, vat in ((True, 12321, 11100, 100, 1221), (False, 11100, 10000, 0, 1100)):
+            ledger = (db.general_ledger_converted(None, *days, "USD") if convert else db.general_ledger(None, *days, "USD"))["items"]
+            self.assertEqual((total(ledger, "411", "debit"), total(ledger, "7", "credit"), total(ledger, "6", "debit")), (customers, revenue, rent))
+            last = {r["account_code"]: r["balance"] for r in ledger}; self.assertEqual(round(sum(v for k, v in last.items() if k.startswith("411")), 2), customers)
+            compared = db.comparative_reports(*days, "USD", convert=convert)["items"]
+            self.assertEqual((total(compared, "7", "current", "code"), total(compared, "6", "current", "code")), (revenue, rent))
+            balance = db.comparative_trial_balance(*days, "USD", convert=convert)["items"]
+            self.assertEqual((total(balance, "411", "current_closing", "code"), round(sum(float(r["current_closing"]) for r in balance), 2)), (customers, 0))
+            summary = (db.vat_report_converted if convert else db.vat_report)(*days, "USD")["summary"][0]; self.assertEqual(round(summary["vat_payable"], 2), vat)
+
+
 class YearsOfService(unittest.TestCase):
     def test_complete_years_and_days(self):
         from payroll_extras import _years

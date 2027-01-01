@@ -65,18 +65,21 @@ class DueAndInventoryTest(unittest.TestCase):
         health = build_report(self.db, "health", {"date_to": "26-09-2026", "days": "30"})
         self.assertTrue(any(row[0] == "No supplier" for row in health["sections"][0]["rows"]))
 
-    def test_daily_exchange_rate_is_average_of_entries(self):
-        data = {"date_from": "20-09-2026", "from_currency": "EUR", "to_currency": "USD"}
-        self.db.save_exchange_rate({**data, "rate": "1.10"}, self.user)
-        self.db.save_exchange_rate({**data, "rate": "1.20"}, self.user)
+    def test_the_last_typed_rate_is_used_and_the_online_rate_stays_apart(self):
+        """Changed in 2.9.170 by the owner: two rates of one day are no longer averaged. By hand: 1.20 x 89,500 = 107,400."""
+        day, pair = "20-09-2026", {"from_currency": "EUR", "to_currency": "USD"}
         with self.db.connect() as db:
-            day = db.execute("SELECT rate FROM exchange_rates WHERE rate_date='20-09-2026' AND from_currency='EUR' AND to_currency='USD'").fetchone()[0]
-            derived = db.execute("SELECT rate FROM exchange_rates WHERE rate_date='20-09-2026' AND from_currency='EUR' AND to_currency='LBP'").fetchone()[0]
-        self.assertEqual(float(day), 1.15)
-        self.assertAlmostEqual(float(derived), 1.15 * 89500)
-        with self.db.connect() as db:
-            samples = db.execute("SELECT COUNT(*) FROM exchange_rate_samples WHERE rate_date='20-09-2026' AND from_currency='EUR' AND to_currency='USD'").fetchone()[0]
-        self.assertEqual(samples, 2)
+            for source, target, rate in (("EUR", "USD", "1.08"), ("USD", "LBP", "89500"), ("EUR", "LBP", "96660")):
+                db.execute("DELETE FROM exchange_rates WHERE rate_date=? AND from_currency=? AND to_currency=?", (day, source, target))
+                db.execute("INSERT INTO exchange_rates(rate_date,from_currency,to_currency,rate,created_at) VALUES(?,?,?,?,'x')", (day, source, target, rate))
+        for rate in ("1.10", "1.20"): self.db.save_exchange_rate({"date_from": day, **pair, "rate": rate}, self.user)
+        def rows(): return {(r["from_currency"], r["to_currency"]): (r["rate"], r["online"], r["manual"]) for r in self.db.list_exchange_rates(refresh=False) if r["rate_date"] == day}
+        self.assertEqual(rows()["EUR", "USD"], (1.2, 1.08, 1.2)); self.assertEqual(rows()["EUR", "LBP"], (107400, 96660, 107400)); self.assertEqual(rows()["USD", "LBP"], (89500, 89500, None))
+        self.assertEqual(float(self.db._converted_amount("100", "EUR", "USD", day)), 120)
+        self.db.delete_manual_rate(day, "EUR", "USD", self.user)
+        self.assertEqual(rows()["EUR", "USD"], (1.08, 1.08, None)); self.assertEqual(rows()["EUR", "LBP"], (96660, 96660, None))
+        self.assertEqual(float(self.db._converted_amount("100", "EUR", "USD", day)), 108)
+        with self.assertRaisesRegex(ValueError, "not typed by hand"): self.db.delete_manual_rate(day, "EUR", "USD", self.user)
 
 
 if __name__ == "__main__":

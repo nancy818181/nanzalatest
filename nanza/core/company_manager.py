@@ -617,7 +617,7 @@ class CompanyManager:
         with target.connect() as dst: fixed_assets._migrate_categories(dst)  # the asset accounts table is made when first used
         with source.connect() as src, target.connect() as dst:
             people=self._carry_records(src,dst,columns,year,party_ids or {},notes if notes is not None else [])
-            for table in ("asset_categories","exchange_rates","exchange_rate_samples"):
+            for table in ("asset_categories","exchange_rates","exchange_rates_online","exchange_rate_samples"):
                 try: rows=src.execute(f'SELECT * FROM "{table}"').fetchall()
                 except sqlite3.OperationalError: continue
                 if not rows: continue

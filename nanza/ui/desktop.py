@@ -85,6 +85,7 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, CfoReportsMixin,
         self.view_currency = tk.StringVar(value="All Currencies")
         self.dashboard_base_currency=tk.StringVar(value="All Currencies")
         self.dashboard_display_currency=tk.StringVar(value="Original")
+        self.currency_scope = tk.StringVar(value="")  # 2.9.170: "" as each report worked before, "all" converted, "only" the entries of that currency
         self.import_view_currency = tk.StringVar(value="All Currencies")
         self.trial_from_date = tk.StringVar()
         self.trial_to_date = tk.StringVar()
@@ -1125,9 +1126,17 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, CfoReportsMixin,
             index=self.tab_names.index(self.tab_choice.get()); self.show_tab_window(max(0,min(index,len(self.main_tab_pages)-6)),index)
         except ValueError: pass
 
+    def current_page_attribute(self):
+        """The name of the page in view, e.g. reports_tab."""
+        try: return self._page_attributes[[str(page) for page in self.main_tab_pages].index(self.main_notebook.select())]
+        except (AttributeError,ValueError,IndexError,tk.TclError): return ""
+
     def currency_changed(self):
         # 2.9.150: the screen in view now, the others when they are opened (six reports used to load at once)
         self.dashboard_base_currency.set(self.view_currency.get())
+        if self.view_currency.get()=="All Currencies": self.currency_scope.set("")
+        elif self.current_page_attribute() in ("reports_tab","pnl_tab") or self.currency_scope.get(): self.ask_currency_scope()
+        self.show_currency_scope()
         from desktop_common import reports_changed
         reports_changed(self,invoices=True)
 

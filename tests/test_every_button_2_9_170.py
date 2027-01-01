@@ -83,6 +83,28 @@ class CashCountedOnce(unittest.TestCase):
             self.assertEqual([float(row["closing"]) for row in result["rows"]][-1], 20590)
 
 
+@unittest.skipUnless(documents.HAVE_DISPLAY, "needs a display for the program window")
+class OnTheScreen(unittest.TestCase):
+    setUp = documents.FromTheFolderToTheBooks.setUp
+
+    def test_choosing_usd_asks_and_the_answer_is_used_in_the_reports(self):
+        for who, currency, amount in (("Client A", "USD", 1000), ("Client L", "LBP", 89500000)):
+            self.api.create_manual_invoice({"invoice_date": "10-02-2026", "party_name": who, "kind": "sale", "currency": currency}, [{"description": "x", "quantity": 1, "unit_price": amount}])
+        app = self.app; app.show_fiscal_year(2026); app.select_main_tab(app.main_tab_pages[app._page_attributes.index("reports_tab")]); app.update()
+
+        def revenue():
+            for _ in range(80):
+                app.update(); time.sleep(0.03)
+                if not app._financial_loading: break
+            return round(sum(r["credit"] - r["debit"] for r in app.ledger_rows if r["account_code"].startswith("7")), 2)
+        app.view_currency.set("USD"); self.messages.clear(); app.currency_changed(); app.load_financial_reports()  # the stand-in answers Yes
+        self.assertEqual([m[0] for m in self.messages], ["askyesno"]); self.assertEqual((app.currency_scope.get(), revenue()), ("all", 2000)); self.assertTrue(app.currency_scope_row.winfo_manager())
+        app.currency_scope_buttons[1].invoke(); self.assertEqual((app.currency_scope.get(), revenue(), app.currency_caption()), ("only", 1000, "USD - only the entries in USD"))
+        app.load_profit_loss(); self.assertEqual(round(sum(float(r["amount"]) for r in app.pnl_rows if r["type"] == "income"), 2), 1000)
+        app.currency_scope.set("all"); app.load_profit_loss(); self.assertEqual(round(sum(float(r["amount"]) for r in app.pnl_rows if r["type"] == "income"), 2), 2000)
+        app.view_currency.set("All Currencies"); app.currency_changed(); self.assertEqual(app.currency_scope.get(), ""); self.assertFalse(app.currency_scope_row.winfo_manager())
+
+
 class DollarsAndPoundsInOneCashBox(unittest.TestCase):
     """By hand: LBP 895,000,000 at 89,500 = 10,000.00 and 90,000,000 paid at 90,000 = 1,000.00 -> carried 9,000.00; 805,000,000 left at 90,000 = 8,944.44."""
 

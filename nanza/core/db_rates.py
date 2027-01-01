@@ -25,6 +25,17 @@ def right_way(source, target, rate):
     return source, target, rate
 
 
+def _keep_online(db, rows):
+    """2.9.170 (owner): the rate of the system and the rate typed by hand stay two separate figures for the same day. `exchange_rates` holds
+    the one in use (the typed one when there is one); this table keeps the rate of the system for the days that have a typed one."""
+    db.executemany("""INSERT INTO exchange_rates(rate_date,from_currency,to_currency,rate,created_at)
+        VALUES(?,?,?,?,?) ON CONFLICT(rate_date,from_currency,to_currency) DO NOTHING""", rows)
+    typed = {tuple(row) for row in db.execute("SELECT rate_date,from_currency,to_currency FROM exchange_rates WHERE created_by IS NOT NULL")}
+    db.executemany("""INSERT INTO exchange_rates_online(rate_date,from_currency,to_currency,rate,created_at) VALUES(?,?,?,?,?)
+        ON CONFLICT(rate_date,from_currency,to_currency) DO UPDATE SET rate=excluded.rate,created_at=excluded.created_at""",
+                   [row for row in rows if tuple(row[:3]) in typed])
+
+
 class RatesStore:
     @staticmethod
     def _reverse_equivalent_values(values):
@@ -88,10 +99,15 @@ class RatesStore:
             while current<=end:
                 rows.append((current.strftime("%d-%m-%Y"),source,target,str(rate),user_id,utcnow())); current+=timedelta(days=1)
             db.executemany("INSERT INTO exchange_rate_samples(rate_date,from_currency,to_currency,rate,created_by,created_at) VALUES(?,?,?,?,?,?)", rows)
-            averaged=[]
-            for rate_date,_,_,_,_,_ in rows:
-                values=[Decimal(sample["rate"]) for sample in db.execute("SELECT rate FROM exchange_rate_samples WHERE rate_date=? AND from_currency=? AND to_currency=?",(rate_date,source,target))]
-                averaged.append((rate_date,source,target,str(sum(values)/len(values)),user_id,utcnow()))
+            # 2.9.170 (owner): the last rate typed is the rate of the day; it was averaged with the ones typed before (a wrong one stayed in it)
+            averaged=rows
+            pairs=[(source,target)]+([("EUR","LBP")] if (source,target) in (("EUR","USD"),("USD","LBP")) else [])
+            for rate_date,*_rest in rows:
+                for pair in pairs:
+                    db.execute("""INSERT INTO exchange_rates_online(rate_date,from_currency,to_currency,rate,created_at)
+                        SELECT rate_date,from_currency,to_currency,rate,created_at FROM exchange_rates
+                        WHERE rate_date=? AND from_currency=? AND to_currency=? AND created_by IS NULL
+                        ON CONFLICT(rate_date,from_currency,to_currency) DO UPDATE SET rate=excluded.rate,created_at=excluded.created_at""",(rate_date,*pair))
             db.executemany("""INSERT INTO exchange_rates(rate_date,from_currency,to_currency,rate,created_by,created_at)
                 VALUES(?,?,?,?,?,?) ON CONFLICT(rate_date,from_currency,to_currency) DO UPDATE SET rate=excluded.rate,
                 created_by=excluded.created_by,created_at=excluded.created_at""",averaged)
@@ -111,7 +127,33 @@ class RatesStore:
                 db.executemany("""INSERT INTO exchange_rates(rate_date,from_currency,to_currency,rate,created_by,created_at)
                     VALUES(?,?,?,?,?,?) ON CONFLICT(rate_date,from_currency,to_currency) DO UPDATE SET rate=excluded.rate,
                     created_by=excluded.created_by,created_at=excluded.created_at""",derived)
-        return {"date_from":date_from,"date_to":date_to,"days":len(rows),"calculation":"average of manually entered daily rates"}
+        return {"date_from":date_from,"date_to":date_to,"days":len(rows),"calculation":"last rate entered by hand"}
+
+    def delete_manual_rate(self, rate_date, source, target, user_id):
+        """2.9.170: take a typed rate away: the rate of the system is used again (none for that day: the rate of the day before)."""
+        self.__dict__.pop("_rate_state", None)
+        source=str(source or "").upper(); target=str(target or "").upper(); day=datetime.strptime(iso_date(rate_date),"%Y-%m-%d").strftime("%d-%m-%Y")
+        with self.connect() as db:
+            typed=db.execute("SELECT rate FROM exchange_rates WHERE rate_date=? AND from_currency=? AND to_currency=? AND created_by IS NOT NULL",(day,source,target)).fetchone()
+            if not typed: raise ValueError("This rate was not typed by hand")
+            pairs=[(source,target)]
+            if (source,target) in (("EUR","USD"),("USD","LBP")):  # EUR/LBP was worked out from the typed rate
+                other=("USD","LBP") if source=="EUR" else ("EUR","USD")
+                held=db.execute("SELECT rate FROM exchange_rates WHERE rate_date=? AND from_currency=? AND to_currency=? AND created_by IS NOT NULL",(day,*other)).fetchone()
+                if not held: pairs.append(("EUR","LBP"))
+            for pair in pairs:
+                online=db.execute("SELECT rate,created_at FROM exchange_rates_online WHERE rate_date=? AND from_currency=? AND to_currency=?",(day,*pair)).fetchone()
+                db.execute("DELETE FROM exchange_rates WHERE rate_date=? AND from_currency=? AND to_currency=?",(day,*pair))
+                db.execute("DELETE FROM exchange_rate_samples WHERE rate_date=? AND from_currency=? AND to_currency=?",(day,*pair))
+                db.execute("DELETE FROM exchange_rates_online WHERE rate_date=? AND from_currency=? AND to_currency=?",(day,*pair))
+                if online: db.execute("INSERT INTO exchange_rates(rate_date,from_currency,to_currency,rate,created_at) VALUES(?,?,?,?,?)",(day,*pair,online["rate"],online["created_at"]))
+            if len(pairs)==1 and source in ("EUR","USD") and (source,target) in (("EUR","USD"),("USD","LBP")):
+                found={row["from_currency"]:Decimal(row["rate"]) for row in db.execute(
+                    "SELECT from_currency,rate FROM exchange_rates WHERE rate_date=? AND (from_currency,to_currency) IN (('EUR','USD'),('USD','LBP'))",(day,))}
+                if len(found)==2: db.execute("UPDATE exchange_rates SET rate=? WHERE rate_date=? AND from_currency='EUR' AND to_currency='LBP'",(str(found["EUR"]*found["USD"]),day))
+            db.execute("INSERT INTO audit_log(user_id,action,entity,details,created_at) VALUES(?,?,?,?,?)",(user_id,"delete","exchange_rate",
+                json.dumps({"date":day,"from":source,"to":target,"typed":typed["rate"]}),utcnow()))
+        return {"rate_date":day}
 
     def list_exchange_rates(self, refresh=True):
         # The invoice-list display must never trigger a network update from the Tk thread.
@@ -127,11 +169,15 @@ class RatesStore:
             self._ensure_automatic_rates()
         with self.connect() as db:
             rows=[dict(row) for row in db.execute("""SELECT r.id,r.rate_date,r.from_currency,r.to_currency,CAST(r.rate AS REAL) rate,r.created_at,
-                COALESCE(s.samples,0) samples FROM exchange_rates r
+                COALESCE(s.samples,0) samples,r.created_by IS NOT NULL typed,CAST(o.rate AS REAL) online FROM exchange_rates r
+                LEFT JOIN exchange_rates_online o ON o.rate_date=r.rate_date AND o.from_currency=r.from_currency AND o.to_currency=r.to_currency
                 LEFT JOIN (SELECT rate_date,from_currency,to_currency,COUNT(*) samples FROM exchange_rate_samples GROUP BY rate_date,from_currency,to_currency) s
                   ON s.rate_date=r.rate_date AND s.from_currency=r.from_currency AND s.to_currency=r.to_currency
                 ORDER BY r.id DESC""")]  # 2.9.91: one pass instead of one count per rate
-        for row in rows: row["from_currency"],row["to_currency"],row["rate"]=right_way(row["from_currency"],row["to_currency"],row["rate"])
+        for row in rows:
+            row["from_currency"],row["to_currency"],row["rate"]=right_way(row["from_currency"],row["to_currency"],row["rate"])
+            row["manual"]=row["rate"] if row["typed"] else None  # 2.9.170: two figures, never mixed
+            if not row["typed"]: row["online"]=row["rate"]
         return rows
 
     _RATE_DOWNLOADS = {}
@@ -159,22 +205,16 @@ class RatesStore:
         self.__dict__.pop("_rate_state", None)  # 2.9.58: rates change - forget the cached ones
         today=datetime.now().strftime("%d-%m-%Y")
         with self.connect() as db:
-            db.executemany("""INSERT INTO exchange_rates(rate_date,from_currency,to_currency,rate,created_at)
-                VALUES(?,?,?,?,?) ON CONFLICT(rate_date,from_currency,to_currency) DO NOTHING""",self._pegged_rows(today))
-            db.execute("""INSERT INTO exchange_rates(rate_date,from_currency,to_currency,rate,created_at)
-                VALUES(?,?,?,?,?) ON CONFLICT(rate_date,from_currency,to_currency) DO NOTHING""",
-                (today,"USD","LBP","89500",utcnow()))
-            exists=db.execute("SELECT 1 FROM exchange_rates WHERE rate_date=? AND from_currency='EUR' AND to_currency='USD'",(today,)).fetchone()
+            _keep_online(db,self._pegged_rows(today)+[(today,"USD","LBP","89500",utcnow())])
+            exists=db.execute("""SELECT 1 FROM exchange_rates r WHERE rate_date=? AND from_currency='EUR' AND to_currency='USD' AND (created_by IS NULL OR EXISTS
+                (SELECT 1 FROM exchange_rates_online o WHERE o.rate_date=r.rate_date AND o.from_currency='EUR' AND o.to_currency='USD'))""",(today,)).fetchone()
         if exists or not self._may_download_rates("today"): return
         try:
             request=urllib.request.Request("https://api.frankfurter.app/latest?from=EUR&to=USD",headers={"User-Agent":"SaberAccounting/1.4"})
             with urllib.request.urlopen(request,timeout=5) as response: eur_usd=Decimal(str(json.loads(response.read().decode("utf-8"))["rates"]["USD"]))
             eur_lbp=(eur_usd*Decimal("89500")).quantize(Decimal("0.01"))
             with self.connect() as db:
-                for source,target,rate in (("EUR","USD",eur_usd),("EUR","LBP",eur_lbp)):
-                    db.execute("""INSERT INTO exchange_rates(rate_date,from_currency,to_currency,rate,created_at)
-                        VALUES(?,?,?,?,?) ON CONFLICT(rate_date,from_currency,to_currency) DO NOTHING""",
-                        (today,source,target,str(rate),utcnow()))
+                _keep_online(db,[(today,source,target,str(rate),utcnow()) for source,target,rate in (("EUR","USD",eur_usd),("EUR","LBP",eur_lbp))])
         except Exception as exc:
             # No internet is normal: note it without the full details.
             logging.getLogger("saber.database").info("Today's EUR rate was not downloaded: %s", exc)
@@ -207,8 +247,7 @@ class RatesStore:
         with self.connect() as db:
             if previous is not None:  # 2.9.119: the 1 EUR = 1 USD days written offline by earlier versions get the real rate
                 db.execute(f"DELETE FROM exchange_rates WHERE from_currency='EUR' AND to_currency IN ('USD','LBP') AND created_by IS NULL AND ({BAD_EURO_RATE})")
-            db.executemany("""INSERT INTO exchange_rates(rate_date,from_currency,to_currency,rate,created_at)
-                VALUES(?,?,?,?,?) ON CONFLICT(rate_date,from_currency,to_currency) DO NOTHING""",rows)
+            _keep_online(db,rows)
             if previous is not None:
                 db.execute("INSERT INTO app_settings(key,value) VALUES('exchange_history_loaded_through',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",(end.isoformat(),))
         return {"from":start.isoformat(),"to":end.isoformat(),"days":(end-start).days+1,"rates":len(rows)}
@@ -218,6 +257,7 @@ class RatesStore:
         with self.connect() as db:
             db.execute("DELETE FROM exchange_rate_samples WHERE from_currency='EUR' AND to_currency IN ('USD','LBP')")
             db.execute("DELETE FROM exchange_rates WHERE from_currency='EUR' AND to_currency IN ('USD','LBP')")
+            db.execute("DELETE FROM exchange_rates_online WHERE from_currency='EUR' AND to_currency IN ('USD','LBP')")
             db.execute("DELETE FROM app_settings WHERE key='exchange_history_loaded_through'")
         return self.sync_historical_exchange_rates()
 
@@ -270,8 +310,7 @@ class RatesStore:
         with self.connect() as db:
             for code in restored:
                 db.execute("DELETE FROM exchange_rates WHERE from_currency=? AND to_currency='USD' AND created_by IS NULL",(code,))
-            db.executemany("""INSERT INTO exchange_rates(rate_date,from_currency,to_currency,rate,created_at)
-                VALUES(?,?,?,?,?) ON CONFLICT(rate_date,from_currency,to_currency) DO NOTHING""",rows)
+            _keep_online(db,rows)
         restored_all=["USD","LBP","EUR"]+restored
         return {**result,"restored":[c for c in restored_all if c in self.currency_codes()],"skipped":sorted(skipped),
                 "offline_years":sorted(failed),"rates":result.get("rates",0)+len(rows)}

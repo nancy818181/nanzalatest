@@ -45,6 +45,14 @@ EXACT_CASH_SIDES = """DSUM_EXACT(CASE WHEN CAST(j.debit AS REAL)>CAST(j.credit A
     DSUM_EXACT(CASE WHEN CAST(j.debit AS REAL)<CAST(j.credit AS REAL) THEN j.debit END) out_debit"""
 
 
+JOURNAL_SECTION = """CASE WHEN e.source_type='payroll' THEN 'Payroll' WHEN e.source_type='expense' THEN 'Expenses'
+    WHEN e.source_type='journal_voucher' AND e.voucher_type='07' THEN 'DOE'
+    WHEN e.source_type='journal_voucher' THEN 'Journal Vouchers' WHEN e.source_type IN ('opening','year_close') THEN 'Opening / Closing'
+    WHEN e.source_type='invoice' AND i.kind='sale' THEN 'Sales'
+    WHEN e.source_type='invoice' AND COALESCE(i.entry_type,i.kind)='expenses' THEN 'Expenses'
+    WHEN e.source_type='invoice' THEN 'Purchases' ELSE 'Other' END"""
+
+
 def _exact_side(row, side):
     def value(key):
         try: return Decimal(str(row[key] or 0))
@@ -490,12 +498,7 @@ class ReportsStore:
         with self.connect() as db:
             cursor = db.execute(f"""SELECT e.id entry_id,e.entry_number,e.entry_date,
                 e.description,e.source_type,e.source_id,e.voucher_type,COALESCE(e.posting_status,'posted') posting_status,e.reversal_of,{line_currency} currency,e.branch_id,COALESCE(b.name,'Head Office') branch_name,a.code account_code,a.name_en account_name,
-                CASE WHEN e.source_type='payroll' THEN 'Payroll' WHEN e.source_type='expense' THEN 'Expenses'
-                     WHEN e.source_type='journal_voucher' AND e.voucher_type='07' THEN 'DOE'
-                     WHEN e.source_type='journal_voucher' THEN 'Journal Vouchers' WHEN e.source_type IN ('opening','year_close') THEN 'Opening / Closing'
-                     WHEN e.source_type='invoice' AND i.kind='sale' THEN 'Sales'
-                     WHEN e.source_type='invoice' AND COALESCE(i.entry_type,i.kind)='expenses' THEN 'Expenses'
-                     WHEN e.source_type='invoice' THEN 'Purchases' ELSE 'Other' END journal_category,
+                {JOURNAL_SECTION} journal_category,
                 COALESCE(p.name,'') party_name,COALESCE(j.description,'') line_description,i.invoice_number,x.payment_number source_payment_number,j.amount_lbp,j.amount_usd,{debit} debit,{credit} credit,
                 COALESCE(pr.code,'') project_code,COALESCE(dp.code,'') department_code
                 FROM journal_lines j JOIN journal_entries e ON e.id=j.entry_id
@@ -666,6 +669,25 @@ class ReportsStore:
             row["balance"]=_report_number(balances[key]); items.append(row)
         return {"opening":[{"currency":k[0],"account_code":k[1],"amount":float(v)} for k,v in opening.items()],"items":items}
 
+    def general_ledger_converted(self, account_code=None, from_date=None, to_date=None, currency="USD"):
+        """2.9.170 (owner): the ledger of every currency in one: each line at the rate of its date, as the trial balance values it."""
+        start=_soft_iso(from_date); opening={}; balances={}; items=[]
+        with self.connect() as db:  # the Section filter of the screen, as journal() names it
+            sections={row["id"]:row["section"] for row in db.execute(
+                f"SELECT e.id,{JOURNAL_SECTION} section FROM journal_entries e LEFT JOIN invoices i ON e.source_type='invoice' AND e.source_id=i.id")}
+        for row in sorted(self._converted_lines(currency,None,to_date),key=lambda r:(r["iso_date"],r["entry_id"],r["id"])):
+            code=row["code"]; value=Decimal(str(row["signed"].get(currency) or 0))
+            if account_code and not str(code).startswith(str(account_code)): continue
+            if start and row["iso_date"]<start:
+                opening[code]=opening.get(code,Decimal("0"))+value; continue
+            balances[code]=balances.get(code,opening.get(code,Decimal("0")))+value; amount=_cents(abs(value))
+            items.append({"department_code":row.get("department_code"),"project_code":row.get("project_code"),"journal_category":sections.get(row["entry_id"]),
+                "id":row["id"],"entry_id":row["entry_id"],"entry_date":row["entry_date"],"entry_number":row["entry_number"],"account_code":code,
+                "account_name":row["name_en"],"currency":currency,"description":row["line_description"] or row["entry_description"] or "","source_type":row["source_type"],
+                "branch_name":row.get("branch_name"),"party_name":row.get("party_name"),"debit":amount if value>0 else 0.0,"credit":amount if value<0 else 0.0,
+                "balance":_cents(balances[code])})
+        return {"opening":[{"currency":currency,"account_code":code,"amount":float(value)} for code,value in opening.items()],"items":items}
+
     def balance_sheet(self, to_date=None, currency=None):
         to_date=_soft_iso(to_date)  # 2.9.63: DD-MM-YYYY or YYYY-MM-DD
         conditions=["a.type IN ('asset','liability','equity')",POSTED_ONLY]
@@ -803,7 +825,7 @@ class ReportsStore:
                          "party_name":entry["party_name"],"account_number":entry["account_number"],"outstanding":_report_number(-left)})
         return kept
 
-    def comparative_reports(self,from_date,to_date,currency=None,prior_db=None):
+    def comparative_reports(self,from_date,to_date,currency=None,prior_db=None,convert=False):
         """Current period against the same period one year earlier. 2.9.52: the prior year is read from its own
         fiscal-year file when the company keeps one file per year (it used to show 0 for every account)."""
         from_date=_soft_iso(from_date); to_date=_soft_iso(to_date)  # 2.9.63: DD-MM-YYYY or YYYY-MM-DD
@@ -812,9 +834,9 @@ class ReportsStore:
         except ValueError: prior_start=start.replace(year=start.year-1,day=28).strftime("%Y-%m-%d")
         try: prior_end=end.replace(year=end.year-1).strftime("%Y-%m-%d")
         except ValueError: prior_end=end.replace(year=end.year-1,day=28).strftime("%Y-%m-%d")
-        current=self.profit_and_loss(from_date,to_date,currency); prior=self.profit_and_loss(prior_start,prior_end,currency)
-        if prior_db is not None and prior_db is not self and not prior:
-            prior=prior_db.profit_and_loss(prior_start,prior_end,currency)
+        def result(db,*days): return db.profit_and_loss_converted(*days,currency) if convert and currency else db.profit_and_loss(*days,currency)
+        current=result(self,from_date,to_date); prior=result(self,prior_start,prior_end)
+        if prior_db is not None and prior_db is not self and not prior: prior=result(prior_db,prior_start,prior_end)
         combined={}
         for label,rows in (("current",current),("prior",prior)):
             for row in rows:
@@ -823,6 +845,21 @@ class ReportsStore:
                 item[label]+=float(row["amount"] or 0)
         for row in combined.values(): row["variance"]=row["current"]-row["prior"]
         return {"from_date":from_date,"to_date":to_date,"prior_from":prior_start,"prior_to":prior_end,"items":sorted(combined.values(),key=lambda row:(row["currency"],row["code"]))}
+
+    def _one_currency_trial_balance(self,from_date,to_date,currency):
+        """2.9.170: the same columns with every currency converted into one, each line at the rate of its date."""
+        totals={}
+        for row in self._converted_lines(currency,None,to_date):
+            value=Decimal(str(row["signed"].get(currency) or 0))
+            item=totals.setdefault(row["code"],{"code":row["code"],"name_en":row["name_en"],"currency":currency,"opening":Decimal("0"),"debit":Decimal("0"),"credit":Decimal("0")})
+            if row["iso_date"]<from_date or row["source_type"]=="opening" and row["iso_date"]==from_date: item["opening"]+=value
+            elif value>0: item["debit"]+=value
+            else: item["credit"]-=value
+        for item in totals.values():
+            item["debit"]-=item["credit"]; item["credit"]=Decimal("0")  # the movement is rounded once
+            item["opening"],item["debit"]=(item[key].quantize(Decimal("0.01"),rounding=ROUND_HALF_UP) for key in ("opening","debit"))
+            item["closing_balance"]=item["opening"]+item["debit"]
+        return list(totals.values())
 
     def _native_trial_balance(self,from_date,to_date,currency=None):
         """2.9.126: balances in each line's own currency, as exact Decimals from the stored text (no exchange rate is
@@ -856,7 +893,7 @@ class ReportsStore:
         for item in totals.values(): item["closing_balance"]=item["opening"]+item["debit"]-item["credit"]
         return list(totals.values())
 
-    def comparative_trial_balance(self,from_date,to_date,currency=None,prior_db=None):
+    def comparative_trial_balance(self,from_date,to_date,currency=None,prior_db=None,convert=False):
         """2.9.126: trial balance of the period against the same period one year earlier, account by account:
         opening, movement and closing (closing = every posted movement up to the end date, opening balances included).
         The prior year is read from its own fiscal-year file when the company keeps one file per year."""
@@ -867,12 +904,13 @@ class ReportsStore:
             try: return day.replace(year=day.year-1)
             except ValueError: return day.replace(year=day.year-1,day=28)  # 29 February
         prior_start=year_before(start).strftime("%Y-%m-%d"); prior_end=year_before(end).strftime("%Y-%m-%d")
-        current=self._native_trial_balance(from_date,to_date,currency)
+        def balances(db,*days): return db._one_currency_trial_balance(*days,currency) if convert and currency else db._native_trial_balance(*days,currency)
+        current=balances(self,from_date,to_date)
         # One file per year: the prior-year file is THE source of the prior year (not a fallback when this file is empty).
         if prior_db is not None and prior_db is not self:
-            prior=prior_db._native_trial_balance(prior_start,prior_end,currency); source="prior-year file"
+            prior=balances(prior_db,prior_start,prior_end); source="prior-year file"
         else:
-            prior=self._native_trial_balance(prior_start,prior_end,currency); source="this file"
+            prior=balances(self,prior_start,prior_end); source="this file"
         prior_available=bool(prior)
         combined={}
         fields=("opening","movement","closing")
@@ -900,6 +938,25 @@ class ReportsStore:
                                              +(" or in the prior-year file" if prior_db is not None and prior_db is not self else "")+"): prior columns are blank, not zero balances")
         return {"from_date":from_date,"to_date":to_date,"prior_from":prior_start,"prior_to":prior_end,"prior_available":prior_available,
                 "prior_source":source if prior_available else "","warning":warning,"items":items,"totals":totals}
+
+    def vat_report_converted(self, from_date=None, to_date=None, currency="USD"):
+        """2.9.170: the VAT summary of every currency in one: each document at the rate of its date."""
+        report=self.vat_report(from_date,to_date); days=set(); merged={}
+        with self.connect() as db:
+            for table,field in (("invoices","invoice_date"),("expenses","expense_date")):
+                days|={iso for iso in (_soft_iso(row[0]) for row in db.execute(f"SELECT DISTINCT {field} FROM {table}")) if iso}
+        start=_soft_iso(from_date) or "0000-01-01"; end=_soft_iso(to_date) or "9999-12-31"
+        for day in sorted(days):
+            if not start<=day<=end: continue
+            for row in self.vat_report(day,day)["items"]:
+                item=merged.setdefault(row["kind"],{"currency":currency,"kind":row["kind"],"invoices":0,**{key:Decimal("0") for key in ("subtotal","vat","total","eligible_vat")}})
+                item["invoices"]+=int(row["invoices"])
+                for key in ("subtotal","vat","total","eligible_vat"): item[key]+=self._converted_amount(Decimal(str(row[key] or 0)),row["currency"],currency,day)
+        items=[{**row,**{key:_cents(row[key]) for key in ("subtotal","vat","total","eligible_vat")}} for row in merged.values()]
+        value={key:sum(float(row[field] or 0) for row in items if row["kind"]==kind) for key,kind,field in
+               (("sales_vat","sale","vat"),("purchase_vat","purchase","eligible_vat"),("expense_vat","expense","eligible_vat"))}
+        recoverable=value["purchase_vat"]+value["expense_vat"]
+        return {**report,"items":items,"summary":[{"currency":currency,**value,"recoverable_vat":recoverable,"vat_payable":value["sales_vat"]-recoverable}] if items else []}
 
     def vat_report(self, from_date=None, to_date=None, currency=None):
         from_date=_soft_iso(from_date); to_date=_soft_iso(to_date)  # 2.9.63: DD-MM-YYYY or YYYY-MM-DD

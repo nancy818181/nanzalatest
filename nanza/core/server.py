@@ -965,6 +965,8 @@ class ApiHandler(BaseHTTPRequestHandler):
             return self._json(200,{"items":self.db.list_fiscal_years()})
         if path == "/api/general-ledger":
             query=parse_qs(parsed.query)
+            if query.get("convert",[""])[0]=="1" and query.get("currency",[None])[0]:  # 2.9.170: every currency, in the one chosen
+                return self._json(200,self.db.general_ledger_converted(query.get("account",[None])[0],query.get("from_date",[None])[0],query.get("to_date",[None])[0],query["currency"][0]))
             return self._json(200,self.db.general_ledger(query.get("account",[None])[0],query.get("from_date",[None])[0],query.get("to_date",[None])[0],query.get("currency",[None])[0]))
         if path == "/api/balance-sheet":
             query=parse_qs(parsed.query)
@@ -972,7 +974,9 @@ class ApiHandler(BaseHTTPRequestHandler):
             return self._json(200,{"items":(self.db.balance_sheet_converted if convert else self.db.balance_sheet)(query.get("to_date",[None])[0],query.get("currency",[None])[0])})
         if path == "/api/vat-report":
             query=parse_qs(parsed.query)
-            return self._json(200,self.db.vat_report(query.get("from_date",[None])[0],query.get("to_date",[None])[0],query.get("currency",[None])[0]))
+            convert=query.get("convert",[""])[0]=="1" and query.get("currency",[None])[0]
+            return self._json(200,(self.db.vat_report_converted if convert else self.db.vat_report)(
+                query.get("from_date",[None])[0],query.get("to_date",[None])[0],query.get("currency",[None])[0]))
         if path == "/api/cash-flow/monthly":
             query=parse_qs(parsed.query)
             currency=query.get("currency",[None])[0]
@@ -1011,7 +1015,8 @@ class ApiHandler(BaseHTTPRequestHandler):
                 prior_db=self._year_db(int(str(from_date)[:4])-1) if str(from_date)[:4].isdigit() else self.db
                 if prior_db is None:
                     return self._json(409, self._year_unavailable(int(str(from_date)[:4])-1))
-                result=self.db.comparative_trial_balance(from_date,query.get("to_date",[""])[0],query.get("currency",[None])[0],prior_db=None if prior_db is self.db else prior_db)
+                result=self.db.comparative_trial_balance(from_date,query.get("to_date",[""])[0],query.get("currency",[None])[0],
+                    prior_db=None if prior_db is self.db else prior_db,convert=query.get("convert",[""])[0]=="1")
             except Exception as exc: return self._json(400,{"error":str(exc)})
             return self._json(200,result)  # exact decimal strings; this report's client restores Decimals
         if path == "/api/comparative-reports":
@@ -1019,7 +1024,8 @@ class ApiHandler(BaseHTTPRequestHandler):
             try:
                 from_date=query.get("from_date",[""])[0]
                 prior_db=self._year_db(int(str(from_date)[:4])-1) if str(from_date)[:4].isdigit() else self.db
-                result=self.db.comparative_reports(from_date,query.get("to_date",[""])[0],query.get("currency",[None])[0],prior_db=None if prior_db is self.db else prior_db)
+                result=self.db.comparative_reports(from_date,query.get("to_date",[""])[0],query.get("currency",[None])[0],
+                    prior_db=None if prior_db is self.db else prior_db,convert=query.get("convert",[""])[0]=="1")
                 if prior_db is None:
                     result["prior_available"] = False
                     result["warning"] = self._year_unavailable(int(str(from_date)[:4])-1)["error"]
@@ -1523,6 +1529,9 @@ class ApiHandler(BaseHTTPRequestHandler):
             try: self.db.save_exchange_rate(body,user["id"])
             except Exception as exc: return self._json(400,{"error":str(exc)})
             return self._json(201,{"saved":True})
+        if path == "/api/exchange-rates/delete-manual":  # 2.9.170
+            try: return self._json(200,self.db.delete_manual_rate(body.get("rate_date"),body.get("from_currency"),body.get("to_currency"),user["id"]))
+            except ValueError as exc: return self._json(400,{"error":str(exc)})
         if path == "/api/exchange-rates/restore-all":
             try: result=self.db.restore_all_rates()
             except Exception as exc: return self._json(400,{"error":str(exc)})

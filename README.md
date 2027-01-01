@@ -16,7 +16,8 @@ Python desktop accounting, company-scoped data service, and a Flutter mobile com
 - Management Pack: the ageing uses the rate of each document, so it agrees with the balance sheet.
 - Bank statement import: two equal lines of one day are both kept; the same statement imported twice is still not doubled.
 - R5 / R6 / R10 of salaries in USD: the NSSF is the exact LBP amount, as in the NSSF table. End of service: complete years, the last day included.
-- Financial Reports in one currency: a note says that only the entries made in that currency are listed.
+- Show currency (Financial Reports and Profit & Loss): when USD, LBP or EUR is chosen, Nanza asks: every currency converted to it, or only the entries made in it. The choice stays above the reports and is written on the PDF / Excel.
+- Exchange rates: the online rate and the rate typed by hand are two separate columns; the typed one is used (the last one typed, no average). "Remove Typed Rate" goes back to the online rate.
 - Less text on the screens: the long search hint of every table and two help lines of Import are now tips under the mouse.
 
 ## Version 2.9.169
