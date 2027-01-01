@@ -4,6 +4,7 @@ from __future__ import annotations
 from desktop_common import reports_changed, add_search_bar  # 2.9.78
 
 import logging
+import time
 import tkinter as tk
 import traceback
 from datetime import datetime, timedelta
@@ -214,6 +215,15 @@ class FinalFeaturesMixin:
         scroll = ttk.Scrollbar(outer, orient="vertical", command=canvas.yview)
         horizontal = ttk.Scrollbar(outer, orient="horizontal", command=canvas.xview)
         inner = tk.Frame(canvas, bg=LIGHT); window = canvas.create_window((0, 0), window=inner, anchor="nw")
+        hidden = {}
+        def hide(bar):
+            """2.9.170: without the bar the page is wider and a row may not wrap any more; with it the row wraps and the page is too tall again.
+            The bar came and went for ever and the program stopped answering (Purchase Invoice in Arabic). After three times it stays."""
+            now = time.monotonic(); width = outer.winfo_width(); last = hidden.setdefault(bar, {"width": width, "times": []})
+            if last["width"] != width: last.update(width=width, times=[])
+            last["times"] = [moment for moment in last["times"] if now - moment < 3]
+            if len(last["times"]) >= 3: return False
+            last["times"].append(now); bar.grid_remove(); return True
         def resize(_event=None):
             width = canvas.winfo_width() if fit_width else max(canvas.winfo_width(), inner.winfo_reqwidth())
             if inner.__dict__.get('_fit_invoice_content'): height = canvas.winfo_height()
@@ -224,14 +234,14 @@ class FinalFeaturesMixin:
             if fit_width:  # the bar appears only when the content is taller than the view (never both ways: no flicker)
                 taller = not inner.__dict__.get('_fit_invoice_content') and inner.winfo_reqheight() > canvas.winfo_height() + 1
                 if taller and not scroll.winfo_manager(): scroll.grid()
-                elif not taller and scroll.winfo_manager(): scroll.grid_remove(); canvas.yview_moveto(0)
+                elif not taller and scroll.winfo_manager() and hide(scroll): canvas.yview_moveto(0)
                 return
             if inner.winfo_reqheight()>canvas.winfo_height()+1:
                 if not scroll.winfo_manager(): scroll.grid()
-            else: scroll.grid_remove()
+            elif scroll.winfo_manager(): hide(scroll)
             if inner.winfo_reqwidth()>canvas.winfo_width()+1:
                 if not horizontal.winfo_manager(): horizontal.grid()
-            else: horizontal.grid_remove()
+            elif horizontal.winfo_manager(): hide(horizontal)
         inner.bind("<Configure>", lambda _event: canvas.after_idle(resize))
         canvas.bind("<Configure>", resize)
         outer.grid_rowconfigure(0,weight=1); outer.grid_columnconfigure(0,weight=1)

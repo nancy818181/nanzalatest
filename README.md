@@ -18,6 +18,7 @@ Python desktop accounting, company-scoped data service, and a Flutter mobile com
 - R5 / R6 / R10 of salaries in USD: the NSSF is the exact LBP amount, as in the NSSF table. End of service: complete years, the last day included.
 - Show currency (Financial Reports and Profit & Loss): when USD, LBP or EUR is chosen, Nanza asks: every currency converted to it, or only the entries made in it. The choice stays above the reports and is written on the PDF / Excel.
 - Exchange rates: the online rate and the rate typed by hand are two separate columns; the typed one is used (the last one typed, no average). "Remove Typed Rate" goes back to the online rate.
+- Purchase Invoice in Arabic could stop answering (the page resized itself without end). Corrected for every scrolling page.
 - Less text on the screens: the long search hint of every table and two help lines of Import are now tips under the mouse.
 
 ## Version 2.9.169

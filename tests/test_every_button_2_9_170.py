@@ -105,6 +105,22 @@ class OnTheScreen(unittest.TestCase):
         app.view_currency.set("All Currencies"); app.currency_changed(); self.assertEqual(app.currency_scope.get(), ""); self.assertFalse(app.currency_scope_row.winfo_manager())
 
 
+@unittest.skipUnless(documents.HAVE_DISPLAY, "needs a display for the program window")
+class ThePageStopsResizing(unittest.TestCase):
+    """Without the bar on its right the content is 60 high and fits; with the bar it is narrower, wraps to 300 and needs the bar: it never ended."""
+
+    def test_a_row_that_wraps_only_beside_the_bar(self):
+        import _tkinter
+        import tkinter as tk
+        from desktop_final import FinalFeaturesMixin
+        root = tk.Tk(); self.addCleanup(root.destroy); root.geometry("400x200")
+        outer, inner = FinalFeaturesMixin.scrollable_page(None, root, fit_width=True); outer.pack(fill="both", expand=True)
+        content = tk.Frame(inner, height=60); content.pack(fill="x"); content.bind("<Configure>", lambda e: content.configure(height=60 if e.width >= 398 else 300))
+        for count in range(20000):
+            if not root.tk.dooneevent(_tkinter.DONT_WAIT): break
+        self.assertLess(count, 19999)
+
+
 class DollarsAndPoundsInOneCashBox(unittest.TestCase):
     """By hand: LBP 895,000,000 at 89,500 = 10,000.00 and 90,000,000 paid at 90,000 = 1,000.00 -> carried 9,000.00; 805,000,000 left at 90,000 = 8,944.44."""
 
