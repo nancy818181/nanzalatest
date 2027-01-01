@@ -34,7 +34,7 @@ class AzureFromImport(unittest.TestCase):
         self.load(); self.app.select_all_import_rows(); self.messages.clear()
         with mock.patch.object(azure_reader, "read_invoice") as send:
             with mock.patch.object(azure_reader, "ready", return_value=False): self.app.azure_read_import_rows()
-            self.assertIn("not set up", self.messages[-1][1][1])
+            self.assertIn("not set up", self.messages[-1][1][1]); self.assertEqual(self.app.winfo_children()[-1].title(), "Photo Readers")
             with mock.patch.object(azure_reader, "ready", return_value=True), mock.patch("tkinter.messagebox.askyesno", return_value=False) as ask: self.app.azure_read_import_rows()
             self.assertIn("one.jpg", ask.call_args.args[1]); self.assertIn("SENT", ask.call_args.args[1]); send.assert_not_called()
 

@@ -125,6 +125,27 @@ class LearningMixin:
         tk.Button(bar, text="Delete", command=delete, bg=RED, fg="white", border=0, padx=14, pady=6).pack(side="left")
         tk.Label(bar, text=f"{len(rows)} rule(s)", bg=LIGHT, fg=MUTED).pack(side="left", padx=10)
 
+    def photo_readers_window(self):
+        """2.9.169 (owner): the two stronger readers for photos in one place, from Import: free on this computer, or the company's own Azure."""
+        import azure_reader
+        import neural_reader
+        window = tk.Toplevel(self); window.title("Photo Readers"); window.configure(bg=LIGHT); window.transient(self)
+        tk.Label(window, text="For photos that the normal reading cannot read. A sharp scan (PDF from a scanner app) is still better than any reader.",
+                 bg=LIGHT, fg=MUTED, wraplength=620, justify="left").pack(anchor="w", padx=12, pady=(10, 4))
+        local = tk.LabelFrame(window, text="1. Advanced Local OCR - free, nothing leaves this computer", bg=LIGHT, padx=10, pady=8); local.pack(fill="x", padx=12, pady=6)
+        on = neural_reader.ready()
+        tk.Label(local, text="Installed and on: photos in Import and in the Documents Folder use it by themselves." if on else "Not on yet. One-time download; then it works for every company here.",
+                 bg=LIGHT, fg="#287547" if on else NAVY, wraplength=590, justify="left").pack(anchor="w")
+        tk.Button(local, text="Install / Repair Advanced Reader", command=lambda: (window.destroy(), self.install_neural_reader()), bg=NAVY, fg="white", border=0, padx=14,
+                  pady=6).pack(anchor="w", pady=(6, 0))
+        cloud = tk.LabelFrame(window, text="2. Azure (Microsoft) - your own account, the photo is sent after a Yes", bg=LIGHT, padx=10, pady=8); cloud.pack(fill="x", padx=12, pady=6)
+        try: state = azure_reader.status()
+        except (OSError, ValueError): state = {"ready": False, "used": 0, "limit": azure_reader.FREE_PAGES}
+        tk.Label(cloud, text=f"Connected. Used this month: {state['used']} of {state['limit']} pages." if state["ready"] else "Not connected. Each client uses its own account and key.",
+                 bg=LIGHT, fg="#287547" if state["ready"] else NAVY, wraplength=590, justify="left").pack(anchor="w")
+        tk.Button(cloud, text="Connect Azure", command=lambda: (window.destroy(), self.azure_settings_window()), bg=NAVY, fg="white", border=0, padx=14, pady=6).pack(anchor="w", pady=(6, 0))
+        return window
+
     # ------------------------------------------------------------ Azure settings (this computer only)
     def azure_settings_window(self):
         import azure_reader
@@ -155,6 +176,15 @@ class LearningMixin:
             except (ValueError, OSError) as exc: return messagebox.showerror("Azure", str(exc), parent=window)
             self.refresh_azure_buttons(); window.destroy(); messagebox.showinfo("Azure", "The key is removed from this computer. Azure is off.")
         bar = tk.Frame(window, bg=LIGHT); bar.grid(row=6, column=0, columnspan=3, sticky="w", padx=10, pady=10)
+        def test():
+            typed = key.get().strip() or (azure_reader.load().get("key") if state["ready"] else "")
+            try: messagebox.showinfo("Azure", azure_reader.test_connection(endpoint.get(), typed), parent=window)
+            except (azure_reader.AzureReaderError, ValueError, OSError) as exc: messagebox.showerror("Azure", str(exc), parent=window)
+        links = tk.Frame(window, bg=LIGHT); links.grid(row=7, column=0, columnspan=3, sticky="w", padx=10, pady=(0, 10))  # 2.9.169 (owner): from the program
+        import webbrowser
+        for caption, address in (("1. Open an Azure account", azure_reader.ACCOUNT_URL), ("2. Create the reader (Document Intelligence)", azure_reader.CREATE_URL)):
+            tk.Button(links, text=caption, command=lambda url=address: webbrowser.open(url), bg=NAVY, fg="white", border=0, padx=12, pady=6).pack(side="left", padx=(0, 6))
+        tk.Button(links, text="3. Test the connection", command=test, bg=NAVY, fg="white", border=0, padx=12, pady=6).pack(side="left")
         tk.Button(bar, text="Save", command=save, bg=GOLD, fg=NAVY, border=0, padx=18, pady=6, font=("Segoe UI", 9, "bold")).pack(side="left", padx=(0, 6))
         tk.Button(bar, text="Remove Key", command=remove, bg=RED, fg="white", border=0, padx=12, pady=6).pack(side="left")
 
@@ -199,8 +229,8 @@ class LearningMixin:
         try: ready = azure_reader.ready()
         except (OSError, ValueError): ready = False
         if not ready:
-            return messagebox.showinfo("Read with Azure", "Azure is not set up on this computer.\n\nSettings > Accounting Settings > Azure Settings: your own account and key. "
-                                       "Without it, use Advanced Local OCR on the same page: nothing leaves the computer.")
+            messagebox.showinfo("Read with Azure", "Azure is not set up on this computer. The next window connects your own account, or installs the free reader.")
+            return self.photo_readers_window()
         state = azure_reader.status(); names = "\n".join(Path(path).name for path in paths[:12]) + ("\n..." if len(paths) > 12 else "")
         cut = [Path(path).name for path in paths if azure_reader.page_count(path) > azure_reader.FREE_PAGES_PER_FILE]
         note = f"\n\nOnly the first {azure_reader.FREE_PAGES_PER_FILE} pages are read on the free plan: {', '.join(cut[:4])}" if cut else ""

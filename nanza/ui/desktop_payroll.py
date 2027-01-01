@@ -164,7 +164,7 @@ class PayrollMixin:
         toolbar=tk.Frame(settings_page,bg=LIGHT); toolbar.grid(row=12,column=0,columnspan=8,padx=10,pady=10,sticky="ew")
         self.action_button(toolbar,"Load Settings",self.load_payroll_settings).pack(side="left",padx=3)
         tk.Button(toolbar,text="Save Settings",command=self.save_payroll_settings,bg=GOLD,fg=NAVY,border=0,padx=14,pady=7,font=("Segoe UI",9,"bold")).pack(side="left",padx=3)
-        self.action_button(toolbar,"Load Lebanese Law 2024-2026",self.apply_lebanese_payroll_rules).pack(side="left",padx=3)
+        self.action_button(toolbar,f"Load Lebanese Law 2024-{self.law_year()}",self.apply_lebanese_payroll_rules).pack(side="left",padx=3)
         self.action_button(toolbar,"Print Settings",lambda:self.export_tax_settings("print")).pack(side="left",padx=(16,3))
         self.action_button(toolbar,"Settings PDF",lambda:self.export_tax_settings("pdf")).pack(side="left",padx=3)
         for label,fmt in (("Rules for the Adviser (PDF)","pdf"),("Rules (Excel)","xlsx")):  # 2.9.98
@@ -988,15 +988,34 @@ class PayrollMixin:
         except Exception as exc: return messagebox.showerror("Rules for the Tax Adviser", str(exc))
         self.save_sections(review["title"], review["meta"], review["sections"], "Rules_for_the_Tax_Adviser", fmt)
 
+    def law_year(self):
+        """2.9.169 (owner): the year on the button follows the year that is open: 2024-2027 in 2027. The laws go on until a new one."""
+        try: return max(2026,int(getattr(self,"current_fiscal_year",None) or 2026))
+        except (TypeError,ValueError): return 2026
+
     def apply_lebanese_payroll_rules(self):
-        if not messagebox.askyesno("Lebanese Payroll Rules","Replace ALL Tax & NSSF periods with the configured Lebanese payroll rules from 01-01-2024?\n\n"
-            "- Budget Law 2024 brackets and family deductions\n- Transport exempt 450,000 LBP/day, schooling 6M/year\n- Tax rounded up to 10,000 LBP from 25-11-2024\n"
+        import app_runtime, law_updates
+        typed=[p for p in self.client.payroll_settings_list() if str(p.get("date_from") or "")>law_updates.TRANSPORT_FROM and str(p["date_from"]).endswith("-01")
+               and float(p.get("transport_daily_exempt") or 0)>=law_updates.TRANSPORT_LOW]  # the months of gasoline typed by hand
+        if not messagebox.askyesno("Lebanese Payroll Rules",f"Replace ALL Tax & NSSF periods with the Lebanese payroll rules from 01-01-2024, for {self.law_year()} too?\n"
+            "The last law known applies until a new one comes (Law Update).\n\n"
+            "- Budget Law 2024 brackets and family deductions\n- Transport exempt 450,000 LBP/day, then 689,419 from 22-10-2026 (Decree 4021; the months you typed stay); schooling 6M/year\n"
+            "- Tax rounded up to 10,000 LBP from 25-11-2024\n"
             "- NSSF sickness & maternity ceiling: 45M -> 90M (04-2024) -> 120M (08-2025); family 12M -> 18M (07-2025) -> 28M (05-2026)\n"
-            "- Family benefits: 600k/330k from 01-2024, 1.2M/660k from 07-2025, 2.1M/1.155M from 05-2026 (spouse/child)\n\n"
+            "- Family benefits: 600k/330k from 01-2024, 1.2M/660k from 07-2025, 2.1M/1.155M from 05-2026, 3M/1.6M from 01-2027 (spouse/child)\n\n"
             "Rates, employee eligibility, and any part-month minimum-wage treatment must be confirmed with CNSS / your accountant. "
             "These reports are preparation worksheets, not official filings. Accounts are kept. Already saved payroll is NOT recalculated."): return
         try: self.client.apply_lebanese_payroll_rules()
         except Exception as exc: return messagebox.showerror("Lebanese Payroll Rules",str(exc))
+        try:  # 2.9.169: the laws of the list that are newer than the periods of the program, then the months typed: they were lost here
+            periods=self.client.payroll_settings_list()
+            later=[item for item in law_updates.current(app_runtime.data_dir())[0] if item["values"] and law_updates.state(item,periods)=="missing" and item["date"]>="2024-01-01"]
+            later+=[{"id":"typed","status":"in_force","date":p["date_from"],"values":{"transport_daily_exempt":str(p["transport_daily_exempt"])}} for p in typed]
+            for item in sorted(later,key=lambda item:item["date"]):
+                for period in law_updates.periods_with(item,self.client.payroll_settings_list()): self.client.save_payroll_settings(period)
+        except (ValueError,RuntimeError,OSError) as exc: messagebox.showerror("Lebanese Payroll Rules",str(exc))
+        self.__dict__.pop("_transport_rate_cache",None)
+        if hasattr(self,"show_law_button"): self.show_law_button()
         self.load_payroll_periods(); self.load_payroll_settings(); messagebox.showinfo("Lebanese Payroll Rules","Lebanese payroll rules loaded. Recalculate draft payroll to apply them.")
 
     def save_payroll_settings(self):

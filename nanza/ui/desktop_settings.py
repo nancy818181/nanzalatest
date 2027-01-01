@@ -108,11 +108,18 @@ class SettingsMixin:
         return company, law_updates.alerts(app_runtime.data_dir(), company, periods, self.LAW_AREAS)
 
     def show_law_button(self, found=None):
-        """Green: nothing waits. Red with the number: laws in force that are not in the settings, new laws, or the transport of a month."""
-        found = found or self._law_alerts()[1]; count = len(found["missing"]) + len(found["new"]) + bool(found["transport"])
+        """2.9.169 (owner): the button is there only when a law came down (red, with the number, until Law Update is opened or the figures are
+        in the settings), or when the transport of a month waits. The list itself is always in Settings > Law Update."""
+        found = found or self._law_alerts()[1]; laws = len(found["missing"]) + len(found["unread"]); count = laws + bool(found["transport"])
         caption = "تحديث القوانين" if self.language.get() == "ar" else "Law Update"
         button = self.__dict__.get("law_button")
-        if button is not None and button.winfo_exists(): button.config(text=f"{caption} ({count})" if count else caption, bg="#B42318" if count else "#287547")
+        if button is not None and button.winfo_exists():
+            if not laws and found["transport"]: caption = ("بدل نقل " if self.language.get() == "ar" else "Transport ") + found["transport"]
+            button.config(text=f"{caption} ({laws})" if laws else caption, bg="#B42318" if laws else "#B45309" if count else "#287547")
+            if not count: button.pack_forget()
+            elif not button.winfo_manager():
+                beside = {"after": self.alerts_button} if self.alerts_button.winfo_manager() == "pack" else {}
+                button.pack(side="right", padx=5, **beside); button.update_idletasks()
         return count
 
     def show_law_alert(self):
@@ -238,6 +245,8 @@ class SettingsMixin:
             button.config(bg=GOLD if button is check else NAVY, fg=NAVY if button is check else "white", border=0, padx=14, pady=7, font=("Segoe UI", 9, "bold"))
             button.pack(side="left", padx=(0, 8))
         flow_toolbars(bar); tree.bind("<<TreeviewSelect>>", explain); fill(*law_updates.current(app_runtime.data_dir()))
+        law_updates.mark_opened(app_runtime.data_dir(), (getattr(self, "current_company", None) or {}).get("id", ""))  # 2.9.169: read
+        if hasattr(self, "law_button"): self.show_law_button()
         window._law = {"tree": tree, "fill": fill, "apply": apply, "apply_button": apply_button, "detail": detail, "online": online, "shown": shown}
 
     def build_accounts(self):

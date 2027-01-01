@@ -609,8 +609,7 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, CfoReportsMixin,
         self.alerts_button=tk.Button(top,text="Document Alerts",command=self.show_document_alerts,bg=NAVY,fg="white",border=1,padx=10,pady=5)
         self.alerts_button.pack(side="right",padx=5)
         self.law_button=tk.Button(top,text="Law Update",command=self.open_rule_updates,bg="#287547",fg="white",border=1,padx=10,pady=5,cursor="hand2")
-        self.law_button.pack(side="right",padx=5)  # 2.9.165 (owner): the laws on the first line; red with the number when something waits
-        self.start_law_check()
+        self.law_button.after(300,self.show_law_button); self.start_law_check()  # 2.9.169 (owner): on the first line only when a law came down or something waits
         self.documents_button=tk.Button(top,text="Documents Folder",command=self.open_document_folder,bg=NAVY,fg="white",border=1,padx=10,pady=5,cursor="hand2")
         self.documents_button.pack(side="right",padx=5)  # 2.9.167 (owner): the number of documents that wait
         self.start_document_watch()

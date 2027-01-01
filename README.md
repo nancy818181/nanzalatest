@@ -5,6 +5,9 @@ Python desktop accounting, company-scoped data service, and a Flutter mobile com
 ## Version 2.9.169
 
 - Read with Azure is in Import too (so also for the Documents Folder): select the photos, press it, and after a Yes that names the files they are read by your own Azure account. The other rows stay as they are; a photo that Azure could not read stays too, with the reason. Without an account and key nothing is sent.
+- The Law Update button is on the first line only when a law came down (red, with the number, until you open Law Update or put the figures in the settings) or when the transport of a month waits (Transport MM-YYYY). The list is always in Settings > Law Update.
+- Tax & NSSF Settings: "Load Lebanese Law 2024-2027" follows the year that is open. It no longer puts the transport back to 450,000: Decree 4021 and the months you typed stay.
+- Import > Photo Readers: install the free Advanced Local OCR, or connect your own Azure (open the account, create the reader, paste the key, test the connection).
 
 ## Version 2.9.168
 

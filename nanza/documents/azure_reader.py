@@ -136,6 +136,18 @@ def _count(pages, folder=None, today=None):
 
 
 # ---------------------------------------------------------------- the reading
+ACCOUNT_URL = "https://azure.microsoft.com/free/"
+CREATE_URL = "https://portal.azure.com/#create/Microsoft.CognitiveServicesFormRecognizer"
+
+
+def test_connection(endpoint, key, opener=None):
+    """Ask the resource for its details with this endpoint and key: no document is sent and no page is counted."""
+    endpoint = clean_endpoint(endpoint)
+    if not endpoint or not str(key or "").strip(): raise AzureReaderError("Type the Endpoint and the Key first")
+    _request("GET", f"{endpoint}/documentintelligence/info?api-version={API_VERSION}", str(key).strip(), opener=opener, timeout=20)
+    return "Connected: Azure accepts this endpoint and key."
+
+
 def page_count(path):
     """All the pages of a document (a photo is one): on the free plan only the first two are read."""
     if Path(path).suffix.lower() != ".pdf": return 1

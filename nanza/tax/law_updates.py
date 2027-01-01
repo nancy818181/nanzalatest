@@ -257,13 +257,25 @@ def alerts(folder, company, periods, areas=AREAS, today=None):
     new = [item for item in items if seen is not None and _key(item) not in seen and item["id"] not in keys and state(item, periods or []) != "applied"]
     month = transport_due(items, periods or [], today)
     told = set(seen or ()); tell = any("missing:" + _key(item) not in told for item in missing) or bool(new) or bool(month and "transport:" + month not in told)
-    return {"missing": sorted(missing, key=lambda item: item["date"]), "new": new, "transport": month, "tell": tell}
+    opened = (_alert_state(folder).get("opened") or {}).get(str(company), seen)  # 2.9.169: until Law Update is opened, not only until the message
+    unread = [item for item in items if opened is not None and _key(item) not in opened and item["id"] not in keys and state(item, periods or []) != "applied"]
+    return {"missing": sorted(missing, key=lambda item: item["date"]), "new": new, "transport": month, "tell": tell, "unread": unread}
+
+
+def mark_opened(folder, company):
+    """The user opened the list: its laws are read, for this company on this computer."""
+    data = _alert_state(folder); opened = data.get("opened") if isinstance(data.get("opened"), dict) else {}
+    _write_state(folder, {**data, "opened": {**opened, str(company): [_key(item) for item in current(folder)[0]]}})
 
 
 def mark_seen(folder, company, found):
     data = _alert_state(folder); seen = data.get("seen") if isinstance(data.get("seen"), dict) else {}
     told = [_key(item) for item in current(folder)[0]] + ["missing:" + _key(item) for item in found["missing"]]
     if found["transport"]: told.append("transport:" + found["transport"])
+    opened = data.get("opened") if isinstance(data.get("opened"), dict) else {}
+    if str(company) not in opened:  # the first time: what was told before is read, what is new waits for Law Update
+        new = {_key(item) for item in found.get("unread") or ()}
+        data["opened"] = {**opened, str(company): [_key(item) for item in current(folder)[0] if _key(item) not in new]}
     _write_state(folder, {**data, "seen": {**seen, str(company): sorted(set(seen.get(str(company)) or ()) | set(told))}})
 
 

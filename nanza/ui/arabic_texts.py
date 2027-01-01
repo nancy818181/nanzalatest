@@ -4179,6 +4179,11 @@ AR.update({  # 2.9.167
         "ضع الفواتير (PDF أو صورة) في مجلد الشركة، أو في المجلد الرئيسي واختر الشركة هنا. يقرأها البرنامج ويحضّر القيود في الاستيراد: النوع والحساب والسبب. "
         "أنت تراجع وتحفظ. لا تُحذف الملفات وتبقى على هذا الكمبيوتر.",
 })
+AR.update({  # 2.9.169
+    **{f"Load Lebanese Law 2024-{year}": f"تحميل القانون اللبناني 2024-{year}" for year in range(2027, 2041)},
+    "Photo Readers": "قارئات الصور", "Connect Azure": "ربط Azure", "1. Open an Azure account": "1. فتح حساب Azure", "3. Test the connection": "3. اختبار الاتصال",
+    "2. Create the reader (Document Intelligence)": "2. إنشاء القارئ (Document Intelligence)",
+})
 _M = "Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec"
 AR.update({m: a for m, a in zip(_M.split("|"), ("كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران", "تموز", "آب", "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول")) if m not in AR})
 PATTERNS += (
