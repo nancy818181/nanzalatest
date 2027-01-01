@@ -81,7 +81,7 @@ def _environment():
 
 
 IDLE_SECONDS = 300
-READ_TIMEOUT = 120
+READ_TIMEOUT = 240  # 2.9.169: 120 was not enough for a large photo on an ordinary office computer
 START_TIMEOUT = 180
 
 
@@ -302,6 +302,12 @@ def _install(progress=None, cancel=None):
     return "Advanced Local OCR is ready. Photos are read on this computer; review before Save."
 
 
+def impossible_vat(result):
+    """VAT of half the total or more: no rate in Lebanon gives that, so a figure of the table was taken for it."""
+    vat,total=result.get("vat"),result.get("total")
+    return bool(vat and total and float(vat)*2>=float(total))
+
+
 def enhance(path, local, reader=None):
     """Choose a whole reading; never assemble a total from conflicting OCR amounts.
     `reader`: another reader with the same readings (light_reader, 2.9.150); None = the advanced reader."""
@@ -309,7 +315,7 @@ def enhance(path, local, reader=None):
     from pdf_import import _parse_invoice_text, _photo_reading_score, _require_ocr_review, _warn_on_invoice_total_mismatch
     try: readings=reader.read(path) if reader is not None else read(path)
     except (NeuralReaderError,getattr(reader,"LightReaderError",NeuralReaderError)) as exc:
-        local.setdefault("review_warnings",[]).append(str(exc))
+        local.setdefault("review_warnings",[]).append(str(exc)); local["reader_failed"]=True
         return _require_ocr_review(local)
     candidates=[]
     for reading in readings:
@@ -348,6 +354,11 @@ def enhance(path, local, reader=None):
         if arabic and local.get("items") and len(local["items"])>=len(selected.get("items") or []): selected["items"]=local["items"]
         if arabic: selected["text"]="\n".join((local.get("text") or "",selected.get("text") or ""))
     warnings=selected.setdefault("review_warnings",[])
+    if impossible_vat(selected):  # 2.9.169: a small figure read as the VAT and the total; the three amounts come from one reading, never mixed
+        other={} if selected.get("reader") is None or impossible_vat(local) else local
+        for key in ("subtotal","vat","total"): selected[key]=other.get(key)
+        selected["acquisition_cost"]=selected.get("subtotal")
+        warnings.append("The amounts of one reading were impossible (VAT as large as the total) and were not used: check them with the image")
     if reader is not None:
         doubtful=reader.doubtful_fields(selected,reading.get("doubtful") or [])
         amounts=[selected.get(key) for key in ("subtotal","vat","total")]

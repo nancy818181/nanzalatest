@@ -3,6 +3,7 @@ Expected: Decree 4021 - 450,000 a day until 21-10-2026, 689,419 from 22-10-2026;
 import tests_setup  # noqa: F401
 import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 import law_updates as law
@@ -19,6 +20,53 @@ class WhatWaits(unittest.TestCase):
                 law.mark_seen(folder, 1, found); after = law.alerts(folder, 1, None)
                 self.assertEqual(([item["id"] for item in after["unread"]], after["tell"]), (["test-2027"], False))  # told once, still on the button
                 law.mark_opened(folder, 1); self.assertEqual(law.alerts(folder, 1, None)["unread"], [])
+
+
+class ImpossibleVat(unittest.TestCase):
+    """Invented invoice: the advanced reader takes a quantity of 9 for the VAT and the total; the first reading has the total 1,110.00."""
+
+    def read(self, advanced, local):
+        import neural_reader
+        with mock.patch.object(neural_reader, "read", return_value=[{"texts": [], "scores": []}]), mock.patch.object(neural_reader, "reading_text", return_value="invoice"), \
+                mock.patch("pdf_import._parse_invoice_text", side_effect=lambda *a: dict(advanced)), mock.patch("pdf_import._photo_reading_score", side_effect=lambda text: len(text)):
+            return neural_reader.enhance("photo.jpg", local)
+
+    def amounts(self, result): return [result.get(key) for key in ("subtotal", "vat", "total")]
+
+    def test_a_vat_as_large_as_the_total_is_not_used(self):
+        bad = {"subtotal": None, "vat": 9.0, "total": 9.0, "invoice_number": "", "text": "invoice"}
+        result = self.read(bad, {"text": "", "total": 1110.0}); self.assertEqual(self.amounts(result), [None, None, 1110.0])
+        self.assertTrue(any("impossible" in text for text in result["review_warnings"]))
+        self.assertEqual(self.amounts(self.read(bad, {"text": ""})), [None, None, None])
+
+    def test_a_correct_reading_stays(self):
+        good = {"subtotal": 1000.0, "vat": 110.0, "total": 1110.0, "invoice_number": "", "text": "invoice"}
+        self.assertEqual(self.amounts(self.read(good, {"text": "", "total": 9.0})), [1000.0, 110.0, 1110.0])
+
+
+class AdvancedReaderFails(unittest.TestCase):
+    """The advanced reader took too long on a photo: the built-in reader must still be asked (it was left out)."""
+
+    def read(self, local, light):
+        import light_reader
+        import neural_reader
+        import pdf_import
+        folder = tempfile.TemporaryDirectory(); self.addCleanup(folder.cleanup); photo = Path(folder.name) / "photo.jpg"; photo.write_bytes(b"x"); real = neural_reader.enhance
+        asked = []
+
+        def enhance(path, result, reader=None):
+            asked.append(reader)
+            return {**result, **light} if reader is light_reader else real(path, result)
+        with mock.patch.object(neural_reader, "ready", return_value=True), mock.patch.object(neural_reader, "read", side_effect=neural_reader.NeuralReaderError("took too long")), \
+                mock.patch.object(light_reader, "ready", return_value=True), mock.patch.object(neural_reader, "enhance", side_effect=enhance), \
+                mock.patch.object(pdf_import, "_read_invoice_pdf_local", return_value=local):
+            return pdf_import.read_invoice_pdf(photo), asked
+
+    def test_the_built_in_reader_is_asked(self):
+        result, asked = self.read({"text": ""}, {"total": 1110.0}); self.assertEqual((result["total"], len(asked)), (1110.0, 2)); self.assertNotIn("reader_failed", result)
+
+    def test_impossible_amounts_are_left_empty(self):
+        result, _asked = self.read({"text": "", "vat": 9.0, "total": 9.0}, {}); self.assertEqual((result["vat"], result["total"]), (None, None))
 
 
 class AzureLink(unittest.TestCase):

@@ -6,11 +6,14 @@ from pathlib import Path
 import sys
 
 
+THREADS = max(1, min(4, (os.cpu_count() or 2) // 2))  # 2.9.169: half the computer, 4 at most (one thread needed minutes for a photo)
+
+
 def create_reader(language="arabic", prepare=False):
     # Model downloads happen during explicit setup, not during ordinary invoice reading.
     os.environ.setdefault("PADDLE_PDX_MODEL_SOURCE", "BOS")
     os.environ.setdefault("PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK", "True")
-    os.environ.setdefault("OMP_NUM_THREADS", "1")
+    os.environ.setdefault("OMP_NUM_THREADS", str(THREADS))
     from paddleocr import PaddleOCR
     options={}
     if not prepare:
@@ -24,7 +27,7 @@ def create_reader(language="arabic", prepare=False):
     return PaddleOCR(**options, text_detection_model_name="PP-OCRv5_server_det",
                      text_recognition_model_name=f"{language}_PP-OCRv5_mobile_rec",
                      use_doc_orientation_classify=False, use_doc_unwarping=False,
-                     use_textline_orientation=False, device="cpu", enable_mkldnn=False, cpu_threads=1)
+                     use_textline_orientation=False, device="cpu", enable_mkldnn=False, cpu_threads=THREADS)
 
 
 def create_english(prepare=False):
@@ -34,7 +37,7 @@ def create_english(prepare=False):
         cache=Path(os.environ.get("PADDLE_PDX_CACHE_HOME",str(Path.home()/".paddlex")))/"official_models"/"en_PP-OCRv5_mobile_rec"
         if not (cache/"inference.pdiparams").is_file():raise RuntimeError("English OCR model is missing; repair the reader")
         options["model_dir"]=str(cache)
-    return TextRecognition(model_name="en_PP-OCRv5_mobile_rec",device="cpu",enable_mkldnn=False,cpu_threads=1,**options)
+    return TextRecognition(model_name="en_PP-OCRv5_mobile_rec",device="cpu",enable_mkldnn=False,cpu_threads=THREADS,**options)
 
 
 def read(reader, path, english=None):

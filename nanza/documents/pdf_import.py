@@ -1052,8 +1052,14 @@ def read_invoice_pdf(path, cancel=None):
                                                              and _page_count(Path(path)) == 1)
     if picture and neural_reader.ready():
         result = neural_reader.enhance(path, result)
-    elif picture and Path(path).is_file() and light_reader.ready() and _photo_reading_score(result.get("text") or "") < COMPLETE_READING:
+    # 2.9.169: the built-in reader also when the advanced one failed or took too long (it was left out, and the photo was read worse than without it)
+    if picture and (result.pop("reader_failed", False) or not neural_reader.ready()) and Path(path).is_file() and light_reader.ready() \
+            and _photo_reading_score(result.get("text") or "") < COMPLETE_READING:
         result = neural_reader.enhance(path, result, light_reader)  # 2.9.150: the built-in reader, when the first one missed something
+        result.pop("reader_failed", None)
+    if picture and neural_reader.impossible_vat(result):  # 2.9.169: empty cells instead of a VAT as large as the total
+        for key in ("subtotal", "vat", "total", "acquisition_cost"): result[key] = None
+        result.setdefault("review_warnings", []).append("The amounts that were read are impossible (VAT as large as the total): type them from the image")
     return result
 
 

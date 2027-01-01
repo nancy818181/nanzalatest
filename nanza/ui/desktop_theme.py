@@ -112,8 +112,9 @@ DANGER_HOVER = "#A32A2A"
 _BUTTON_FONT = (FONT, 9, "bold")
 # 2.9.115: buttons by importance, as in Odoo / Zoho: ONE gold main action (Save ...), red for delete, and every other
 # action a light button with a thin border (they were all solid navy, so nothing stood out). Only the look changes.
-OUTLINE_BG = "#FFFFFF"
-OUTLINE_HOVER = "#E8EEF5"
+# 2.9.169 (owner): Windows does not draw that border, so a white button looked like plain text: a soft blue-grey fill shows it on every screen
+OUTLINE_BG = "#DFE8F2"
+OUTLINE_HOVER = "#CDDAE8"
 OUTLINE_BORDER = "#B9C6D3"
 _OUTLINE_SOURCES = ("white", "#ffffff", "#fff", "systembuttonface", "#f0f0f0", "#d9d9d9")
 _TITLE_FONT = (FONT, 10, "bold")
