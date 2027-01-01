@@ -136,6 +136,15 @@ def _count(pages, folder=None, today=None):
 
 
 # ---------------------------------------------------------------- the reading
+def page_count(path):
+    """All the pages of a document (a photo is one): on the free plan only the first two are read."""
+    if Path(path).suffix.lower() != ".pdf": return 1
+    from pypdf import PdfReader
+    from pypdf.errors import PyPdfError
+    try: return len(PdfReader(str(path)).pages)
+    except (PyPdfError, OSError, ValueError): return 1
+
+
 def pages_of(path):
     """The pages Azure F0 reads (and counts) for this file: an image 1, a PDF its pages but at most 2."""
     path = Path(path)

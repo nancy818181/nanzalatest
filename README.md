@@ -2,6 +2,10 @@
 
 Python desktop accounting, company-scoped data service, and a Flutter mobile companion.
 
+## Version 2.9.169
+
+- Read with Azure is in Import too (so also for the Documents Folder): select the photos, press it, and after a Yes that names the files they are read by your own Azure account. The other rows stay as they are; a photo that Azure could not read stays too, with the reason. Without an account and key nothing is sent.
+
 ## Version 2.9.168
 
 - Photos and scans are read better: a grey photo that fills the picture, a coloured form, and the invoice number that most readings agree on.

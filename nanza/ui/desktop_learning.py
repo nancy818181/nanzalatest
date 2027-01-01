@@ -148,7 +148,7 @@ class LearningMixin:
             try: azure_reader.save(endpoint.get(), typed, limit.get())
             except (ValueError, OSError) as exc: return messagebox.showerror("Azure", str(exc), parent=window)
             self.refresh_azure_buttons(); window.destroy()
-            messagebox.showinfo("Azure", "Saved on this computer. 'Read with Azure' is on the Purchases and Expenses screens." if typed else "Azure is off.")
+            messagebox.showinfo("Azure", "Saved on this computer. 'Read with Azure' is on the Purchases, Expenses and Import screens." if typed else "Azure is off.")
 
         def remove():
             try: azure_reader.save("", "", limit.get() or azure_reader.FREE_PAGES)
@@ -189,6 +189,52 @@ class LearningMixin:
                 data.setdefault("review_warnings", []).append("Azure reading unavailable; check the free local reading against the original")
                 return data
         self.run_ai_task(work, done)
+
+    def azure_read_import_rows(self):
+        """2.9.169: the selected photos of Import read again by the user's own Azure, one after the other. Only after a Yes that names the files."""
+        import azure_reader
+        rows = [self.import_sheet.rows[iid] for iid in self.import_tree.selection() if iid in self.import_sheet.rows]
+        paths = list(dict.fromkeys(str(row["_path"]) for row in rows if row.get("_path")))
+        if not paths: return messagebox.showinfo("Read with Azure", "Select the PDF / photo row(s) first.")
+        try: ready = azure_reader.ready()
+        except (OSError, ValueError): ready = False
+        if not ready:
+            return messagebox.showinfo("Read with Azure", "Azure is not set up on this computer.\n\nSettings > Accounting Settings > Azure Settings: your own account and key. "
+                                       "Without it, use Advanced Local OCR on the same page: nothing leaves the computer.")
+        state = azure_reader.status(); names = "\n".join(Path(path).name for path in paths[:12]) + ("\n..." if len(paths) > 12 else "")
+        cut = [Path(path).name for path in paths if azure_reader.page_count(path) > azure_reader.FREE_PAGES_PER_FILE]
+        note = f"\n\nOnly the first {azure_reader.FREE_PAGES_PER_FILE} pages are read on the free plan: {', '.join(cut[:4])}" if cut else ""
+        if not messagebox.askyesno("Read with Azure", f"{len(paths)} document(s) will be SENT from this computer to your Azure (Microsoft):\n\n{names}{note}\n\n"
+                                   f"Used this month: {state['used']} of {state['limit']} pages. Continue?"): return
+        failed = []
+
+        def step(position=0):
+            if position == len(paths):
+                if failed: messagebox.showwarning("Read with Azure", "Not read, the row stays as it was:\n\n" + "\n".join(failed))
+                return
+            path = paths[position]; self.import_status.config(text=f"Azure: {position + 1} of {len(paths)} - {Path(path).name}")
+
+            def work(_key):
+                try: return azure_reader.read_invoice(path)
+                except azure_reader.AzureReaderError as exc: return {"_azure_error": str(exc)}
+
+            def done(data):
+                if data.get("_azure_error"): failed.append(f"{Path(path).name}: {data['_azure_error']}")
+                else: self.replace_import_document(path, data)
+                step(position + 1)
+            self.run_ai_task(work, done)
+        step()
+
+    def replace_import_document(self, path, data):
+        """The row(s) of one document replaced by a new reading, at the same place; the other rows keep what was typed in them."""
+        shown = {id(row) for row in self.import_sheet.rows.values()}; view = self.import_view_currency.get()
+        before = [row for row in self.import_rows if id(row) in shown or view not in ("All Currencies", row.get("currency"))]  # a removed row stays removed
+        place = next((n for n, row in enumerate(before) if str(row.get("_path")) == str(path)), None)
+        if place is None: return
+        source = str(before[place].get("source") or ""); data.setdefault("file", Path(path).name); data.setdefault("page_range", source.rsplit(" - ", 1)[-1] or "Page 1")
+        others = [row for row in before if str(row.get("_path")) != str(path)]
+        self._show_import_pdfs([path], [(path, [data])], []); new = self.import_rows
+        self.import_rows = others[:place] + new + others[place:]; self.populate_import_preview()
 
     def azure_read_purchase(self):
         path = filedialog.askopenfilename(filetypes=FILE_TYPES)

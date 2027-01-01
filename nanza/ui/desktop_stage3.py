@@ -94,6 +94,8 @@ class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
         tk.Button(bar,text="Review original document",command=self.review_import_document,bg=NAVY,fg="white").pack(side="left",padx=3)
         if hasattr(self, "search_web_for_import_row"):  # 2.9.167
             tk.Button(bar, text="Search an Example", command=self.search_web_for_import_row, bg=NAVY, fg="white", border=0, padx=10, pady=7).pack(side="left", padx=3)
+        if hasattr(self, "azure_read_import_rows"):  # 2.9.169: the strongest reader, for the photos the free ones cannot read
+            tk.Button(bar, text="Read with Azure", command=self.azure_read_import_rows, bg=NAVY, fg="white", border=0, padx=10, pady=7).pack(side="left", padx=3)
         flow_toolbars(bar, bottom)  # 2.9.59: Save button stays visible on 1366-px screens
 
     def review_import_document(self):
