@@ -52,6 +52,19 @@ def _exact_side(row, side):
     return value("in_debit") - value("in_credit") if side == "in" else value("out_credit") - value("out_debit")
 
 
+def _net_sides(rows):
+    """{key: {"inflow", "outflow"}} with every journal entry counted once, by what it changed in cash and bank together. 2.9.170: a transfer
+    from the cash box to the bank is not money received and paid again (the totals in and out were too high; the net was right)."""
+    entries = {}
+    for group, entry, value in rows: entries[(group, entry)] = entries.get((group, entry), Decimal("0")) + value
+    grouped = {}
+    for (group, _entry), value in entries.items():
+        item = grouped.setdefault(group, {"inflow": Decimal("0"), "outflow": Decimal("0")})
+        if value > 0: item["inflow"] += value
+        else: item["outflow"] -= value
+    return grouped
+
+
 def _cents(value):
     return _report_number(Decimal(str(value)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
@@ -102,15 +115,12 @@ class ReportsStore:
         """Cash and bank (51 / 53) movements of every currency in one currency, without the opening / closing entries."""
         categories = {"invoice": "Operating - Invoices", "expense": "Operating - Expenses", "payroll": "Operating - Payroll", "payment": "Operating - Receipts / Payments",
                       "invoice_payment": "Operating - Receipts / Payments"}
-        grouped = {}
+        moves = []
         for row in self._converted_lines(currency, from_date, to_date, without_opening=True):
             digits = "".join(ch for ch in str(row["code"]) if ch.isdigit())
             if not digits.startswith(("51", "53")) or row.get("source_type") == "opening": continue
-            value = Decimal(str(row["signed"].get(currency) or 0)); category = categories.get(row.get("source_type"), "Other Cash Movement")  # Audit F-12
-            item = grouped.setdefault(category, {"currency": currency, "category": category, "inflow": Decimal("0"), "outflow": Decimal("0"), "net": Decimal("0")})
-            if value > 0: item["inflow"] += value
-            else: item["outflow"] -= value
-            item["net"] = item["inflow"] - item["outflow"]
+            moves.append((categories.get(row.get("source_type"), "Other Cash Movement"), row["entry_id"], Decimal(str(row["signed"].get(currency) or 0))))  # Audit F-12
+        grouped = {category: {"currency": currency, "category": category, **sides, "net": sides["inflow"] - sides["outflow"]} for category, sides in _net_sides(moves).items()}
         for item in grouped.values():
             for field in ("inflow", "outflow", "net"): item[field] = _report_number(item[field])
         return sorted(grouped.values(), key=lambda r: r["category"])
@@ -124,15 +134,15 @@ class ReportsStore:
         grouped = {}
         if convert and currency:
             lines = self._converted_lines(currency, from_date, to_date, without_opening=True)
+            moves = []
             for row in lines:
                 digits = "".join(ch for ch in str(row.get("code") or "") if ch.isdigit())
                 if not digits.startswith(("51", "53")) or row.get("source_type") in ("opening", "year_close"):
                     continue
                 value = Decimal(str(row["signed"].get(currency) or 0))  # Audit F-12: Decimal, not float
                 key = (row["iso_date"][:7], currency, row.get("source_type") or "other")
-                item = grouped.setdefault(key, {"inflow": Decimal("0"), "outflow": Decimal("0")})
-                if value > 0: item["inflow"] += value
-                else: item["outflow"] -= value
+                moves.append((key, row["entry_id"], value))
+            grouped = _net_sides(moves)
         else:
             normalized_date = """CASE WHEN e.entry_date GLOB '??-??-????'
                 THEN substr(e.entry_date,7,4)||'-'||substr(e.entry_date,4,2)||'-'||substr(e.entry_date,1,2)
@@ -145,13 +155,11 @@ class ReportsStore:
             if currency: conditions.append("e.currency=?"); parameters.append(currency)
             with self.connect() as db:
                 rows = db.execute(f"""SELECT substr({normalized_date},1,7) month,e.currency,
-                    COALESCE(e.source_type,'other') source,
+                    COALESCE(e.source_type,'other') source, e.id entry_id,
                     {EXACT_CASH_SIDES}
                     FROM journal_lines j JOIN journal_entries e ON e.id=j.entry_id JOIN accounts a ON a.id=j.account_id
-                    WHERE {' AND '.join(conditions)} GROUP BY month,e.currency,source ORDER BY month,e.currency,source""", parameters)
-                for row in rows:
-                    grouped[(row["month"], row["currency"], row["source"])] = {
-                        "inflow": _exact_side(row, "in"), "outflow": _exact_side(row, "out")}
+                    WHERE {' AND '.join(conditions)} GROUP BY month,e.currency,source,e.id""", parameters)
+                grouped = _net_sides(((row["month"], row["currency"], row["source"]), row["entry_id"], _exact_side(row, "in") - _exact_side(row, "out")) for row in rows)
         result = []
         for (month, code, source), values in sorted(grouped.items()):
             result.append({"month": month, "currency": code, "source": source,
@@ -699,16 +707,18 @@ class ReportsStore:
         if to_date: conditions.append(f"{normalized_date}<=?"); parameters.append(to_date)
         if currency: conditions.append("e.currency=?"); parameters.append(currency)
         with self.connect() as db:
-            lines=db.execute(f"""SELECT e.currency,COALESCE(e.source_type,'other') source,
+            lines=db.execute(f"""SELECT e.currency,COALESCE(e.source_type,'other') source,e.id entry_id,
                 {EXACT_CASH_SIDES}
                 FROM journal_lines j JOIN journal_entries e ON e.id=j.entry_id JOIN accounts a ON a.id=j.account_id
-                WHERE {' AND '.join(conditions)} GROUP BY e.currency,COALESCE(e.source_type,'other')""",parameters).fetchall()
+                WHERE {' AND '.join(conditions)} GROUP BY e.currency,COALESCE(e.source_type,'other'),e.id""",parameters).fetchall()
         grouped={}
-        for line in lines:
+        sides=_net_sides(((line["currency"],line["source"]),line["entry_id"],_exact_side(line,"in")-_exact_side(line,"out")) for line in lines)
+        for (code,source),side in sides.items():
+            line={"currency":code,"source":source}
             category={"invoice":"Operating - Invoices","expense":"Operating - Expenses","payroll":"Operating - Payroll",
                 "payment":"Operating - Receipts / Payments","invoice_payment":"Operating - Receipts / Payments","opening":"Opening Balance","year_close":"Year Closing"}.get(line["source"],"Other Cash Movement")
             item=grouped.setdefault((line["currency"],category),{"currency":line["currency"],"category":category,"inflow":Decimal("0"),"outflow":Decimal("0"),"net":Decimal("0")})
-            item["inflow"]+=_exact_side(line,"in"); item["outflow"]+=_exact_side(line,"out"); item["net"]=item["inflow"]-item["outflow"]
+            item["inflow"]+=side["inflow"]; item["outflow"]+=side["outflow"]; item["net"]=item["inflow"]-item["outflow"]
         for item in grouped.values():  # 2.9.97: exact sums, numbers at the end (Audit F-12: kept exact when a float cannot hold them)
             for field in ("inflow","outflow","net"): item[field]=_report_number(item[field])
         return sorted(grouped.values(),key=lambda row:(row["currency"],row["category"]))
@@ -826,7 +836,7 @@ class ReportsStore:
         if currency: conditions.append("e.currency=?"); parameters.append(currency)
         totals={}
         with self.connect() as db:
-            for row in db.execute(f"""SELECT a.code,a.name_en,e.currency,e.entry_number,{normalized} day,j.debit,j.credit
+            for row in db.execute(f"""SELECT a.code,a.name_en,e.currency,e.entry_number,{normalized} day,j.debit,j.credit,e.source_type
                     FROM journal_lines j JOIN accounts a ON a.id=j.account_id JOIN journal_entries e ON e.id=j.entry_id
                     LEFT JOIN invoices i ON e.source_type='invoice' AND i.id=e.source_id
                     WHERE {' AND '.join(conditions)}""",parameters):
@@ -839,7 +849,8 @@ class ReportsStore:
                 if not movement.is_finite(): raise ValueError(f"Invalid amount for entry {row['entry_number']}")
                 item=totals.setdefault((row["code"],row["currency"]),{"code":row["code"],"name_en":row["name_en"],"currency":row["currency"],
                     "opening":Decimal("0"),"debit":Decimal("0"),"credit":Decimal("0")})
-                if day<from_date: item["opening"]+=movement
+                # 2.9.170: the opening entry of the year file is the opening, not a movement of 1 January
+                if day<from_date or row["source_type"]=="opening" and day==from_date: item["opening"]+=movement
                 else:
                     item["debit"]+=Decimal(str(row["debit"] or 0)); item["credit"]+=Decimal(str(row["credit"] or 0))
         for item in totals.values(): item["closing_balance"]=item["opening"]+item["debit"]-item["credit"]

@@ -36,8 +36,11 @@ MODULES = {
     "production": ("Production (Inventory)", "tab", "Production"),
     "bank_reconciliation": ("Bank Reconciliation (Payment & Receipt)", "tab", "Bank Reconciliation"),
 }
-REPORTS = ("General Ledger", "Balance Sheet", "Lebanese VAT Report", "Cash Flow", "Cash Flow Outlook", "Cash Budget", "Comparative P&L",
-           "Budget", "Projection & Budget (3D)", "Business Reports", "Management Pack")
+# 2.9.170 (owner): every report can be hidden, in the order of the report groups
+REPORTS = ("CFO Summary", "Management Pack", "Financial Statements", "Balance Sheet", "Comparative P&L", "Comparative Trial Balance", "General Ledger",
+           "Lebanese VAT Report", "Budget Performance", "Budget", "Quarterly Budget vs Actual", "12-Month Forecast", "Projection & Budget (3D)",
+           "Cash Flow Statement", "Cash Flow", "13-Week Cash Forecast", "Cash Flow Outlook", "Cash Budget", "Quarterly Cash Flow", "5-Year Cash Forecast",
+           "Top Clients & Suppliers", "Business Reports", "Analytic Study", "AI Accountant")
 ALWAYS_SHOWN = ("dashboard_tab", "journal_tab", "account_reports_tab", "settings_tab")  # never hidden: the books and the settings stay reachable
 
 

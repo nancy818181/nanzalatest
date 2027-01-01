@@ -28,11 +28,11 @@ class AccountingSetupMixin:
         self.setup_user_vars = {key: tk.BooleanVar(value=key not in mine) for key in keys}
         for title, variables, editable, note in (("This company uses (administrator)", self.setup_company_vars, is_admin, "Untick what the company does not use."),
                                                   ("I see (only for me)", self.setup_user_vars, True, "Untick what you do not need; the company's choice comes first.")):
-            box = tk.LabelFrame(top, text=title, bg=LIGHT, padx=8, pady=4); box.pack(side="left", fill="both", expand=True, padx=4, pady=4)
-            tk.Label(box, text=note, bg=LIGHT, fg=MUTED).grid(row=0, column=0, columnspan=2, sticky="w")
+            box = tk.LabelFrame(top, text=title, bg=LIGHT, padx=8, pady=4); box.pack(fill="x", padx=4, pady=4)
+            tk.Label(box, text=note, bg=LIGHT, fg=MUTED).grid(row=0, column=0, columnspan=4, sticky="w")
             for index, key in enumerate(keys):
                 check = tk.Checkbutton(box, text=labels[key], variable=variables[key], bg=LIGHT, anchor="w", state="normal" if editable else "disabled")
-                check.grid(row=1 + index % 12, column=index // 12, sticky="w", padx=(0, 12))
+                check.grid(row=1 + index % 10, column=index // 10, sticky="w", padx=(0, 12))
         buttons = tk.Frame(page, bg=LIGHT); buttons.pack(fill="x", padx=12, pady=4)
         if is_admin: tk.Button(buttons, text="Save for the Company", command=self.save_company_view, bg=GOLD, fg=NAVY, border=0, padx=14, pady=6,
                 font=("Segoe UI", 9, "bold")).pack(side="left", padx=3)

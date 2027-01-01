@@ -198,6 +198,12 @@ class _TabBar:
         tabs = [t for t in self.nb.tabs() if group is None or self.group_of(t) in (group, None)]
         if group is not None:  # 2.9.151: in the order of the group
             order = self.groups[group][1]; tabs.sort(key=lambda t: order.index(t) if t in order else len(order))
+        shown = tuple(any(self.nb.tab(t, "state") == "normal" for t in pages) for _caption, pages in self.groups or ())
+        if shown != getattr(self, "groups_shown", None):  # 2.9.170: a group whose reports are all hidden (Accounting Settings) leaves the line
+            self.groups_shown = shown
+            for button in self.group_buttons.values(): button.pack_forget()
+            for index, button in self.group_buttons.items():
+                if shown[index]: button.pack(side="left", padx=(0, 4))
         return (group, *((t, self.nb.tab(t, "text"), self.nb.tab(t, "state")) for t in tabs))
 
     def _resize(self):

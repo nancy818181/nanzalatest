@@ -4,6 +4,10 @@
 - Quarterly VAT > Filing Worksheet (PDF / Excel / screen) failed as soon as the quarter had a document.
 - Purchases > Auto Calculate failed on an empty form.
 - Advanced Local OCR: not used when the normal reading is already complete; lines are found on a smaller copy (faster); after one photo that takes too long, the next ones use the built-in reader at once.
+- Settings > Accounting Settings: every one of the 24 financial reports can be hidden, for the company or only for you. Nothing is hidden unless you untick it.
+- Cash Flow, Cash Flow Outlook, Quarterly Cash Flow, Cash Budget and 5-Year Cash Forecast: a transfer between cash and bank is no longer counted as money in and money out (the net was right).
+- DOE in USD: an account that holds dollars and another currency (a cash box with USD and LBP) is no longer left out; its other currency is revalued.
+- Comparative Trial Balance: the opening balances of the year are in the Opening column, not in Movement.
 - Less text on the screens: the long search hint of every table and two help lines of Import are now tips under the mouse.
 
 # 2.9.169

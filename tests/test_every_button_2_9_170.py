@@ -2,11 +2,15 @@
 Expected, by hand (rate 89,500): sales 1,000.00 + VAT 110.00 and a purchase 200.00 + VAT 22.00 in USD ->
 base of the sales 89,500,000 LBP, base of the purchases 17,900,000 LBP, net VAT 88.00 x 89,500 = 7,876,000, payable 7,880,000 (rounded up to 10,000)."""
 import tests_setup  # noqa: F401
+import time
 import unittest
 from unittest import mock
 
 import test_documents_2_9_167 as documents
 import vat_return
+
+
+def lines(debit, credit, amount): return [{"account_code": debit, "debit": amount}, {"account_code": credit, "credit": amount}]
 
 
 @unittest.skipUnless(documents.HAVE_DISPLAY, "needs a display for the program window")
@@ -35,6 +39,68 @@ class EveryButton(unittest.TestCase):
         for page in ("journal_tab", "import_tab"):
             self.app.select_main_tab(self.app.main_tab_pages[self.app._page_attributes.index(page)]); self.app.update()
         walk(self.app); self.assertIn("Ctrl+F", shown); self.assertFalse([text for text in shown if "searches every column" in text or text.startswith("Select preview rows")])
+
+
+    def test_every_report_can_be_hidden_and_comes_back(self):
+        import accounting_setup as setup
+        app = self.app; page = app.main_tab_pages[app._page_attributes.index("reports_tab")]; app.select_main_tab(page); app.update(); book = app.financial_notebook
+        self.assertEqual({book.tab(tab, "text").strip() for tab in book.tabs()}, set(setup.REPORTS))  # each report of the screen is in the list of Settings
+        self.assertEqual({book.tab(tab, "state") for tab in book.tabs()}, {"normal"})  # nothing is hidden by itself
+        gone = ("Cash Flow Statement", "Cash Flow", "13-Week Cash Forecast", "Cash Flow Outlook", "Cash Budget", "Quarterly Cash Flow", "5-Year Cash Forecast", "CFO Summary")
+        self.api.save_accounting_setup({"hidden": [f"report:{name}" for name in gone]}); app.client.select_company_year(app.current_company["id"], 2026)
+        import desktop_common
+        desktop_common.accounting_setup(app, refresh=True); app.main_screen(); app.update()
+        page = app.main_tab_pages[app._page_attributes.index("reports_tab")]; app.select_main_tab(page)
+        for _ in range(30): app.update(); time.sleep(0.05)
+        book = app.financial_notebook; states = {book.tab(tab, "text").strip(): book.tab(tab, "state") for tab in book.tabs()}
+        self.assertEqual({name for name, state in states.items() if state == "hidden"}, set(gone))
+        groups = []
+
+        def walk(widget):
+            for child in widget.winfo_children():
+                if child.winfo_class() == "Label" and child.winfo_manager() and child.master.winfo_ismapped(): groups.append(str(child.cget("text")))
+                walk(child)
+        walk(page); self.assertIn("Budget & Projection", groups); self.assertNotIn("Cash Flow", groups)
+
+
+class CashCountedOnce(unittest.TestCase):
+    """By hand: capital 10,000 in, rent 200 out, 1,000 moved from the cash box to the bank. In 10,000 - out 200 - net 9,800."""
+
+    def test_a_transfer_is_not_money_in_and_out(self):
+        import tempfile
+        from pathlib import Path
+        from database import Database
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+            db = Database(Path(folder) / "t.db"); db.initialize("secret12345")
+            for number, (day, debit, credit, amount) in enumerate((("2026-01-05", "531", "1011", "10000"), ("2026-03-10", "601100000", "531", "200"), ("2026-05-01", "512", "531", "1000"))):
+                db.save_journal_voucher({"entry_number": f"T-{number}", "entry_date": day, "currency": "USD"}, lines(debit, credit, amount), 1)
+            reports = (db.cash_flow("2026-01-01", "2026-12-31", "USD"), db.cash_flow_converted("2026-01-01", "2026-12-31", "USD"),
+                       db.cash_flow_monthly("2026-01-01", "2026-12-31", "USD"), db.cash_flow_monthly("2026-01-01", "2026-12-31", "USD", convert=True))
+            for rows in reports: self.assertEqual([sum(float(row[key]) for row in rows) for key in ("inflow", "outflow", "net")], [10000, 200, 9800])
+            from financial_projection import cash_budget
+            flows = {row["month"]: {"inflow": float(row["inflow"]), "outflow": float(row["outflow"])} for row in reports[3]}
+            result = cash_budget({int(key[5:]): value for key, value in flows.items()}, 9800, 2026, 2027, 10, 5)  # 11,000 in, 210 out, 9,800 + 10,790
+            self.assertEqual([float(row["closing"]) for row in result["rows"]][-1], 20590)
+
+
+class DollarsAndPoundsInOneCashBox(unittest.TestCase):
+    """By hand: LBP 895,000,000 at 89,500 = 10,000.00 and 90,000,000 paid at 90,000 = 1,000.00 -> carried 9,000.00; 805,000,000 left at 90,000 = 8,944.44."""
+
+    def test_the_usd_doe_lists_the_pounds_of_the_cash_box(self):
+        import tempfile
+        from decimal import Decimal
+        from pathlib import Path
+        from database import Database
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+            db = Database(Path(folder) / "t.db"); db.initialize("secret12345")
+            for start, end, rate in (("01-01-2026", "31-08-2026", "89500"), ("01-09-2026", "31-12-2026", "90000")):
+                db.save_exchange_rate({"date_from": start, "date_to": end, "from_currency": "USD", "to_currency": "LBP", "rate": rate}, 1)
+            entries = (("2026-01-05", "USD", "531", "1011", "50000"), ("2026-01-06", "LBP", "531", "1011", "895000000"), ("2026-10-10", "LBP", "1011", "531", "90000000"))
+            for number, (day, currency, debit, credit, amount) in enumerate(entries):
+                db.save_journal_voucher({"entry_number": f"T-{number}", "entry_date": day, "currency": currency}, lines(debit, credit, amount), 1)
+            found = db.doe_candidates("31-12-2026", "USD"); self.assertEqual(found["skipped_accounts"], [])
+            item = {row["account"]: row for row in found["items"]}["531"]
+            self.assertEqual((item["currency"], Decimal(item["balance"]), round(Decimal(item["carrying_usd"]), 2), Decimal(item["suggested_rate"])), ("LBP", 805000000, 9000, 90000))
 
 
 class SlowAdvancedReader(unittest.TestCase):

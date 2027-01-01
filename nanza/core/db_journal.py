@@ -588,6 +588,8 @@ class JournalStore(VoucherAttachmentsStore):
             if line["amount_usd"] not in (None,""): usd=Decimal(str(line["amount_usd"]))
             elif line["voucher_currency"]=="USD": usd=abs(Decimal(str(line["debit"] or 0))-Decimal(str(line["credit"] or 0)))
             else: usd=self._converted_amount(native,line["line_currency"],"USD",line["entry_date"]) if native else Decimal("0")
+            # 2.9.170: the dollars of an account that holds dollars and pounds (a cash box) need no USD DOE; the pounds do. It was left out whole.
+            if line["line_currency"]=="USD" and not doe: continue
             item["carrying_usd"]+=signed*usd
             if doe: continue  # DOE lines only move equivalents, never the account's own balance
             if native<=0: continue
