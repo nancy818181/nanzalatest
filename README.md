@@ -2,6 +2,14 @@
 
 Python desktop accounting, company-scoped data service, and a Flutter mobile companion.
 
+## Version 2.9.170
+
+- Every screen was opened in an invented company and every button, list and tick box was pressed (about 5,800 actions). What failed was corrected:
+- Quarterly VAT > Filing Worksheet (PDF / Excel / screen) failed as soon as the quarter had a document.
+- Purchases > Auto Calculate failed on an empty form.
+- Advanced Local OCR: not used when the normal reading is already complete; lines are found on a smaller copy (faster); after one photo that takes too long, the next ones use the built-in reader at once.
+- Less text on the screens: the long search hint of every table and two help lines of Import are now tips under the mouse.
+
 ## Version 2.9.169
 
 - Read with Azure is in Import too (so also for the Documents Folder): select the photos, press it, and after a Yes that names the files they are read by your own Azure account. The other rows stay as they are; a photo that Azure could not read stays too, with the reason. Without an account and key nothing is sent.

@@ -1137,7 +1137,9 @@ class SaberApp(WorkbenchMixin, SetupWizardMixin, RenumberMixin, CfoReportsMixin,
         tk.Label(search_bar,text="Search:",bg=LIGHT,font=("Segoe UI",9,"bold")).pack(side="left")
         search_entry=tk.Entry(search_bar,textvariable=search_var,width=36); search_entry._is_search_entry=True
         search_entry.pack(side="left",padx=8)
-        hint=tk.Label(search_bar,text="Ctrl+F  |  searches every column; amounts and dates work with or without , and -",bg=LIGHT,fg="#5f6b76",font=("Segoe UI",8)); hint.pack(side="right")
+        hint=tk.Label(search_bar,text="Ctrl+F",bg=LIGHT,fg="#5f6b76",font=("Segoe UI",8)); hint.pack(side="right")  # 2.9.170: the long text is a tip
+        from desktop_workbench import tooltip
+        tooltip(search_entry,"Searches every column; amounts and dates work with or without , and -")
         tk.Button(search_bar,text="Clear",command=lambda:search_var.set(""),bg=NAVY,fg="white",
                   border=0,padx=12,pady=3).pack(side="left")
 

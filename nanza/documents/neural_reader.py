@@ -81,7 +81,8 @@ def _environment():
 
 
 IDLE_SECONDS = 300
-READ_TIMEOUT = 240  # 2.9.169: 120 was not enough for a large photo on an ordinary office computer
+READ_TIMEOUT = 150
+SLOW_PAUSE = 1800  # 2.9.170: after one photo that took too long, the others are not made to wait as well: the built-in reader reads them
 START_TIMEOUT = 180
 
 
@@ -91,7 +92,7 @@ class _Worker:
     process stops after IDLE_SECONDS without a request."""
 
     def __init__(self):
-        self.process=None; self.lines=None; self.next_id=0; self.last_used=0.0; self.timer=None
+        self.process=None; self.lines=None; self.next_id=0; self.last_used=0.0; self.timer=None; self.slow_until=0.0
 
     def _start(self):
         import queue, time
@@ -156,6 +157,7 @@ class _Worker:
                 answer=self._receive(READ_TIMEOUT)
                 if isinstance(answer,dict) and answer.get("id")==request_id: break  # an older, abandoned answer is skipped
         except TimeoutError:
+            self.slow_until=time.monotonic()+SLOW_PAUSE
             self.stop()  # a stuck reading never blocks the next one
             raise NeuralReaderError("Advanced OCR took too long; use the local reading or enter the missing fields")
         except _ProtocolError:
@@ -313,7 +315,10 @@ def enhance(path, local, reader=None):
     `reader`: another reader with the same readings (light_reader, 2.9.150); None = the advanced reader."""
     import re
     from pdf_import import _parse_invoice_text, _photo_reading_score, _require_ocr_review, _warn_on_invoice_total_mismatch
-    try: readings=reader.read(path) if reader is not None else read(path)
+    import time
+    try:
+        if reader is None and time.monotonic()<_WORKER.slow_until: raise NeuralReaderError("Advanced OCR is too slow on this computer: the built-in reader was used")
+        readings=reader.read(path) if reader is not None else read(path)
     except (NeuralReaderError,getattr(reader,"LightReaderError",NeuralReaderError)) as exc:
         local.setdefault("review_warnings",[]).append(str(exc)); local["reader_failed"]=True
         return _require_ocr_review(local)
@@ -355,7 +360,8 @@ def enhance(path, local, reader=None):
         if arabic: selected["text"]="\n".join((local.get("text") or "",selected.get("text") or ""))
     warnings=selected.setdefault("review_warnings",[])
     if impossible_vat(selected):  # 2.9.169: a small figure read as the VAT and the total; the three amounts come from one reading, never mixed
-        other={} if selected.get("reader") is None or impossible_vat(local) else local
+        others=[local]+[item[0] for item in sorted(candidates,key=rank,reverse=True)]
+        other=next((item for item in others if item.get("total") and not impossible_vat(item)),{})
         for key in ("subtotal","vat","total"): selected[key]=other.get(key)
         selected["acquisition_cost"]=selected.get("subtotal")
         warnings.append("The amounts of one reading were impossible (VAT as large as the total) and were not used: check them with the image")

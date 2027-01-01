@@ -1050,7 +1050,7 @@ def read_invoice_pdf(path, cancel=None):
     import light_reader, neural_reader
     picture = Path(path).suffix.lower() in IMAGE_SUFFIXES or ((result.get("ocr_used") or not (result.get("text") or "").strip())
                                                              and _page_count(Path(path)) == 1)
-    if picture and neural_reader.ready():
+    if picture and neural_reader.ready() and _photo_reading_score(result.get("text") or "") < COMPLETE_READING:  # 2.9.170: minutes are not spent on a complete reading
         result = neural_reader.enhance(path, result)
     # 2.9.169: the built-in reader also when the advanced one failed or took too long (it was left out, and the photo was read worse than without it)
     if picture and (result.pop("reader_failed", False) or not neural_reader.ready()) and Path(path).is_file() and light_reader.ready() \
@@ -1585,6 +1585,7 @@ def read_invoice_pdf_pages(path, progress=None, cancel=None):
     from pypdf import PdfReader
     path = Path(path)
     if path.suffix.lower() in IMAGE_SUFFIXES:  # 2.9.118: a photo is one invoice
+        if progress: progress(0, 1, "Reading the photo (up to 3 minutes)")
         result = read_invoice_pdf(path, cancel=cancel); result.update(pages=[1], support_pages=[], page_range="Page 1")
         return [result]
     reader = PdfReader(str(path))
@@ -1592,6 +1593,7 @@ def read_invoice_pdf_pages(path, progress=None, cancel=None):
     import light_reader, neural_reader, vision_reader
     if (len(page_texts)==1 and _page_needs_ocr(path,page_texts[0]) and (neural_reader.ready() or vision_reader.ready())
             and not (cancel is not None and cancel.is_set())):
+        if progress: progress(0, 1, "Reading the photo (up to 3 minutes)")
         result=read_invoice_pdf(path, cancel=cancel)
         result.update(pages=[1],support_pages=[],page_range="Page 1")
         if progress:progress(1,1,"Advanced Local OCR")

@@ -274,7 +274,7 @@ def run_with_progress(app, title, work, done, unit="page"):
                     if window.winfo_exists():
                         if unit == "bytes":
                             detail = f"{stage}: {done_pages // 1048576} / {total // 1048576} MB" if total else stage
-                        else: detail = f"{stage}: page {done_pages + 1} of {total}"
+                        else: detail = f"{stage}: page {min(done_pages + 1, max(total, 1))} of {total}"
                         label.config(text=detail + ("  -  stopping..." if cancel.is_set() else ""))
                         bar.config(value=100 * done_pages / max(total, 1))
                     continue

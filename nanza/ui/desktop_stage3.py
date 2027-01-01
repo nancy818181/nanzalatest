@@ -60,10 +60,10 @@ class Stage3Mixin(PurchasesMixin, AssetRegisterMixin, ExpensesMixin):
         tk.Button(bar, text="Apply", command=self.populate_import_preview, bg=GOLD, fg=NAVY, border=0, padx=10, pady=5).pack(side="left", padx=4)
         self.file_label = tk.Label(page, text="No file selected. Excel: one invoice per row. PDF: each file becomes one invoice and is attached to it.", bg=LIGHT, fg=MUTED, anchor="w")
         self.file_label.pack(fill="x", padx=12)
-        tk.Label(page,text="PDF: review each row's Type and use Review original document before saving. Account cells: F2 / Down / right-click searches the chart; Tab saves.",
-                 bg=LIGHT,fg=MUTED,anchor="w").pack(fill="x",padx=12,pady=(2,0))
-        tk.Label(page, text="Select preview rows with Ctrl / Shift (Ctrl+A or Select All = every row), choose a VAT A/C below, then apply it to the selection.",
-                 bg=LIGHT, fg=MUTED, anchor="w").pack(fill="x", padx=12)
+        self.import_help = ("PDF: review each row's Type and use Review original document before saving. Account cells: F2 / Down / right-click searches the chart; Tab saves.\n"
+                            "Select preview rows with Ctrl / Shift (Ctrl+A or Select All = every row), choose a VAT A/C below, then apply it to the selection.")
+        from desktop_workbench import tooltip
+        tooltip(self.file_label, self.import_help)  # 2.9.170 (owner): three lines of text less on the screen
         from desktop_brains import EditableSheet
         columns = [("line", "#", 40, "center"), ("invoice_number", "Invoice No.", 110, "w"), ("invoice_date", "Date", 90, "center"), ("party_name", "Customer / Supplier", 200, "w"),
                    ("entry_type", "Type (review)", 120, "w"), ("currency", "Currency", 65, "center"), ("subtotal", "Before VAT", 105, "e"), ("vat", "VAT", 90,

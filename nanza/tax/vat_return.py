@@ -1027,6 +1027,8 @@ def filing_worksheet(result, company):
     ]
     bases = {}
     for doc in result["documents"]:
+        # 2.9.170: the screen receives these figures from the data service as plain numbers; they are made exact again before any calculation
+        doc = {key: Decimal(str(value)) if isinstance(value, float) else value for key, value in doc.items()}
         parts = _classify(doc)
         if doc["category"] == "sales":
             for key in ("sales_base", "sales_zero", "sales_exempt", "sales_out"):

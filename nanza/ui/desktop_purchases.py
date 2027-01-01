@@ -608,7 +608,7 @@ class PurchasesMixin:
         net_taxable, _ = _discounted_bases(taxable, exempt, discount, f.get("legacy_discount"))
         v["vat"].set(f"{_cent(net_taxable * rate / 100):.2f}"); f["vat_typed"] = False; f["pdf_vat_review"] = False
         self.purchase_amounts_changed("none")
-        return float(v["vat"].get())
+        return float(v["vat"].get() or 0)  # 2.9.170: an empty form has no VAT written
 
     def purchase_discount_changed(self, mode):
         self.purchase_form["legacy_discount"] = False
